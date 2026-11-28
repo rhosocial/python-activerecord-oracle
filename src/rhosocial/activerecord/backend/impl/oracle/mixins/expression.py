@@ -23,9 +23,9 @@ import copy
 from typing import TYPE_CHECKING, Optional, Tuple
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-from rhosocial.activerecord.backend.expression.core import AllColumnsWildcard
+from rhosocial.activerecord.backend.expression.core import AllColumnsWildcard, Subquery
 from rhosocial.activerecord.backend.expression.objects import Table
-from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
+from rhosocial.activerecord.backend.expression.sources import NamedRelationRef, TableSource
 
 from ..expression.sources import OracleNamedRelationRef
 
@@ -185,14 +185,22 @@ class OracleExpressionMixin:
         # Any other single source is still nameable through its alias: a
         # derived table, a VALUES list, a table function or an aliased join
         # renders as ``... <alias>`` and is referred to by that alias alone.
-        alias = getattr(from_, "alias", None)
-        if alias:
-            return NamedRelationRef(
-                dialect,
-                Table(dialect, alias),
-                alias=alias,
-                alias_need_quote=getattr(from_, "alias_need_quote", True),
-            )
+        # A table source declares both fields; a bare subquery declares only
+        # ``alias`` and takes the default quoting. Branch on those shapes
+        # instead of probing for a name.
+        if isinstance(from_, TableSource):
+            alias = from_.alias
+            if alias:
+                return NamedRelationRef(
+                    dialect,
+                    Table(dialect, alias),
+                    alias=alias,
+                    alias_need_quote=from_.alias_need_quote,
+                )
+        elif isinstance(from_, Subquery):
+            alias = from_.alias
+            if alias:
+                return NamedRelationRef(dialect, Table(dialect, alias), alias=alias)
 
         source = "no FROM source" if from_ is None else f"a {type(from_).__name__} source"
         raise UnsupportedFeatureError(

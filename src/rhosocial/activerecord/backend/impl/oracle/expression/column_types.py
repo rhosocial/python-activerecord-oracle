@@ -39,10 +39,24 @@ if TYPE_CHECKING:  # pragma: no cover
     from rhosocial.activerecord.backend.expression.bases import BaseExpression
 
 
+def _supports_spatial_type(dialect) -> bool:
+    """Read the spatial-type capability the dialect declares as a real method."""
+    return dialect.supports_spatial_type()
+
+
+_CAPABILITY_CHECKS = {
+    "supports_spatial_type": _supports_spatial_type,
+}
+
+
 def _require(dialect, switch: str) -> None:
-    """Fail loudly, and by name, when the server does not answer a capability."""
-    answer = getattr(dialect, switch, None)
-    if answer is None or not answer():
+    """Fail loudly, and by name, when the server does not answer a capability.
+
+    The switch names a declared capability; the explicit table above binds each
+    name to the method that reads it. Nothing is discovered by spelling.
+    """
+    answer = _CAPABILITY_CHECKS[switch](dialect)
+    if not answer:
         raise UnsupportedFeatureError(
             type(dialect).__name__,
             switch,

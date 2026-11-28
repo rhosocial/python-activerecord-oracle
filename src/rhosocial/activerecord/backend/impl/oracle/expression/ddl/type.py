@@ -418,11 +418,34 @@ class _ResolvedFlagView:
     introspection-based ``get_params()`` needs no override: it emits the
     spellings verbatim and the reconstruction takes the same branch as the
     original construction.
+
+    Every spelling is declared here as a real field with a ``None`` default. A
+    subclass that does not use one leaves the declared default in place, which
+    is exactly "not supplied"; the readers therefore never probe for a name.
     """
 
+    final: Optional[bool] = None
+    is_final: Optional[bool] = None
+    not_final: Optional[bool] = None
+    instantiable: Optional[bool] = None
+    is_instantiable: Optional[bool] = None
+    not_instantiable: Optional[bool] = None
+    persistable: Optional[bool] = None
+    not_persistable: Optional[bool] = None
+
     def _aliased_flag(self, *names: str) -> Optional[bool]:
+        declared = {
+            "final": self.final,
+            "is_final": self.is_final,
+            "not_final": self.not_final,
+            "instantiable": self.instantiable,
+            "is_instantiable": self.is_instantiable,
+            "not_instantiable": self.not_instantiable,
+            "persistable": self.persistable,
+            "not_persistable": self.not_persistable,
+        }
         for name in names:
-            value = getattr(self, name, None)
+            value = declared[name]
             if value is not None:
                 return value
         return None

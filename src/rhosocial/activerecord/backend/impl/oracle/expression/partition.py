@@ -174,8 +174,15 @@ def partition_definition_options(
 
 
 def subpartitions_count_of(definition: PartitionDefinitionExpression) -> Optional[int]:
-    """Read the per-partition ``SUBPARTITIONS n`` override, if any."""
-    options = getattr(definition, "options", None)
+    """Read the per-partition ``SUBPARTITIONS n`` override, if any.
+
+    Only a partition definition carries storage options; a subpartition
+    definition is the alternative shape and has none, so it branches by class
+    rather than probing for a name.
+    """
+    if not isinstance(definition, PartitionDefinitionExpression):
+        return None
+    options = definition.options
     if options is None:
         return None
     return options.options.get("subpartitions_count")
