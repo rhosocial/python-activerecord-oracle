@@ -1,33 +1,33 @@
-# src/rhosocial/activerecord/backend/impl/oracle/expression/value_types/__init__.py
+# rhosocial/activerecord/backend/impl/oracle/expression/value_types/__init__.py
 """Oracle value-type expressions (vector and partition boundary values)."""
-
-from __future__ import annotations
 
 import importlib
 
-# name -> (relative module, attribute name); resolved on first access (PEP 562).
-_EXPORTS: dict[str, tuple[str, str]] = {
-    'OracleVectorLiteralExpression': ('..functions.vector', 'OracleVectorLiteralExpression'),
-    'OracleVectorOperandExpression': ('..functions.vector', 'OracleVectorOperandExpression'),
-    'OraclePartitionMaxValue': ('..query_parts.partition', 'OraclePartitionMaxValue'),
-    'OraclePartitionValue': ('..query_parts.partition', 'OraclePartitionValue'),
-    'OracleSubpartitionStrategy': ('..query_parts.partition', 'OracleSubpartitionStrategy'),
+# Public name -> defining module. Private names here stay reachable
+# through this package but are not part of __all__.
+_EXPORTS = {
+    'OraclePartitionMaxValue': 'rhosocial.activerecord.backend.impl.oracle.mixins.partition',
+    'OraclePartitionValue': 'rhosocial.activerecord.backend.impl.oracle.mixins.partition',
+    'OracleSubpartitionStrategy': 'rhosocial.activerecord.backend.impl.oracle.expression.query_parts.partition',
+    'OracleVectorLiteralExpression': 'rhosocial.activerecord.backend.impl.oracle.expression.functions.vector',
+    'OracleVectorOperandExpression': 'rhosocial.activerecord.backend.impl.oracle.expression.functions.vector',
 }
 
 __all__ = [
-    'OracleVectorLiteralExpression',
-    'OracleVectorOperandExpression',
     'OraclePartitionMaxValue',
     'OraclePartitionValue',
     'OracleSubpartitionStrategy',
+    'OracleVectorLiteralExpression',
+    'OracleVectorOperandExpression',
 ]
 
 
-def __getattr__(name: str):
-    try:
-        module_name, attr_name = _EXPORTS[name]
-    except KeyError:
-        raise AttributeError(f"module {__name__!r} has no attribute {name!r}") from None
-    value = importlib.import_module(module_name, __name__).__dict__[attr_name]
+def __getattr__(name):
+    """Resolve a public name from this namespace lazily (no import cycles)."""
+    module_name = _EXPORTS.get(name)
+    if module_name is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    module = importlib.import_module(module_name)
+    value = vars(module)[name]
     globals()[name] = value
     return value

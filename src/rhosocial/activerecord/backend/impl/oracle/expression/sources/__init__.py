@@ -1,13 +1,17 @@
-# src/rhosocial/activerecord/backend/impl/oracle/expression/sources/__init__.py
+# rhosocial/activerecord/backend/impl/oracle/expression/sources/__init__.py
 """Oracle FROM-clause row-source expressions."""
-
-from __future__ import annotations
 
 import importlib
 
-# name -> (relative module, attribute name); resolved on first access (PEP 562).
-_EXPORTS: dict[str, tuple[str, str]] = {
-    'OracleNamedRelationRef': ('.sources', 'OracleNamedRelationRef'),
+# Public name -> defining module. Private names here stay reachable
+# through this package but are not part of __all__.
+_EXPORTS = {
+    'Any': 'rhosocial.activerecord.backend.impl.oracle.expression.sources.sources',
+    'Dict': 'rhosocial.activerecord.backend.impl.oracle.expression.sources.sources',
+    'NamedRelationRef': 'rhosocial.activerecord.backend.impl.oracle.expression.sources.sources',
+    'Optional': 'rhosocial.activerecord.backend.impl.oracle.expression.sources.sources',
+    'OracleNamedRelationRef': 'rhosocial.activerecord.backend.impl.oracle.expression.sources.sources',
+    'annotations': 'rhosocial.activerecord.backend.impl.oracle.expression.sources.sources',
 }
 
 __all__ = [
@@ -15,11 +19,12 @@ __all__ = [
 ]
 
 
-def __getattr__(name: str):
-    try:
-        module_name, attr_name = _EXPORTS[name]
-    except KeyError:
-        raise AttributeError(f"module {__name__!r} has no attribute {name!r}") from None
-    value = importlib.import_module(module_name, __name__).__dict__[attr_name]
+def __getattr__(name):
+    """Resolve a public name from this namespace lazily (no import cycles)."""
+    module_name = _EXPORTS.get(name)
+    if module_name is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    module = importlib.import_module(module_name)
+    value = vars(module)[name]
     globals()[name] = value
     return value

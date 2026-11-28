@@ -1,65 +1,76 @@
-# src/rhosocial/activerecord/backend/impl/oracle/expression/operators/__init__.py
+# rhosocial/activerecord/backend/impl/oracle/expression/operators/__init__.py
 """Oracle operator/action expressions (ALTER TABLE actions, PIVOT, partition maintenance)."""
-
-from __future__ import annotations
 
 import importlib
 
-# name -> (relative module, attribute name); resolved on first access (PEP 562).
-_EXPORTS: dict[str, tuple[str, str]] = {
-    'OracleSetUnusedColumnsAction': ('.alter_table', 'OracleSetUnusedColumnsAction'),
-    'OracleDropUnusedColumnsAction': ('.alter_table', 'OracleDropUnusedColumnsAction'),
-    'OracleMoveTableAction': ('.alter_table', 'OracleMoveTableAction'),
-    'OracleShrinkSpaceAction': ('.alter_table', 'OracleShrinkSpaceAction'),
-    'OracleReadOnlyAction': ('.alter_table', 'OracleReadOnlyAction'),
-    'OracleRowMovementAction': ('.alter_table', 'OracleRowMovementAction'),
-    'OracleEnableConstraintAction': ('.constraint_state', 'OracleEnableConstraintAction'),
-    'OracleDisableConstraintAction': ('.constraint_state', 'OracleDisableConstraintAction'),
-    'OracleModifyConstraintAction': ('.constraint_state', 'OracleModifyConstraintAction'),
-    'OraclePivot': ('.pivot', 'OraclePivot'),
-    'OraclePivotXMLExpression': ('.pivot', 'OraclePivotXMLExpression'),
-    'OracleUnpivot': ('.pivot', 'OracleUnpivot'),
-    'OracleUnpivotColumnsExpression': ('.pivot', 'OracleUnpivotColumnsExpression'),
-    'OracleAddPartitionStatement': ('.partition_lifecycle', 'OracleAddPartitionStatement'),
-    'OracleDropPartitionStatement': ('.partition_lifecycle', 'OracleDropPartitionStatement'),
-    'OracleSplitPartitionStatement': ('.partition_lifecycle', 'OracleSplitPartitionStatement'),
-    'OracleMergePartitionsStatement': ('.partition_lifecycle', 'OracleMergePartitionsStatement'),
-    'OracleExchangePartitionStatement': ('.partition_lifecycle', 'OracleExchangePartitionStatement'),
-    'OracleCoalescePartitionExpression': ('.partition_lifecycle', 'OracleCoalescePartitionExpression'),
-    'OracleMovePartitionStatement': ('.partition_lifecycle', 'OracleMovePartitionStatement'),
-    'OracleTruncatePartitionStatement': ('.partition_lifecycle', 'OracleTruncatePartitionStatement'),
+# Public name -> defining module. Private names here stay reachable
+# through this package but are not part of __all__.
+_EXPORTS = {
+    'AlterTableAction': 'rhosocial.activerecord.backend.impl.oracle.expression.operators.alter_table',
+    'BaseExpression': 'rhosocial.activerecord.backend.impl.oracle.expression.operators.partition_lifecycle',
+    'List': 'rhosocial.activerecord.backend.impl.oracle.expression.operators.alter_table',
+    'Optional': 'rhosocial.activerecord.backend.impl.oracle.expression.operators.constraint_state',
+    'OracleAddPartitionStatement': 'rhosocial.activerecord.backend.impl.oracle.expression.operators.partition_lifecycle',
+    'OracleCoalescePartitionExpression': 'rhosocial.activerecord.backend.impl.oracle.expression.operators.partition_lifecycle',
+    'OracleDisableConstraintAction': 'rhosocial.activerecord.backend.impl.oracle.expression.operators.constraint_state',
+    'OracleDropPartitionStatement': 'rhosocial.activerecord.backend.impl.oracle.expression.operators.partition_lifecycle',
+    'OracleDropUnusedColumnsAction': 'rhosocial.activerecord.backend.impl.oracle.expression.operators.alter_table',
+    'OracleEnableConstraintAction': 'rhosocial.activerecord.backend.impl.oracle.expression.operators.constraint_state',
+    'OracleExchangePartitionStatement': 'rhosocial.activerecord.backend.impl.oracle.expression.operators.partition_lifecycle',
+    'OracleMergePartitionsStatement': 'rhosocial.activerecord.backend.impl.oracle.expression.operators.partition_lifecycle',
+    'OracleModifyConstraintAction': 'rhosocial.activerecord.backend.impl.oracle.expression.operators.constraint_state',
+    'OracleMovePartitionStatement': 'rhosocial.activerecord.backend.impl.oracle.expression.operators.partition_lifecycle',
+    'OracleMoveTableAction': 'rhosocial.activerecord.backend.impl.oracle.expression.operators.alter_table',
+    'OraclePivot': 'rhosocial.activerecord.backend.impl.oracle.expression.operators.pivot',
+    'OraclePivotXMLExpression': 'rhosocial.activerecord.backend.impl.oracle.expression.operators.pivot',
+    'OracleReadOnlyAction': 'rhosocial.activerecord.backend.impl.oracle.expression.operators.alter_table',
+    'OracleRowMovementAction': 'rhosocial.activerecord.backend.impl.oracle.expression.operators.alter_table',
+    'OracleSetUnusedColumnsAction': 'rhosocial.activerecord.backend.impl.oracle.expression.operators.alter_table',
+    'OracleShrinkSpaceAction': 'rhosocial.activerecord.backend.impl.oracle.expression.operators.alter_table',
+    'OracleSplitPartitionStatement': 'rhosocial.activerecord.backend.impl.oracle.expression.operators.partition_lifecycle',
+    'OracleTruncatePartitionStatement': 'rhosocial.activerecord.backend.impl.oracle.expression.operators.partition_lifecycle',
+    'OracleUnpivot': 'rhosocial.activerecord.backend.impl.oracle.expression.operators.pivot',
+    'OracleUnpivotColumnsExpression': 'rhosocial.activerecord.backend.impl.oracle.expression.operators.pivot',
+    'PartitionDefinitionExpression': 'rhosocial.activerecord.backend.impl.oracle.expression.operators.partition_lifecycle',
+    'Sequence': 'rhosocial.activerecord.backend.impl.oracle.expression.operators.partition_lifecycle',
+    'TYPE_CHECKING': 'rhosocial.activerecord.backend.impl.oracle.expression.operators.alter_table',
+    'Table': 'rhosocial.activerecord.backend.impl.oracle.expression.operators.partition_lifecycle',
+    'Union': 'rhosocial.activerecord.backend.impl.oracle.expression.operators.pivot',
+    '_OraclePartitionMaintenanceExpression': 'rhosocial.activerecord.backend.impl.oracle.expression.operators.partition_lifecycle',
+    'annotations': 'rhosocial.activerecord.backend.impl.oracle.expression.operators.alter_table',
 }
 
 __all__ = [
-    'OracleSetUnusedColumnsAction',
-    'OracleDropUnusedColumnsAction',
-    'OracleMoveTableAction',
-    'OracleShrinkSpaceAction',
-    'OracleReadOnlyAction',
-    'OracleRowMovementAction',
-    'OracleEnableConstraintAction',
+    'OracleAddPartitionStatement',
+    'OracleCoalescePartitionExpression',
     'OracleDisableConstraintAction',
+    'OracleDropPartitionStatement',
+    'OracleDropUnusedColumnsAction',
+    'OracleEnableConstraintAction',
+    'OracleExchangePartitionStatement',
+    'OracleMergePartitionsStatement',
     'OracleModifyConstraintAction',
+    'OracleMovePartitionStatement',
+    'OracleMoveTableAction',
     'OraclePivot',
     'OraclePivotXMLExpression',
+    'OracleReadOnlyAction',
+    'OracleRowMovementAction',
+    'OracleSetUnusedColumnsAction',
+    'OracleShrinkSpaceAction',
+    'OracleSplitPartitionStatement',
+    'OracleTruncatePartitionStatement',
     'OracleUnpivot',
     'OracleUnpivotColumnsExpression',
-    'OracleAddPartitionStatement',
-    'OracleDropPartitionStatement',
-    'OracleSplitPartitionStatement',
-    'OracleMergePartitionsStatement',
-    'OracleExchangePartitionStatement',
-    'OracleCoalescePartitionExpression',
-    'OracleMovePartitionStatement',
-    'OracleTruncatePartitionStatement',
 ]
 
 
-def __getattr__(name: str):
-    try:
-        module_name, attr_name = _EXPORTS[name]
-    except KeyError:
-        raise AttributeError(f"module {__name__!r} has no attribute {name!r}") from None
-    value = importlib.import_module(module_name, __name__).__dict__[attr_name]
+def __getattr__(name):
+    """Resolve a public name from this namespace lazily (no import cycles)."""
+    module_name = _EXPORTS.get(name)
+    if module_name is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    module = importlib.import_module(module_name)
+    value = vars(module)[name]
     globals()[name] = value
     return value

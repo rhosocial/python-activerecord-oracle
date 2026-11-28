@@ -1,55 +1,63 @@
-# src/rhosocial/activerecord/backend/impl/oracle/expression/functions/__init__.py
+# rhosocial/activerecord/backend/impl/oracle/expression/functions/__init__.py
 """Oracle function-call, hierarchical-query and vector expressions."""
-
-from __future__ import annotations
 
 import importlib
 
-# name -> (relative module, attribute name); resolved on first access (PEP 562).
-_EXPORTS: dict[str, tuple[str, str]] = {
-    'OracleListaggFunction': ('.functions', 'OracleListaggFunction'),
-    'OraclePercentileContFunction': ('.functions', 'OraclePercentileContFunction'),
-    'OraclePercentileDiscFunction': ('.functions', 'OraclePercentileDiscFunction'),
-    'OracleJsonValueFunction': ('.functions', 'OracleJsonValueFunction'),
-    'OracleJsonQueryFunction': ('.functions', 'OracleJsonQueryFunction'),
-    'OracleJsonTableFunction': ('.functions', 'OracleJsonTableFunction'),
-    'OracleConnectByExpression': ('.hierarchical', 'OracleConnectByExpression'),
-    'OraclePriorExpression': ('.hierarchical', 'OraclePriorExpression'),
-    'OracleConnectByRootExpression': ('.hierarchical', 'OracleConnectByRootExpression'),
-    'OracleSysConnectByPathExpression': ('.hierarchical', 'OracleSysConnectByPathExpression'),
-    'OracleConnectByIsLeafExpression': ('.hierarchical', 'OracleConnectByIsLeafExpression'),
-    'OracleConnectByIsCycleExpression': ('.hierarchical', 'OracleConnectByIsCycleExpression'),
-    'OracleLevelExpression': ('.hierarchical', 'OracleLevelExpression'),
-    'OracleSiblingsExpression': ('.hierarchical', 'OracleSiblingsExpression'),
-    'OracleVectorLiteralExpression': ('.vector', 'OracleVectorLiteralExpression'),
-    'OracleVectorOperandExpression': ('.vector', 'OracleVectorOperandExpression'),
+# Public name -> defining module. Private names here stay reachable
+# through this package but are not part of __all__.
+_EXPORTS = {
+    'Any': 'rhosocial.activerecord.backend.impl.oracle.expression.functions.vector',
+    'BaseExpression': 'rhosocial.activerecord.backend.impl.oracle.expression.functions.hierarchical',
+    'FunctionCall': 'rhosocial.activerecord.backend.impl.oracle.expression.functions.functions',
+    'List': 'rhosocial.activerecord.backend.impl.oracle.expression.functions.hierarchical',
+    'Optional': 'rhosocial.activerecord.backend.impl.oracle.expression.functions.functions',
+    'OracleConnectByExpression': 'rhosocial.activerecord.backend.impl.oracle.expression.functions.hierarchical',
+    'OracleConnectByIsCycleExpression': 'rhosocial.activerecord.backend.impl.oracle.expression.functions.hierarchical',
+    'OracleConnectByIsLeafExpression': 'rhosocial.activerecord.backend.impl.oracle.expression.functions.hierarchical',
+    'OracleConnectByRootExpression': 'rhosocial.activerecord.backend.impl.oracle.expression.functions.hierarchical',
+    'OracleJsonQueryFunction': 'rhosocial.activerecord.backend.impl.oracle.expression.functions.functions',
+    'OracleJsonTableFunction': 'rhosocial.activerecord.backend.impl.oracle.expression.functions.functions',
+    'OracleJsonValueFunction': 'rhosocial.activerecord.backend.impl.oracle.expression.functions.functions',
+    'OracleLevelExpression': 'rhosocial.activerecord.backend.impl.oracle.expression.functions.hierarchical',
+    'OracleListaggFunction': 'rhosocial.activerecord.backend.impl.oracle.expression.functions.functions',
+    'OraclePercentileContFunction': 'rhosocial.activerecord.backend.impl.oracle.expression.functions.functions',
+    'OraclePercentileDiscFunction': 'rhosocial.activerecord.backend.impl.oracle.expression.functions.functions',
+    'OraclePriorExpression': 'rhosocial.activerecord.backend.impl.oracle.expression.functions.hierarchical',
+    'OracleSiblingsExpression': 'rhosocial.activerecord.backend.impl.oracle.expression.functions.hierarchical',
+    'OracleSysConnectByPathExpression': 'rhosocial.activerecord.backend.impl.oracle.expression.functions.hierarchical',
+    'OracleVectorLiteralExpression': 'rhosocial.activerecord.backend.impl.oracle.expression.functions.vector',
+    'OracleVectorOperandExpression': 'rhosocial.activerecord.backend.impl.oracle.expression.functions.vector',
+    'TYPE_CHECKING': 'rhosocial.activerecord.backend.impl.oracle.expression.functions.functions',
+    'Union': 'rhosocial.activerecord.backend.impl.oracle.expression.functions.functions',
+    'annotations': 'rhosocial.activerecord.backend.impl.oracle.expression.functions.functions',
 }
 
 __all__ = [
+    'OracleConnectByExpression',
+    'OracleConnectByIsCycleExpression',
+    'OracleConnectByIsLeafExpression',
+    'OracleConnectByRootExpression',
+    'OracleJsonQueryFunction',
+    'OracleJsonTableFunction',
+    'OracleJsonValueFunction',
+    'OracleLevelExpression',
     'OracleListaggFunction',
     'OraclePercentileContFunction',
     'OraclePercentileDiscFunction',
-    'OracleJsonValueFunction',
-    'OracleJsonQueryFunction',
-    'OracleJsonTableFunction',
-    'OracleConnectByExpression',
     'OraclePriorExpression',
-    'OracleConnectByRootExpression',
-    'OracleSysConnectByPathExpression',
-    'OracleConnectByIsLeafExpression',
-    'OracleConnectByIsCycleExpression',
-    'OracleLevelExpression',
     'OracleSiblingsExpression',
+    'OracleSysConnectByPathExpression',
     'OracleVectorLiteralExpression',
     'OracleVectorOperandExpression',
 ]
 
 
-def __getattr__(name: str):
-    try:
-        module_name, attr_name = _EXPORTS[name]
-    except KeyError:
-        raise AttributeError(f"module {__name__!r} has no attribute {name!r}") from None
-    value = importlib.import_module(module_name, __name__).__dict__[attr_name]
+def __getattr__(name):
+    """Resolve a public name from this namespace lazily (no import cycles)."""
+    module_name = _EXPORTS.get(name)
+    if module_name is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    module = importlib.import_module(module_name)
+    value = vars(module)[name]
     globals()[name] = value
     return value

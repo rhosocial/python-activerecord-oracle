@@ -1,38 +1,41 @@
-# src/rhosocial/activerecord/backend/impl/oracle/expression/introspection/__init__.py
+# rhosocial/activerecord/backend/impl/oracle/expression/introspection/__init__.py
 """Oracle introspection query and SHOW expressions."""
-
-from __future__ import annotations
 
 import importlib
 
-# name -> (relative module, attribute name); resolved on first access (PEP 562).
-_EXPORTS: dict[str, tuple[str, str]] = {
-    'OracleConstraintListQueryStatement': ('.introspection', 'OracleConstraintListQueryStatement'),
-    'OracleDomainExistsQueryStatement': ('.introspection', 'OracleDomainExistsQueryStatement'),
-    'OracleIndexExistsQueryStatement': ('.introspection', 'OracleIndexExistsQueryStatement'),
-    'OracleIndexStateQueryStatement': ('.introspection', 'OracleIndexStateQueryStatement'),
-    'OraclePackageListQueryStatement': ('.introspection', 'OraclePackageListQueryStatement'),
-    'OraclePartitionListQueryStatement': ('.introspection', 'OraclePartitionListQueryStatement'),
-    'OraclePrimaryKeyQueryStatement': ('.introspection', 'OraclePrimaryKeyQueryStatement'),
-    'OracleRoutineListQueryStatement': ('.introspection', 'OracleRoutineListQueryStatement'),
-    'OracleSchemaListQueryStatement': ('.introspection', 'OracleSchemaListQueryStatement'),
-    'OracleSequenceInfoQueryStatement': ('.introspection', 'OracleSequenceInfoQueryStatement'),
-    'OracleSequenceListQueryStatement': ('.introspection', 'OracleSequenceListQueryStatement'),
-    'OracleSynonymInfoQueryStatement': ('.introspection', 'OracleSynonymInfoQueryStatement'),
-    'OracleSynonymListQueryStatement': ('.introspection', 'OracleSynonymListQueryStatement'),
-    'OracleTableExistsQueryStatement': ('.introspection', 'OracleTableExistsQueryStatement'),
-    'OracleTableStateQueryStatement': ('.introspection', 'OracleTableStateQueryStatement'),
-    'OracleTablespaceExistsQueryStatement': ('.introspection', 'OracleTablespaceExistsQueryStatement'),
-    'OracleTypeListQueryStatement': ('.introspection', 'OracleTypeListQueryStatement'),
-    'OracleQueryExpression': ('.show', 'OracleQueryExpression'),
-    'OracleQuerySessionsExpression': ('.show', 'OracleQuerySessionsExpression'),
-    'OracleQueryRunningSQLExpression': ('.show', 'OracleQueryRunningSQLExpression'),
-    'OracleQueryDatabaseInfoExpression': ('.show', 'OracleQueryDatabaseInfoExpression'),
-    'OracleQueryInstanceInfoExpression': ('.show', 'OracleQueryInstanceInfoExpression'),
-    'OracleQueryObjectsExpression': ('.show', 'OracleQueryObjectsExpression'),
-    'OracleQueryLocksExpression': ('.show', 'OracleQueryLocksExpression'),
-    'OracleQueryWaitEventsExpression': ('.show', 'OracleQueryWaitEventsExpression'),
-    'OracleQueryNlsParametersExpression': ('.show', 'OracleQueryNlsParametersExpression'),
+# Public name -> defining module. Private names here stay reachable
+# through this package but are not part of __all__.
+_EXPORTS = {
+    'BaseExpression': 'rhosocial.activerecord.backend.impl.oracle.expression.introspection.show',
+    'IntrospectionExpression': 'rhosocial.activerecord.backend.impl.oracle.expression.introspection.introspection',
+    'Optional': 'rhosocial.activerecord.backend.impl.oracle.expression.introspection.show',
+    'OracleConstraintListQueryStatement': 'rhosocial.activerecord.backend.impl.oracle.expression.introspection.introspection',
+    'OracleDomainExistsQueryStatement': 'rhosocial.activerecord.backend.impl.oracle.expression.introspection.introspection',
+    'OracleIndexExistsQueryStatement': 'rhosocial.activerecord.backend.impl.oracle.expression.introspection.introspection',
+    'OracleIndexStateQueryStatement': 'rhosocial.activerecord.backend.impl.oracle.expression.introspection.introspection',
+    'OraclePackageListQueryStatement': 'rhosocial.activerecord.backend.impl.oracle.expression.introspection.introspection',
+    'OraclePartitionListQueryStatement': 'rhosocial.activerecord.backend.impl.oracle.expression.introspection.introspection',
+    'OraclePrimaryKeyQueryStatement': 'rhosocial.activerecord.backend.impl.oracle.expression.introspection.introspection',
+    'OracleQueryDatabaseInfoExpression': 'rhosocial.activerecord.backend.impl.oracle.expression.introspection.show',
+    'OracleQueryExpression': 'rhosocial.activerecord.backend.impl.oracle.expression.introspection.show',
+    'OracleQueryInstanceInfoExpression': 'rhosocial.activerecord.backend.impl.oracle.expression.introspection.show',
+    'OracleQueryLocksExpression': 'rhosocial.activerecord.backend.impl.oracle.expression.introspection.show',
+    'OracleQueryNlsParametersExpression': 'rhosocial.activerecord.backend.impl.oracle.expression.introspection.show',
+    'OracleQueryObjectsExpression': 'rhosocial.activerecord.backend.impl.oracle.expression.introspection.show',
+    'OracleQueryRunningSQLExpression': 'rhosocial.activerecord.backend.impl.oracle.expression.introspection.show',
+    'OracleQuerySessionsExpression': 'rhosocial.activerecord.backend.impl.oracle.expression.introspection.show',
+    'OracleQueryWaitEventsExpression': 'rhosocial.activerecord.backend.impl.oracle.expression.introspection.show',
+    'OracleRoutineListQueryStatement': 'rhosocial.activerecord.backend.impl.oracle.expression.introspection.introspection',
+    'OracleSchemaListQueryStatement': 'rhosocial.activerecord.backend.impl.oracle.expression.introspection.introspection',
+    'OracleSequenceInfoQueryStatement': 'rhosocial.activerecord.backend.impl.oracle.expression.introspection.introspection',
+    'OracleSequenceListQueryStatement': 'rhosocial.activerecord.backend.impl.oracle.expression.introspection.introspection',
+    'OracleSynonymInfoQueryStatement': 'rhosocial.activerecord.backend.impl.oracle.expression.introspection.introspection',
+    'OracleSynonymListQueryStatement': 'rhosocial.activerecord.backend.impl.oracle.expression.introspection.introspection',
+    'OracleTableExistsQueryStatement': 'rhosocial.activerecord.backend.impl.oracle.expression.introspection.introspection',
+    'OracleTableStateQueryStatement': 'rhosocial.activerecord.backend.impl.oracle.expression.introspection.introspection',
+    'OracleTablespaceExistsQueryStatement': 'rhosocial.activerecord.backend.impl.oracle.expression.introspection.introspection',
+    'OracleTypeListQueryStatement': 'rhosocial.activerecord.backend.impl.oracle.expression.introspection.introspection',
+    'TYPE_CHECKING': 'rhosocial.activerecord.backend.impl.oracle.expression.introspection.introspection',
 }
 
 __all__ = [
@@ -43,6 +46,15 @@ __all__ = [
     'OraclePackageListQueryStatement',
     'OraclePartitionListQueryStatement',
     'OraclePrimaryKeyQueryStatement',
+    'OracleQueryDatabaseInfoExpression',
+    'OracleQueryExpression',
+    'OracleQueryInstanceInfoExpression',
+    'OracleQueryLocksExpression',
+    'OracleQueryNlsParametersExpression',
+    'OracleQueryObjectsExpression',
+    'OracleQueryRunningSQLExpression',
+    'OracleQuerySessionsExpression',
+    'OracleQueryWaitEventsExpression',
     'OracleRoutineListQueryStatement',
     'OracleSchemaListQueryStatement',
     'OracleSequenceInfoQueryStatement',
@@ -53,23 +65,15 @@ __all__ = [
     'OracleTableStateQueryStatement',
     'OracleTablespaceExistsQueryStatement',
     'OracleTypeListQueryStatement',
-    'OracleQueryExpression',
-    'OracleQuerySessionsExpression',
-    'OracleQueryRunningSQLExpression',
-    'OracleQueryDatabaseInfoExpression',
-    'OracleQueryInstanceInfoExpression',
-    'OracleQueryObjectsExpression',
-    'OracleQueryLocksExpression',
-    'OracleQueryWaitEventsExpression',
-    'OracleQueryNlsParametersExpression',
 ]
 
 
-def __getattr__(name: str):
-    try:
-        module_name, attr_name = _EXPORTS[name]
-    except KeyError:
-        raise AttributeError(f"module {__name__!r} has no attribute {name!r}") from None
-    value = importlib.import_module(module_name, __name__).__dict__[attr_name]
+def __getattr__(name):
+    """Resolve a public name from this namespace lazily (no import cycles)."""
+    module_name = _EXPORTS.get(name)
+    if module_name is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    module = importlib.import_module(module_name)
+    value = vars(module)[name]
     globals()[name] = value
     return value
