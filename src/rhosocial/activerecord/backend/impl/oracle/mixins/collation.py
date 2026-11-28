@@ -15,8 +15,8 @@ from rhosocial.activerecord.backend.impl.oracle.collation import (
 class OracleCollationMixin:
     """Oracle-specific collation validation."""
 
-    def validate_collation_name(self, expr: "CollateFunction") -> str:
-        """Validate Oracle collation names and return their SQL representation.
+    def validate_collation_name(self, expr: "CollateFunction") -> bool:
+        """One check: Oracle accepts this collation name.
 
         A schema-qualified collation (``schema.collation``, core's named
         ``schema`` parameter, which replaced the ``**collation_options`` bag)
@@ -28,6 +28,13 @@ class OracleCollationMixin:
             raise UnsupportedFeatureError(
                 self.name, f"schema-qualified COLLATE ({expr.schema})"
             )
+        validate_oracle_collation_name(
+            expr.collation_name, getattr(self, "version", None)
+        )
+        return True
+
+    def format_collation_name(self, expr: "CollateFunction") -> str:
+        """Spell the validated Oracle collation name."""
         return validate_oracle_collation_name(
             expr.collation_name, getattr(self, "version", None)
         )
