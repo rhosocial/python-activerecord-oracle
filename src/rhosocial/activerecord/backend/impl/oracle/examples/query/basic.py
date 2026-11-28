@@ -13,7 +13,7 @@ Oracle Version Support: 12c+
 import os
 
 from rhosocial.activerecord.backend.expression import QueryStatement, WhereClause
-from rhosocial.activerecord.backend.expression.core import Column, Literal
+from rhosocial.activerecord.backend.expression.core import Column, Parameter
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.predicates import ComparisonPredicate
 from rhosocial.activerecord.backend.impl.oracle.backend import OracleBackend
@@ -87,7 +87,7 @@ if __name__ == "__main__":
 
     print("\n[3] Expression-based SELECT (build -> print -> execute)")
     src = Table(dialect, "eg_query_basic")
-    pred = ComparisonPredicate(dialect, "=", Column(dialect, "category"), Literal(dialect, "gadgets"))
+    pred = ComparisonPredicate(dialect, "=", Column(dialect, "category"), Parameter(dialect, "gadgets"))
     qry = QueryStatement(
         dialect=dialect,
         from_=src,

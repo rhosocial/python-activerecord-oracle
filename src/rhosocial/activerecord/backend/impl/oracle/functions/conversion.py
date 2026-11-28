@@ -25,7 +25,7 @@ def to_number(
     """
     from rhosocial.activerecord.backend.expression import core
     if fmt:
-        return core.FunctionCall(dialect, "TO_NUMBER", expr, core.Literal(dialect, fmt))
+        return core.FunctionCall(dialect, "TO_NUMBER", expr, core.Parameter(dialect, fmt))
     return core.FunctionCall(dialect, "TO_NUMBER", expr)
 
 

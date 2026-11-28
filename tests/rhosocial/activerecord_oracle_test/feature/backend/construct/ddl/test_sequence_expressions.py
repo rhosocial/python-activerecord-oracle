@@ -19,7 +19,7 @@ from rhosocial.activerecord.backend.expression import (
     QueryStatement,
     ValuesSource,
 )
-from rhosocial.activerecord.backend.expression.core import Literal
+from rhosocial.activerecord.backend.expression.core import Parameter
 from rhosocial.activerecord.backend.expression.objects import Sequence, Table
 from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
 from rhosocial.activerecord.backend.impl.oracle.expression import (
@@ -120,7 +120,7 @@ class TestSequenceValueExpression:
 
     def test_nextval_in_insert(self, dialect):
         value = OracleSequenceValueExpression(dialect, "user_seq")
-        source = ValuesSource(dialect, values_list=[[value, Literal(dialect, "x")]])
+        source = ValuesSource(dialect, values_list=[[value, Parameter(dialect, "x")]])
         expr = InsertStatement(dialect, into=Table(dialect, "t"), source=source, columns=["id", "name"])
         sql, params = expr.to_sql()
         assert sql == 'INSERT INTO "T" ("ID", "NAME") VALUES ("USER_SEQ".NEXTVAL, ?)'

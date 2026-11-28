@@ -32,7 +32,7 @@ from rhosocial.activerecord.backend.errors import (
     OperationalError,
     TransactionError,
 )
-from rhosocial.activerecord.backend.expression import Column, Literal
+from rhosocial.activerecord.backend.expression import Column, Parameter
 from rhosocial.activerecord.backend.expression.predicates import ComparisonPredicate
 from rhosocial.activerecord.backend.impl.oracle.async_transaction import (
     AsyncOracleTransactionManager,
@@ -249,7 +249,7 @@ def _predicate(backend, id_value=1):
         backend.dialect,
         "eq",
         Column(backend.dialect, "id", table="unit_table"),
-        Literal(backend.dialect, id_value),
+        Parameter(backend.dialect, id_value),
     )
 
 

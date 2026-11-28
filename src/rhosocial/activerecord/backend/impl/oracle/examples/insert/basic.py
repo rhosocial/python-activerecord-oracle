@@ -13,7 +13,7 @@ Oracle Version Support: 12c+
 import os
 
 from rhosocial.activerecord.backend.expression import InsertStatement, ValuesSource
-from rhosocial.activerecord.backend.expression.core import Literal
+from rhosocial.activerecord.backend.expression.core import Parameter
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.impl.oracle.backend import OracleBackend
 from rhosocial.activerecord.backend.impl.oracle.config import OracleConnectionConfig
@@ -68,7 +68,7 @@ if __name__ == "__main__":
     print("\n[2] Expression-based INSERT (build with InsertStatement, generate SQL)")
     vals = ValuesSource(
         dialect,
-        [[Literal(dialect, "Bob"), Literal(dialect, 92), Literal(dialect, "active")]],
+        [[Parameter(dialect, "Bob"), Parameter(dialect, 92), Parameter(dialect, "active")]],
     )
     target = Table(dialect, "eg_insert_demo")
     insert_expr = InsertStatement(

@@ -37,7 +37,7 @@ def sdo_geom_distance(
         dialect, "SDO_GEOM.SDO_DISTANCE",
         geom1,
         geom2,
-        core.Literal(dialect, tolerance),
+        core.Parameter(dialect, tolerance),
     )
 
 
@@ -50,7 +50,7 @@ def sdo_within_distance(
 ) -> "bases.BaseExpression":
     """Oracle SDO_WITHIN_DISTANCE: True if two geometries are within distance.
 
-    Returns a predicate (``FunctionCall == Literal('TRUE')``), consistent with
+    Returns a predicate (``FunctionCall == Parameter('TRUE')``), consistent with
     other backends' use of ``ComparisonExpression`` instead of ``RawSQL``.
 
     Args:
@@ -68,9 +68,9 @@ def sdo_within_distance(
         dialect, "SDO_WITHIN_DISTANCE",
         geom1,
         geom2,
-        core.Literal(dialect, f"distance={distance}"),
+        core.Parameter(dialect, f"distance={distance}"),
     )
-    return func == core.Literal(dialect, "TRUE")
+    return func == core.Parameter(dialect, "TRUE")
 
 
 def sdo_contains(
@@ -90,7 +90,7 @@ def sdo_contains(
     """
     from rhosocial.activerecord.backend.expression import core
     func = core.FunctionCall(dialect, "SDO_CONTAINS", geom1, geom2)
-    return func == core.Literal(dialect, "TRUE")
+    return func == core.Parameter(dialect, "TRUE")
 
 
 def sdo_inside(
@@ -110,7 +110,7 @@ def sdo_inside(
     """
     from rhosocial.activerecord.backend.expression import core
     func = core.FunctionCall(dialect, "SDO_INSIDE", geom1, geom2)
-    return func == core.Literal(dialect, "TRUE")
+    return func == core.Parameter(dialect, "TRUE")
 
 
 def sdo_relate(
@@ -135,9 +135,9 @@ def sdo_relate(
         dialect, "SDO_RELATE",
         geom1,
         geom2,
-        core.Literal(dialect, f"mask={mask}"),
+        core.Parameter(dialect, f"mask={mask}"),
     )
-    return func == core.Literal(dialect, "TRUE")
+    return func == core.Parameter(dialect, "TRUE")
 
 
 def sdo_geom_from_wkt(
@@ -162,6 +162,6 @@ def sdo_geom_from_wkt(
     from rhosocial.activerecord.backend.expression import core
     return core.FunctionCall(
         dialect, "SDO_GEOMETRY",
-        core.Literal(dialect, wkt),
-        core.Literal(dialect, srid),
+        core.Parameter(dialect, wkt),
+        core.Parameter(dialect, srid),
     )

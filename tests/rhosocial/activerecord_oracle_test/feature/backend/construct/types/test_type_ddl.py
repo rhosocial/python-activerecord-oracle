@@ -13,7 +13,6 @@ from rhosocial.activerecord.backend.dialect.protocols import (
     DropTypeSupport,
 )
 from rhosocial.activerecord.backend.expression.objects import Type
-from rhosocial.activerecord.backend.expression.serialization import deserialize, serialize
 from rhosocial.activerecord.backend.expression.statements import (
     AlterTypeStatement,
     CreateTypeStatement,
@@ -34,7 +33,6 @@ from rhosocial.activerecord.backend.impl.oracle.expression.ddl.type import (
     OracleAlterTypeFinalAction,
     OracleAlterTypeInstantiableAction,
     OracleAlterTypeLimitAction,
-    OracleAlterTypeModifyAttributeAction,
     OracleCreateTypeBodyStatement,
     OracleDropTypeExpression,
     OracleIncompleteTypeDefinition,
@@ -468,92 +466,6 @@ def test_common_definition_does_not_accept_method_body() -> None:
             dialect,
             attributes=[OracleTypeAttribute("id", "NUMBER", not_null=True)],
         )
-
-
-def test_type_ddl_serialization_registration() -> None:
-    dialect = _dialect(version_full=(19, 28, 0, 0, 0))
-    # Kinds resolve through the dialect's own registry (core f8de2b36): the
-    # backend publishes core's kinds composed with its own, frozen, and
-    # ``OracleDialect.artifact_registry()`` returns exactly that table. It is
-    # passed explicitly rather than left to the dialect fallback so the read
-    # names the table it trusts, and nothing here mutates a process-global one.
-    registry = dialect.artifact_registry()
-
-    # What an artifact can carry: a nested node, a list, a dict, a value kind.
-    # Every expression below holds nothing else in a *parameter*, so each one
-    # survives all three encodings and comes back the same class rendering the
-    # same SQL.
-    #
-    # The action classes sit here even though they build attributes: the
-    # attribute they assemble is reached through a ``resolved_*`` property, not
-    # stored under the constructor parameter's name, so ``get_params()`` never
-    # offers it to the encoder. That is also why the matrix's
-    # CORE_ARTIFACT_GAPS lists them and this assertion does not -- the matrix
-    # exercises the round-trip through core's formatter, which reads the
-    # property and so meets the dataclass; this one only asks what an artifact
-    # can carry, and the artifact only ever sees parameters.
-    round_trippable = (
-        OracleVarrayTypeDefinition(dialect, "NUMBER", 4),
-        OracleNestedTableTypeDefinition(dialect, "NUMBER"),
-        OracleIncompleteTypeDefinition(dialect),
-        OracleAlterTypeLimitAction(dialect, 4),
-        OracleAlterTypeCompileAction(dialect),
-        OracleAlterTypeFinalAction(dialect, final=True),
-        OracleAlterTypeInstantiableAction(dialect, instantiable=True),
-        OracleCreateTypeBodyStatement(dialect, Type(dialect, "person_t"), "BEGIN NULL; END;"),
-        OracleDropTypeExpression(dialect, Type(dialect, "person_t"), force=True),
-        OracleDropTypeBodyStatement(dialect, Type(dialect, "person_t")),
-        OracleAlterTypeAddAttributeAction(dialect, "id", "NUMBER"),
-        OracleAlterTypeModifyAttributeAction(dialect, "id", "NUMBER"),
-        OracleAlterTypeDropAttributeAction(dialect, "id"),
-        OracleAlterTypeAddMethodAction(dialect, "MEMBER FUNCTION id RETURN NUMBER"),
-        OracleAlterTypeDropMethodAction(dialect, name="id", kind="MEMBER FUNCTION", parameters=[]),
-    )
-    # What an artifact cannot carry: the two type *definitions* store an
-    # ``OracleTypeAttribute`` -- a plain dataclass -- as a constructor
-    # parameter. The plain-JSON rewrite's ``_encode_value`` asks the value
-    # vocabulary, is told the type is not one of its kinds, and names the type
-    # in the message, so the fix has to give the parameter a kind or teach the
-    # encoder a dataclass shape, and both of those are core's to write. The
-    # matrix records these same classes under CORE_ARTIFACT_GAPS on all three
-    # channels; this asserts the refusal still names the type, so the gap
-    # cannot silently close in either direction without a failure here.
-    unencodable = (
-        OracleObjectTypeDefinition(dialect, [OracleTypeAttribute("id", "NUMBER")]),
-        OracleSqljTypeDefinition(
-            dialect,
-            [OracleTypeAttribute("id", "NUMBER")],
-            external_name="Person",
-            language="JAVA",
-            using_clause="SQLData",
-        ),
-    )
-
-    # Nothing is registered here: every class below is declared in the Oracle
-    # expression package, so the backend's published registry already names
-    # all of them, and it is frozen. Asserting membership rather than
-    # registering keeps this test from building a second table that could
-    # drift from the one the dialect actually exposes.
-    assert registry.is_frozen
-    for expression in round_trippable + unencodable:
-        kind = type(expression).kind()
-        assert registry.resolve_node(kind) is type(expression)
-    # No register_dataclass / register_enum here, and that is the plain-JSON
-    # rewrite's point rather than an omission. The artifact carries a nested
-    # node, a list, a dict or one of the value kinds -- full stop. A string
-    # enum *is* a JSON string and needs no table, and a dataclass has no place
-    # in an artifact at all. Both registration entry points were removed with
-    # the marker tables that existed only to be marked, so calling them here
-    # would be asserting an API core no longer has.
-
-    for expression in round_trippable:
-        restored = deserialize(serialize(expression), dialect, registry=registry)
-        assert type(restored) is type(expression)
-        assert serialize(restored) == serialize(expression)
-
-    for expression in unencodable:
-        with pytest.raises(TypeError, match="is not one of the value kinds"):
-            serialize(expression)
 
 
 def _bare_backend(backend_type: Any) -> Any:

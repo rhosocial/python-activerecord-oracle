@@ -151,7 +151,7 @@ class TestOracleFunctionFormatMixin:
         func = OracleListaggFunction(
             dialect,
             core.Column(dialect, "e"),
-            core.Literal(dialect, ";"),
+            core.Parameter(dialect, ";"),
             is_distinct=True,
             within_group_order_by="e",
             on_overflow="TRUNCATE",
@@ -187,7 +187,7 @@ class TestOracleFunctionFormatMixin:
         )
 
         func = OracleJsonTableFunction(
-            dialect, core.Column(dialect, "doc"), core.Literal(dialect, "$")
+            dialect, core.Column(dialect, "doc"), core.Parameter(dialect, "$")
         )
         assert func.to_sql() == ('JSON_TABLE("DOC", ?)', ("$",))
 
@@ -231,7 +231,7 @@ class TestStringFunctionFactories:
         )
 
         call = coalesce_oracle(
-            dialect, core.Column(dialect, "a"), core.Literal(dialect, 0)
+            dialect, core.Column(dialect, "a"), core.Parameter(dialect, 0)
         )
         assert isinstance(call, CoalesceFunction)
         assert call.to_sql() == ('COALESCE("A", ?)', (0,))

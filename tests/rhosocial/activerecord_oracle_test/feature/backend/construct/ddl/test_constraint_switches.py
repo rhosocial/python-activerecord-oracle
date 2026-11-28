@@ -710,7 +710,7 @@ class TestRenderedDdlStillMatchesTheSwitches:
 
     def test_not_enforced_is_refused_by_name(self):
         """``supports_constraint_enforced`` is False, so the clause raises."""
-        from rhosocial.activerecord.backend.expression.core import Literal
+        from rhosocial.activerecord.backend.expression.core import Parameter
         from rhosocial.activerecord.backend.expression.statements import (
             TableCheckConstraint,
             TableConstraint,
@@ -719,7 +719,7 @@ class TestRenderedDdlStillMatchesTheSwitches:
         dialect = _dialect()
         constraint = TableConstraint(
             dialect,
-            branch=TableCheckConstraint(dialect, Literal(dialect, 1)),
+            branch=TableCheckConstraint(dialect, Parameter(dialect, 1)),
             name="CK",
             not_enforced=True,
         )

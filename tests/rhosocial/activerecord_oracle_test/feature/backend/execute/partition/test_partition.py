@@ -20,7 +20,7 @@ from rhosocial.activerecord.backend.expression import (
     ComparisonPredicate,
     CreateTableStatement,
     DropTableStatement,
-    Literal,
+    Parameter,
     QueryStatement,
 )
 from rhosocial.activerecord.backend.errors import DatabaseError
@@ -78,7 +78,7 @@ def _count_partitions(backend, table_name: str) -> int:
         d,
         select=[Column(d, "PARTITION_NAME")],
         from_=Table(d, "ALL_TAB_PARTITIONS"),
-        where=ComparisonPredicate(d, "=", Column(d, "TABLE_NAME"), Literal(d, table_name.upper())),
+        where=ComparisonPredicate(d, "=", Column(d, "TABLE_NAME"), Parameter(d, table_name.upper())),
     )
     sql, params = query.to_sql()
     return len(_exec_query(backend, sql, params))
@@ -90,7 +90,7 @@ def _partition_names(backend, table_name: str):
         d,
         select=[Column(d, "PARTITION_NAME")],
         from_=Table(d, "ALL_TAB_PARTITIONS"),
-        where=ComparisonPredicate(d, "=", Column(d, "TABLE_NAME"), Literal(d, table_name.upper())),
+        where=ComparisonPredicate(d, "=", Column(d, "TABLE_NAME"), Parameter(d, table_name.upper())),
     )
     sql, params = query.to_sql()
     return {row["partition_name"] for row in _exec_query(backend, sql, params)}
@@ -299,7 +299,7 @@ def test_explain_range_partitioned_table_real(oracle_backend_single):
         insert = InsertStatement(
             d,
             into=Table(d, table_name),
-            source=ValuesSource(d, [[Literal(d, 1), Literal(d, 25)]]),
+            source=ValuesSource(d, [[Parameter(d, 1), Parameter(d, 25)]]),
             columns=["ID", "AGE"],
         )
         isql, iparams = insert.to_sql()
@@ -316,7 +316,7 @@ def test_explain_range_partitioned_table_real(oracle_backend_single):
             select=[Column(d2, "OPERATION")],
             from_=Table(d2, "PLAN_TABLE"),
             where=ComparisonPredicate(
-                d2, "=", Column(d2, "OBJECT_NAME"), Literal(d2, table_name.upper())
+                d2, "=", Column(d2, "OBJECT_NAME"), Parameter(d2, table_name.upper())
             ),
         )
         vsql, vparams = verify.to_sql()

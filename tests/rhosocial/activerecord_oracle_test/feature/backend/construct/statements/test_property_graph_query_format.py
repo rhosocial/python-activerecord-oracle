@@ -15,7 +15,7 @@ from rhosocial.activerecord.backend.expression import (
     AlterPropertyGraphStatement,
 )
 from rhosocial.activerecord.backend.expression.query_parts import WhereClause
-from rhosocial.activerecord.backend.expression.core import Column, Literal
+from rhosocial.activerecord.backend.expression.core import Column, Parameter
 from rhosocial.activerecord.backend.expression.predicates import ComparisonPredicate
 from rhosocial.activerecord.backend.expression.objects import (
     NodeTable,
@@ -77,7 +77,7 @@ class TestPGQGraphVertexFormat:
         where = WhereClause(
             o23c_dialect,
             condition=ComparisonPredicate(
-                o23c_dialect, ">", Column(o23c_dialect, "age"), Literal(o23c_dialect, 18)
+                o23c_dialect, ">", Column(o23c_dialect, "age"), Parameter(o23c_dialect, 18)
             ),
         )
         v = GraphVertex(o23c_dialect, "p", NodeTable(o23c_dialect, "person"), where=where)
@@ -114,7 +114,7 @@ class TestPGQGraphTableFormat:
         where = WhereClause(
             o23c_dialect,
             condition=ComparisonPredicate(
-                o23c_dialect, ">", Column(o23c_dialect, "age"), Literal(o23c_dialect, 18)
+                o23c_dialect, ">", Column(o23c_dialect, "age"), Parameter(o23c_dialect, 18)
             ),
         )
         v = GraphVertex(o23c_dialect, "p", NodeTable(o23c_dialect, "person"), where=where)

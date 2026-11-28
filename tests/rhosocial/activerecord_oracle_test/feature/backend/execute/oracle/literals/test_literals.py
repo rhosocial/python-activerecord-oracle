@@ -1,7 +1,7 @@
 # tests/rhosocial/activerecord_oracle_test/feature/backend/execute/oracle/literals/test_literals.py
 """Oracle's spellings for inline value literals.
 
-Core's single ``Literal`` node carries every value and answers one question
+Core's single ``Parameter`` node carries every value and answers one question
 per position -- ``inline=True`` writes SQL text through the dialect's
 ``format_literal``; the default binds behind a placeholder. The twelve
 per-kind classes and their ``format_<kind>_value`` entry points are gone
@@ -58,7 +58,7 @@ import uuid
 import pytest
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-from rhosocial.activerecord.backend.expression.core import Literal
+from rhosocial.activerecord.backend.expression.core import Parameter
 from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
 
 
@@ -76,12 +76,12 @@ class TestBinary:
     """``HEXTORAW('0102')`` -- RAW has no literal form of its own."""
 
     def test_data_position_binds_the_bytes(self, dialect):
-        sql, params = Literal(dialect, b"\x01\x02").to_sql()
+        sql, params = Parameter(dialect, b"\x01\x02").to_sql()
         assert sql == "?"
         assert params == (b"\x01\x02",)
 
     def test_inline_position_spells_hex(self, dialect):
-        sql, params = Literal(dialect, b"\x01\x02\xff", inline=True).to_sql()
+        sql, params = Parameter(dialect, b"\x01\x02\xff", inline=True).to_sql()
         assert sql == "HEXTORAW('0102FF')"
         assert params == ()
 
@@ -105,12 +105,12 @@ class TestUUID:
 
     def test_data_position_binds_the_uuid(self, dialect):
         value = uuid.UUID(self.CANONICAL)
-        sql, params = Literal(dialect, value).to_sql()
+        sql, params = Parameter(dialect, value).to_sql()
         assert sql == "?"
         assert params == (value,)
 
     def test_inline_position_is_the_quoted_canonical_text(self, dialect):
-        sql, params = Literal(dialect, uuid.UUID(self.CANONICAL), inline=True).to_sql()
+        sql, params = Parameter(dialect, uuid.UUID(self.CANONICAL), inline=True).to_sql()
         assert sql == f"'{self.CANONICAL}'"
         assert params == ()
 
@@ -120,13 +120,13 @@ class TestInterval:
 
     def test_data_position_binds_the_timedelta(self, dialect):
         span = datetime.timedelta(days=2, hours=3)
-        sql, params = Literal(dialect, span).to_sql()
+        sql, params = Parameter(dialect, span).to_sql()
         assert sql == "?"
         assert params == (span,)
 
     def test_inline_position_spells_the_uniform_form(self, dialect):
         span = datetime.timedelta(days=1, hours=2, minutes=3, seconds=4, microseconds=5)
-        sql, params = Literal(dialect, span, inline=True).to_sql()
+        sql, params = Parameter(dialect, span, inline=True).to_sql()
         assert sql == "INTERVAL '1 02:03:04.000005' DAY(1) TO SECOND(6)"
         assert params == ()
 
@@ -168,7 +168,7 @@ class TestBoolean:
     """``TRUE`` / ``FALSE`` from 23ai; refused before it."""
 
     def test_data_position_binds_the_bool(self, dialect):
-        sql, params = Literal(dialect, True).to_sql()
+        sql, params = Parameter(dialect, True).to_sql()
         assert sql == "?"
         assert params == (True,)
 
@@ -188,12 +188,12 @@ class TestDate:
 
     def test_data_position_binds_the_date(self, dialect):
         value = datetime.date(2026, 10, 18)
-        sql, params = Literal(dialect, value).to_sql()
+        sql, params = Parameter(dialect, value).to_sql()
         assert sql == "?"
         assert params == (value,)
 
     def test_inline_position_spells_the_parse_call(self, dialect):
-        sql, params = Literal(dialect, datetime.date(2026, 10, 18), inline=True).to_sql()
+        sql, params = Parameter(dialect, datetime.date(2026, 10, 18), inline=True).to_sql()
         assert sql == "TO_DATE('2026-10-18', 'YYYY-MM-DD')"
         assert params == ()
 
@@ -203,13 +203,13 @@ class TestTime:
 
     def test_data_position_binds_the_time(self, dialect):
         value = datetime.time(14, 30)
-        sql, params = Literal(dialect, value).to_sql()
+        sql, params = Parameter(dialect, value).to_sql()
         assert sql == "?"
         assert params == (value,)
 
     def test_inline_position_refuses_rather_than_inventing_a_date(self, dialect):
         with pytest.raises(UnsupportedFeatureError, match="time-of-day literal"):
-            Literal(dialect, datetime.time(14, 30), inline=True).to_sql()
+            Parameter(dialect, datetime.time(14, 30), inline=True).to_sql()
 
 
 class TestTimestamp:
@@ -217,13 +217,13 @@ class TestTimestamp:
 
     def test_data_position_binds_the_datetime(self, dialect):
         value = datetime.datetime(2026, 10, 18, 12, 34, 56)
-        sql, params = Literal(dialect, value).to_sql()
+        sql, params = Parameter(dialect, value).to_sql()
         assert sql == "?"
         assert params == (value,)
 
     def test_inline_position_spells_the_parse_call(self, dialect):
         value = datetime.datetime(2026, 10, 18, 12, 34, 56)
-        sql, params = Literal(dialect, value, inline=True).to_sql()
+        sql, params = Parameter(dialect, value, inline=True).to_sql()
         assert sql == "TO_TIMESTAMP('2026-10-18 12:34:56', 'YYYY-MM-DD HH24:MI:SS')"
         assert params == ()
 
@@ -272,7 +272,7 @@ class TestTierOneAgreesWithTheBase:
     """
 
     def test_null_binds_then_renders_as_the_keyword(self, dialect):
-        assert Literal(dialect, None).to_sql() == ("?", (None,))
+        assert Parameter(dialect, None).to_sql() == ("?", (None,))
         assert dialect.format_literal(None) == "NULL"
 
     def test_integers_render_as_numeric_text(self, dialect):

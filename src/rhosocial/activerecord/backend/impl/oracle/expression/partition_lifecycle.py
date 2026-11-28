@@ -130,7 +130,7 @@ class OracleSplitPartitionStatement(_OraclePartitionMaintenanceExpression):
         table: the target table, carrying its owner.
         partition_name: name of the partition to split.
         at_values: boundary value(s) at which to split (sequence of
-            ``OraclePartitionValue`` / ``Literal`` / ``"MAXVALUE"``).
+            ``OraclePartitionValue`` / ``Parameter`` / ``"MAXVALUE"``).
         new_partitions: exactly two :class:`PartitionDefinitionExpression`
             instances describing the resulting partitions.
 

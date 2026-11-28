@@ -3,7 +3,7 @@
 Oracle string and regex function factories.
 
 Every argument is an expression: a column is a ``Column``, a value is a
-``Literal``.  Passing a bare ``str`` used to be read as a column name, which
+``Parameter``.  Passing a bare ``str`` used to be read as a column name, which
 made ``REGEXP_LIKE("abc-123", ...)`` -- a string value -- render as a
 reference to a column that does not exist.
 """
@@ -35,9 +35,9 @@ def decode_expr(dialect: "OracleDialect",
     from rhosocial.activerecord.backend.expression import core
     args = [expr]
     for val in search_result_pairs:
-        args.append(core.Literal(dialect, val))
+        args.append(core.Parameter(dialect, val))
     if default is not None:
-        args.append(core.Literal(dialect, default))
+        args.append(core.Parameter(dialect, default))
     return core.FunctionCall(dialect, "DECODE", *args)
 
 
@@ -65,11 +65,11 @@ def regexp_substr(dialect: "OracleDialect",
     Version: Oracle 10g+
     """
     from rhosocial.activerecord.backend.expression import core
-    pattern_expr = core.Literal(dialect, pattern)
-    position_expr = core.Literal(dialect, position)
-    occurrence_expr = core.Literal(dialect, occurrence)
+    pattern_expr = core.Parameter(dialect, pattern)
+    position_expr = core.Parameter(dialect, position)
+    occurrence_expr = core.Parameter(dialect, occurrence)
     if match_param:
-        match_expr = core.Literal(dialect, match_param)
+        match_expr = core.Parameter(dialect, match_param)
         return core.FunctionCall(dialect, "REGEXP_SUBSTR", source, pattern_expr,
                                   position_expr, occurrence_expr, match_expr)
     return core.FunctionCall(dialect, "REGEXP_SUBSTR", source, pattern_expr,
@@ -102,12 +102,12 @@ def regexp_instr(dialect: "OracleDialect",
     Version: Oracle 10g+
     """
     from rhosocial.activerecord.backend.expression import core
-    pattern_expr = core.Literal(dialect, pattern)
-    position_expr = core.Literal(dialect, position)
-    occurrence_expr = core.Literal(dialect, occurrence)
-    return_opt_expr = core.Literal(dialect, return_opt)
+    pattern_expr = core.Parameter(dialect, pattern)
+    position_expr = core.Parameter(dialect, position)
+    occurrence_expr = core.Parameter(dialect, occurrence)
+    return_opt_expr = core.Parameter(dialect, return_opt)
     if match_param:
-        match_expr = core.Literal(dialect, match_param)
+        match_expr = core.Parameter(dialect, match_param)
         return core.FunctionCall(dialect, "REGEXP_INSTR", source, pattern_expr,
                                   position_expr, occurrence_expr, return_opt_expr, match_expr)
     return core.FunctionCall(dialect, "REGEXP_INSTR", source, pattern_expr,
@@ -134,9 +134,9 @@ def regexp_like(dialect: "OracleDialect",
     Version: Oracle 10g+
     """
     from rhosocial.activerecord.backend.expression import core
-    pattern_expr = core.Literal(dialect, pattern)
+    pattern_expr = core.Parameter(dialect, pattern)
     if match_param:
-        match_expr = core.Literal(dialect, match_param)
+        match_expr = core.Parameter(dialect, match_param)
         return core.FunctionCall(dialect, "REGEXP_LIKE", source, pattern_expr, match_expr)
     return core.FunctionCall(dialect, "REGEXP_LIKE", source, pattern_expr)
 
@@ -167,12 +167,12 @@ def regexp_replace(dialect: "OracleDialect",
     Version: Oracle 10g+
     """
     from rhosocial.activerecord.backend.expression import core
-    pattern_expr = core.Literal(dialect, pattern)
-    replace_expr = core.Literal(dialect, replace)
-    position_expr = core.Literal(dialect, position)
-    occurrence_expr = core.Literal(dialect, occurrence)
+    pattern_expr = core.Parameter(dialect, pattern)
+    replace_expr = core.Parameter(dialect, replace)
+    position_expr = core.Parameter(dialect, position)
+    occurrence_expr = core.Parameter(dialect, occurrence)
     if match_param:
-        match_expr = core.Literal(dialect, match_param)
+        match_expr = core.Parameter(dialect, match_param)
         return core.FunctionCall(dialect, "REGEXP_REPLACE", source, pattern_expr,
                                   replace_expr, position_expr, occurrence_expr, match_expr)
     return core.FunctionCall(dialect, "REGEXP_REPLACE", source, pattern_expr,
@@ -201,10 +201,10 @@ def regexp_count(dialect: "OracleDialect",
     Version: Oracle 11g+
     """
     from rhosocial.activerecord.backend.expression import core
-    pattern_expr = core.Literal(dialect, pattern)
-    position_expr = core.Literal(dialect, position)
+    pattern_expr = core.Parameter(dialect, pattern)
+    position_expr = core.Parameter(dialect, position)
     if match_param:
-        match_expr = core.Literal(dialect, match_param)
+        match_expr = core.Parameter(dialect, match_param)
         return core.FunctionCall(dialect, "REGEXP_COUNT", source, pattern_expr,
                                   position_expr, match_expr)
     return core.FunctionCall(dialect, "REGEXP_COUNT", source, pattern_expr, position_expr)

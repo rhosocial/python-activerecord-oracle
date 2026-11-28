@@ -92,11 +92,11 @@ def json_value(
     # Oracle rejects a bound path: ORA-40454 "path expression not a
     # literal". mixins/json.py already inlines it on the expression path;
     # this is the same requirement on the factory path. Whether a literal
-    # inlines is a per-position flag on the one Literal class (core
+    # inlines is a per-position flag on the one Parameter class (core
     # 239678e5 -- the DdlLiteral class became ``inline=True``), so the
-    # path is a Literal saying inline=True, and format_literal escapes
+    # path is a Parameter saying inline=True, and format_literal escapes
     # the value.
-    path_expr = core.Literal(dialect, path, inline=True)
+    path_expr = core.Parameter(dialect, path, inline=True)
     return OracleJsonValueFunction(
         dialect,
         json_doc,
@@ -123,11 +123,11 @@ def json_query(
     # Oracle rejects a bound path: ORA-40454 "path expression not a
     # literal". mixins/json.py already inlines it on the expression path;
     # this is the same requirement on the factory path. Whether a literal
-    # inlines is a per-position flag on the one Literal class (core
+    # inlines is a per-position flag on the one Parameter class (core
     # 239678e5 -- the DdlLiteral class became ``inline=True``), so the
-    # path is a Literal saying inline=True, and format_literal escapes
+    # path is a Parameter saying inline=True, and format_literal escapes
     # the value.
-    path_expr = core.Literal(dialect, path, inline=True)
+    path_expr = core.Parameter(dialect, path, inline=True)
     return OracleJsonQueryFunction(
         dialect,
         json_doc,
@@ -148,11 +148,11 @@ def json_exists(
     # Oracle rejects a bound path: ORA-40454 "path expression not a
     # literal". mixins/json.py already inlines it on the expression path;
     # this is the same requirement on the factory path. Whether a literal
-    # inlines is a per-position flag on the one Literal class (core
+    # inlines is a per-position flag on the one Parameter class (core
     # 239678e5 -- the DdlLiteral class became ``inline=True``), so the
-    # path is a Literal saying inline=True, and format_literal escapes
+    # path is a Parameter saying inline=True, and format_literal escapes
     # the value.
-    path_expr = core.Literal(dialect, path, inline=True)
+    path_expr = core.Parameter(dialect, path, inline=True)
     return core.FunctionCall(dialect, "JSON_EXISTS", json_doc, path_expr)
 
 
@@ -164,7 +164,7 @@ def json_object_expr(
     from rhosocial.activerecord.backend.expression import core
     if not key_value_pairs:
         return core.FunctionCall(dialect, "JSON_OBJECT")
-    args = [core.Literal(dialect, val) for val in key_value_pairs]
+    args = [core.Parameter(dialect, val) for val in key_value_pairs]
     return core.FunctionCall(dialect, "JSON_OBJECT", *args)
 
 
@@ -176,7 +176,7 @@ def json_array_expr(
     from rhosocial.activerecord.backend.expression import core
     if not values:
         return core.FunctionCall(dialect, "JSON_ARRAY")
-    args = [core.Literal(dialect, v) for v in values]
+    args = [core.Parameter(dialect, v) for v in values]
     return core.FunctionCall(dialect, "JSON_ARRAY", *args)
 
 
@@ -207,6 +207,6 @@ def json_table(
     return OracleJsonTableFunction(
         dialect,
         json_doc,
-        core.Literal(dialect, path),
+        core.Parameter(dialect, path),
         columns=columns or None,
     )

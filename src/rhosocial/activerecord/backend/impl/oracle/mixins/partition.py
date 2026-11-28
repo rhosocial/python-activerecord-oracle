@@ -29,7 +29,7 @@ statements (CREATE TABLE ... PARTITION BY ...). Partition boundary
 values are therefore rendered as safely-escaped inline literals by
 ``format_partition_value`` (mirroring the MySQL approach) rather than
 returned as parameters. The values are still supplied through
-``OraclePartitionValue`` / ``Literal`` expressions so they flow through
+``OraclePartitionValue`` / ``Parameter`` expressions so they flow through
 the Expression/Dialect layer and are escaped by the dialect.
 """
 
@@ -40,7 +40,7 @@ from typing import Any, List, Optional, Sequence, Tuple, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.bases import BaseExpression
-from rhosocial.activerecord.backend.expression.core import Literal
+from rhosocial.activerecord.backend.expression.core import Parameter
 from rhosocial.activerecord.backend.expression.statements import (
     PartitionDefinitionExpression,
     PartitionOptionsExpression,
@@ -560,14 +560,20 @@ class OraclePartitionMixin:
         Returns:
             Tuple of (literal SQL string, empty parameters tuple).
         """
-        if isinstance(expr, OraclePartitionMaxValue):
-            return "MAXVALUE", ()
         if isinstance(expr, OraclePartitionValue):
             return self.format_partition_literal(expr.value), ()
         raise TypeError(
-            "expr must be an OraclePartitionValue or OraclePartitionMaxValue, "
-            f"got {type(expr).__name__}"
+            f"expr must be an OraclePartitionValue, got {type(expr).__name__}"
         )
+
+    def format_partition_max_value(self, expr: OraclePartitionMaxValue) -> Tuple[str, tuple]:
+        """Format the ``MAXVALUE`` boundary.
+
+        ``MAXVALUE`` is the unbounded end of the range, not a literal the
+        server stores: it is a keyword, which is why it has its own node and its
+        own formatter rather than a branch inside the value renderer.
+        """
+        return "MAXVALUE", ()
 
     # ------------------------------------------------------------------
     # Shared helpers (public, no leading underscore per architecture rules)
@@ -594,7 +600,7 @@ class OraclePartitionMixin:
 
         Oracle DDL does not accept bind variables, so boundary values are
         rendered as escaped literals directly in the SQL string. Values are
-        supplied through ``OraclePartitionValue`` / ``Literal`` expressions
+        supplied through ``OraclePartitionValue`` / ``Parameter`` expressions
         (or :class:`OraclePartitionMaxValue`) so they still flow through the
         Expression/Dialect layer; the special string ``"MAXVALUE"``
         renders as the Oracle ``MAXVALUE`` keyword (upper bound for RANGE
@@ -602,7 +608,7 @@ class OraclePartitionMixin:
 
         Args:
             value: an :class:`OraclePartitionValue`, an
-                :class:`OraclePartitionMaxValue`, a ``Literal`` expression,
+                :class:`OraclePartitionMaxValue`, a ``Parameter`` expression,
                 or the string ``"MAXVALUE"``.
 
         Returns:
@@ -614,11 +620,11 @@ class OraclePartitionMixin:
             return self.format_partition_literal(expr.value), ()
         if isinstance(expr, str) and expr.upper() == "MAXVALUE":
             return "MAXVALUE", ()
-        if isinstance(expr, Literal):
+        if isinstance(expr, Parameter):
             return self.format_partition_literal(expr.value), ()
         raise TypeError(
             "partition boundary value must be an OraclePartitionValue, "
-            "OraclePartitionMaxValue, Literal, or the string 'MAXVALUE', "
+            "OraclePartitionMaxValue, Parameter, or the string 'MAXVALUE', "
             f"got {type(expr).__name__}"
         )
 

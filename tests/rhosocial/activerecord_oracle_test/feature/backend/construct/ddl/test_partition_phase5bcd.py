@@ -8,7 +8,7 @@ Oracle execution is covered in ``test_oracle_partition_phase5_real.py``.
 
 import pytest
 
-from rhosocial.activerecord.backend.expression import Column, Literal
+from rhosocial.activerecord.backend.expression import Column, Parameter
 from rhosocial.activerecord.backend.expression.statements import (
     PartitionDefinitionExpression,
     SubpartitionDefinitionExpression,
@@ -91,7 +91,7 @@ class TestOracleIntervalPartition:
         c = OracleIntervalPartitionClause(
             d,
             [Column(d, "created_at")],
-            interval=Literal(d, "x"),  # Literal -> parameterized
+            interval=Parameter(d, "x"),  # Parameter -> parameterized
             partitions=[
                 PartitionDefinitionExpression(d, name="p0", less_than=[OraclePartitionValue(d, 1)])
             ],

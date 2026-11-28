@@ -8,7 +8,7 @@ except ImportError:
 import pytest
 
 from rhosocial.activerecord.backend.expression import ColumnDefinition, ComparisonPredicate
-from rhosocial.activerecord.backend.expression.core import Column, Literal
+from rhosocial.activerecord.backend.expression.core import Column, Parameter
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnCheckConstraint,
     ColumnDefaultConstraint,
@@ -69,17 +69,17 @@ class ColumnOptionsHandler(DDLAnnotationHandler):
 
 
 def check_condition(dialect):
-    return ComparisonPredicate(dialect, "=", Column(dialect, "value_col"), Literal(dialect, "active"))
+    return ComparisonPredicate(dialect, "=", Column(dialect, "value_col"), Parameter(dialect, "active"))
 
 
 def index_condition(dialect):
-    return ComparisonPredicate(dialect, "=", Column(dialect, "value_col"), Literal(dialect, "active"))
+    return ComparisonPredicate(dialect, "=", Column(dialect, "value_col"), Parameter(dialect, "active"))
 
 
 PRIMARY_TYPE = VarCharType(length=64)
 FALLBACK_TYPE = CharType(length=8)
 TYPE_MARKER = UseSqlType(PRIMARY_TYPE, FALLBACK_TYPE)
-DEFAULT_VALUE = Literal(None, "model-default", inline=True)
+DEFAULT_VALUE = Parameter(None, "model-default", inline=True)
 DEFAULT_CONSTRAINT = UseConstraint(
     ColumnDefaultConstraint,
     name="df_value",

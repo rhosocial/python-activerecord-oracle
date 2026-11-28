@@ -97,11 +97,11 @@ class OraclePartitionMaxValue(BaseExpression):
     @property
     def format_method(self) -> str:
         """The dialect formatting method that renders this expression."""
-        return "format_partition_value"
+        return "format_partition_max_value"
 
 
 class OraclePartitionValue(BaseExpression):
-    """Literal value used in Oracle partition boundary definitions.
+    """Parameter value used in Oracle partition boundary definitions.
 
     Oracle DDL does not accept bind variables, so boundary values are
     rendered as safely-escaped inline literals by the dialect formatter.
@@ -354,7 +354,7 @@ class OracleIntervalPartitionClause(OraclePartitionClause):
 
     Args:
         keys: partition key columns (exactly one column for INTERVAL).
-        interval: a ``BaseExpression`` (typically a ``Literal`` or
+        interval: a ``BaseExpression`` (typically a ``Parameter`` or
             interval expression) describing the interval. Oracle accepts
             literal expressions such as ``NUMTOYMINTERVAL(1,'YEAR')`` or
             ``INTERVAL '1' MONTH``; these are passed through as-is via

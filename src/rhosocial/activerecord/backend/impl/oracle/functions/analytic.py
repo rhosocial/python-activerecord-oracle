@@ -37,7 +37,7 @@ def listagg(
     return OracleListaggFunction(
         dialect,
         expr,
-        core.Literal(dialect, delimiter),
+        core.Parameter(dialect, delimiter),
         within_group_order_by=within_group_order_by or None,
         on_overflow=on_overflow or None,
     )
@@ -67,7 +67,7 @@ def percentile_cont(
 
     return OraclePercentileContFunction(
         dialect,
-        core.Literal(dialect, fraction),
+        core.Parameter(dialect, fraction),
         within_group_order_by=within_group_order_by or None,
     )
 
@@ -96,6 +96,6 @@ def percentile_disc(
 
     return OraclePercentileDiscFunction(
         dialect,
-        core.Literal(dialect, fraction),
+        core.Parameter(dialect, fraction),
         within_group_order_by=within_group_order_by or None,
     )

@@ -25,7 +25,7 @@ def to_date(
     """
     from rhosocial.activerecord.backend.expression import core
     if fmt:
-        return core.FunctionCall(dialect, "TO_DATE", expr, core.Literal(dialect, fmt))
+        return core.FunctionCall(dialect, "TO_DATE", expr, core.Parameter(dialect, fmt))
     return core.FunctionCall(dialect, "TO_DATE", expr)
 
 
@@ -46,7 +46,7 @@ def to_char(
     """
     from rhosocial.activerecord.backend.expression import core
     if fmt:
-        return core.FunctionCall(dialect, "TO_CHAR", expr, core.Literal(dialect, fmt))
+        return core.FunctionCall(dialect, "TO_CHAR", expr, core.Parameter(dialect, fmt))
     return core.FunctionCall(dialect, "TO_CHAR", expr)
 
 
@@ -67,7 +67,7 @@ def to_timestamp(
     """
     from rhosocial.activerecord.backend.expression import core
     if fmt:
-        return core.FunctionCall(dialect, "TO_TIMESTAMP", expr, core.Literal(dialect, fmt))
+        return core.FunctionCall(dialect, "TO_TIMESTAMP", expr, core.Parameter(dialect, fmt))
     return core.FunctionCall(dialect, "TO_TIMESTAMP", expr)
 
 
@@ -89,7 +89,7 @@ def to_timestamp_tz(
     from rhosocial.activerecord.backend.expression import core
     if fmt:
         return core.FunctionCall(
-            dialect, "TO_TIMESTAMP_TZ", expr, core.Literal(dialect, fmt)
+            dialect, "TO_TIMESTAMP_TZ", expr, core.Parameter(dialect, fmt)
         )
     return core.FunctionCall(dialect, "TO_TIMESTAMP_TZ", expr)
 
@@ -111,7 +111,7 @@ def trunc_date(
     """
     from rhosocial.activerecord.backend.expression import core
     if fmt:
-        return core.FunctionCall(dialect, "TRUNC", expr, core.Literal(dialect, fmt))
+        return core.FunctionCall(dialect, "TRUNC", expr, core.Parameter(dialect, fmt))
     return core.FunctionCall(dialect, "TRUNC", expr)
 
 
@@ -134,7 +134,7 @@ def add_months(
     return core.FunctionCall(
         dialect, "ADD_MONTHS",
         date_expr,
-        core.Literal(dialect, months),
+        core.Parameter(dialect, months),
     )
 
 
@@ -193,7 +193,7 @@ def next_day(
     return core.FunctionCall(
         dialect, "NEXT_DAY",
         date_expr,
-        core.Literal(dialect, day),
+        core.Parameter(dialect, day),
     )
 
 

@@ -30,7 +30,7 @@ from typing import Any, Callable, Dict, Optional, Tuple
 
 import pytest
 
-from rhosocial.activerecord.backend.expression.core import Literal
+from rhosocial.activerecord.backend.expression.core import Parameter
 from rhosocial.activerecord.backend.expression.objects import (
     MaterializedView,
     Sequence,
@@ -84,7 +84,7 @@ def _query(dialect: OracleDialect) -> QueryStatement:
     An inlined literal: Oracle's DDL statements never carry bind variables,
     so a binding one would be refused before the server sees it (DPY-4009).
     """
-    return QueryStatement(dialect, select=[Literal(dialect, 1, inline=True)])
+    return QueryStatement(dialect, select=[Parameter(dialect, 1, inline=True)])
 
 
 @dataclass(frozen=True)
@@ -337,9 +337,9 @@ SITES = (
         lambda d, kw: TableConstraint(
             # A CHECK's condition sits in a DDL position, which holds no bind
             # parameters -- the value has to be inlined or the constraint
-            # formatter refuses it. Spelling the Literal with ``inline=True``
+            # formatter refuses it. Spelling the Parameter with ``inline=True``
             # is the same thing every other caller of a DDL condition writes.
-            d, branch=TableCheckConstraint(d, Literal(d, 1, inline=True)), **kw
+            d, branch=TableCheckConstraint(d, Parameter(d, 1, inline=True)), **kw
         ),
         {
             "none": {}, "a": {"enforced": True}, "b": {"not_enforced": True},

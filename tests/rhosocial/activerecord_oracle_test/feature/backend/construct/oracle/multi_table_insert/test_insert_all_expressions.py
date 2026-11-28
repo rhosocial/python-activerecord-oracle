@@ -13,7 +13,7 @@ Pure-construction tests: no database connection is required.
 import pytest
 
 from rhosocial.activerecord.backend.dialect import UnsupportedFeatureError
-from rhosocial.activerecord.backend.expression.core import Column, Literal
+from rhosocial.activerecord.backend.expression.core import Column, Parameter
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.statements import QueryStatement
 from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
@@ -88,8 +88,8 @@ class TestOracleInsertAllStatement:
     def test_expression_values_bind_params(self, dialect):
         sql, params = dialect.build_insert_all_statement(
             [
-                {"table": "t1", "columns": "a", "values": Literal(dialect, 1)},
-                {"table": "t2", "columns": "a", "values": Literal(dialect, 2)},
+                {"table": "t1", "columns": "a", "values": Parameter(dialect, 1)},
+                {"table": "t2", "columns": "a", "values": Parameter(dialect, 2)},
             ]
         )
         assert sql == 'INSERT ALL INTO "T1" ("A") VALUES (?) INTO "T2" ("A") VALUES (?)'
@@ -104,7 +104,7 @@ class TestOracleInsertAllStatement:
                     "condition": "b > 10",
                     "table": "t3",
                     "columns": "a",
-                    "values": Literal(dialect, "z"),
+                    "values": Parameter(dialect, "z"),
                 }
             ],
         )

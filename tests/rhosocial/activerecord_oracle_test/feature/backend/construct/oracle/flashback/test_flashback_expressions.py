@@ -14,7 +14,7 @@ Pure-construction tests: no database connection is required.
 import pytest
 
 from rhosocial.activerecord.backend.dialect import UnsupportedFeatureError
-from rhosocial.activerecord.backend.expression.core import Literal
+from rhosocial.activerecord.backend.expression.core import Parameter
 from rhosocial.activerecord.backend.expression.objects import Index, Table
 from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
 from rhosocial.activerecord.backend.impl.oracle.expression import (
@@ -61,7 +61,7 @@ class TestOracleAsOfClause:
 
     def test_as_of_timestamp_expression(self, dialect):
         expr = OracleAsOfClause(
-            dialect, OracleAsOfMode.TIMESTAMP, Literal(dialect, "2026-01-01")
+            dialect, OracleAsOfMode.TIMESTAMP, Parameter(dialect, "2026-01-01")
         )
         sql, params = expr.to_sql()
         assert sql == "AS OF TIMESTAMP ?"
@@ -139,8 +139,8 @@ class TestOracleVersionsBetweenClause:
         expr = OracleVersionsBetweenClause(
             dialect,
             OracleVersionsBetweenMode.TIMESTAMP,
-            Literal(dialect, "a"),
-            Literal(dialect, "b"),
+            Parameter(dialect, "a"),
+            Parameter(dialect, "b"),
         )
         sql, params = expr.to_sql()
         assert sql == "VERSIONS BETWEEN TIMESTAMP ? AND ?"

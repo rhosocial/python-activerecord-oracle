@@ -15,7 +15,7 @@ Real Oracle execution is covered in ``test_oracle_partition_phase5_real.py``.
 import pytest
 from datetime import date
 
-from rhosocial.activerecord.backend.expression import Column, Literal
+from rhosocial.activerecord.backend.expression import Column, Parameter
 from rhosocial.activerecord.backend.expression.statements import (
     PartitionDefinitionExpression,
 )
@@ -102,15 +102,15 @@ class TestOraclePartitionByRange:
         assert "VALUES LESS THAN (MAXVALUE)" in sql
 
     def test_range_literal_expression_also_accepted(self):
-        """A core ``Literal`` expression is also accepted as a boundary value."""
+        """A core ``Parameter`` expression is also accepted as a boundary value."""
         d = _dialect()
         c = OraclePartitionByRange(
             d,
             [Column(d, "id")],
             partitions=[
-                PartitionDefinitionExpression(d, name="p1", less_than=[Literal(d, 50)]),
+                PartitionDefinitionExpression(d, name="p1", less_than=[Parameter(d, 50)]),
                 PartitionDefinitionExpression(
-                    d, name="p2", less_than=[Literal(d, date(2026, 1, 1))]
+                    d, name="p2", less_than=[Parameter(d, date(2026, 1, 1))]
                 ),
             ],
         )

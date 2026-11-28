@@ -21,6 +21,7 @@ if TYPE_CHECKING:  # pragma: no cover
         PartitionOptionsExpression,
     )
     from ..expression.partition import (
+        OraclePartitionMaxValue,
         OraclePartitionValue,
         OracleSubpartitionClause,
     )
@@ -101,7 +102,11 @@ class OraclePartitionSupport(PartitionSupport, Protocol):
         ...  # pragma: no cover
 
     def format_partition_value(self, expr: "OraclePartitionValue") -> Tuple[str, tuple]:
-        """Format a partition boundary value (MAXVALUE or escaped literal)."""
+        """Format a partition boundary value (escaped literal)."""
+        ...  # pragma: no cover
+
+    def format_partition_max_value(self, expr: "OraclePartitionMaxValue") -> Tuple[str, tuple]:
+        """Format the unbounded ``MAXVALUE`` boundary keyword."""
         ...  # pragma: no cover
 
     # ------------------------------------------------------------------

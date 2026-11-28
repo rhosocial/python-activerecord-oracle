@@ -1088,13 +1088,13 @@ class OracleBackend(IntrospectorBackendMixin, OracleConcurrencyMixin, OracleBack
         This method uses the Expression-Dialect pattern to generate proper Oracle SQL.
         """
         from rhosocial.activerecord.backend.base.operations import is_sql_expression
-        from rhosocial.activerecord.backend.expression import InsertStatement, Literal
+        from rhosocial.activerecord.backend.expression import InsertStatement, Parameter
         from rhosocial.activerecord.backend.expression.objects import Table
         from rhosocial.activerecord.backend.expression.statements import ValuesSource, ReturningClause
         from rhosocial.activerecord.backend.expression import Column as ExprColumn
         from rhosocial.activerecord.backend.options import ExecutionOptions, StatementType
 
-        # Process values - wrap in Literal if not already an expression.
+        # Process values - wrap in Parameter if not already an expression.
         # Datetimes bound to a text-carrier column are serialized first so a
         # native TIMESTAMP bind never reaches a CLOB (ORA-00932).
         data = self._coerce_datetime_for_text_columns(options)
@@ -1103,7 +1103,7 @@ class OracleBackend(IntrospectorBackendMixin, OracleConcurrencyMixin, OracleBack
             if is_sql_expression(v):
                 processed_values.append(v)
             else:
-                processed_values.append(Literal(self.dialect, v))
+                processed_values.append(Parameter(self.dialect, v))
 
         # Create ValuesSource
         values_source = ValuesSource(self.dialect, [processed_values])
@@ -1182,7 +1182,7 @@ class OracleBackend(IntrospectorBackendMixin, OracleConcurrencyMixin, OracleBack
         This method uses the Expression-Dialect pattern to generate proper Oracle SQL.
         """
         from rhosocial.activerecord.backend.base.operations import is_sql_expression
-        from rhosocial.activerecord.backend.expression import UpdateStatement, Literal
+        from rhosocial.activerecord.backend.expression import UpdateStatement, Parameter
         from rhosocial.activerecord.backend.expression.objects import Table
         from rhosocial.activerecord.backend.expression.statements import ReturningClause
         from rhosocial.activerecord.backend.expression import Column as ExprColumn
@@ -1196,7 +1196,7 @@ class OracleBackend(IntrospectorBackendMixin, OracleConcurrencyMixin, OracleBack
             if is_sql_expression(v):
                 assignments[k] = v
             else:
-                assignments[k] = Literal(self.dialect, v)
+                assignments[k] = Parameter(self.dialect, v)
 
         # Create ReturningClause if specified
         returning_clause = None

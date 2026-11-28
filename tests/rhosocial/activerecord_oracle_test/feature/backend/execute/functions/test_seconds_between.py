@@ -16,7 +16,7 @@ import pytest
 
 from rhosocial.activerecord.backend.expression import (
     Column,
-    Literal,
+    Parameter,
     QueryStatement,
     TimestampColumn,
     seconds_between,
@@ -98,8 +98,8 @@ class TestSecondsBetweenRendering:
         """
         expr = seconds_between(
             dialect,
-            Literal(dialect, "2026-01-01 00:00:00"),
-            Literal(dialect, "2026-01-02 00:00:00"),
+            Parameter(dialect, "2026-01-01 00:00:00"),
+            Parameter(dialect, "2026-01-02 00:00:00"),
         )
 
         sql, params = expr.to_sql()
@@ -212,7 +212,7 @@ class TestSecondsBetweenExecution:
         ]
         select = [
             seconds_between(
-                dialect, Literal(dialect, start), Literal(dialect, end)
+                dialect, Parameter(dialect, start), Parameter(dialect, end)
             ).as_(name)
             for name, start, end in cases
         ]

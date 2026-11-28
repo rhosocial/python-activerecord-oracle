@@ -39,7 +39,7 @@ from rhosocial.activerecord.backend.expression import (
     ExplainOptions,
     ExplainStatement,
     ExplainType,
-    Literal,
+    Parameter,
     QueryStatement,
 )
 from rhosocial.activerecord.backend.expression.objects import Table
@@ -72,7 +72,7 @@ def _query(dialect: oracle_dialect.OracleDialect) -> QueryStatement:
                 dialect,
                 ">",
                 Column(dialect, "price"),
-                Literal(dialect, 100),
+                Parameter(dialect, 100),
             ),
         ),
     )

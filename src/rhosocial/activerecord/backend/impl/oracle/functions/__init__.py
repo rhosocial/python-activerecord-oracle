@@ -9,7 +9,7 @@ and Oracle-specific utility functions.
 Usage Rules:
 - All functions accept a dialect instance as the first argument
 - Every other argument is an expression: pass a ``Column`` to read a column
-  and a ``Literal`` to write a value
+  and a ``Parameter`` to write a value
 - Data that is not yet an expression -- a geometry given as WKT, for
   instance -- is turned into one by a named constructor here
   (``sdo_geom_from_wkt``), not by the function that consumes it
