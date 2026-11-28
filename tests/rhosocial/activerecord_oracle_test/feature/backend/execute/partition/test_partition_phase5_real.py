@@ -39,7 +39,7 @@ from rhosocial.activerecord.backend.expression.types import (
 from rhosocial.activerecord.backend.expression.statements import (
     PartitionDefinitionExpression,
 )
-from rhosocial.activerecord.backend.impl.oracle.expression.partition import (
+from rhosocial.activerecord.backend.impl.oracle.expression.query_parts.partition import (
     OracleIntervalPartitionClause,
     OraclePartitionByRange,
     OraclePartitionMaxValue,
@@ -48,7 +48,7 @@ from rhosocial.activerecord.backend.impl.oracle.expression.partition import (
     OracleSubpartitionClause,
     OracleSubpartitionStrategy,
 )
-from rhosocial.activerecord.backend.impl.oracle.expression.partition_lifecycle import (
+from rhosocial.activerecord.backend.impl.oracle.expression.operators.partition_lifecycle import (
     OracleAddPartitionStatement,
     OracleDropPartitionStatement,
     OracleExchangePartitionStatement,

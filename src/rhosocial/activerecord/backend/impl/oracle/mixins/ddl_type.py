@@ -9,7 +9,7 @@ from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeature
 from rhosocial.activerecord.backend.dialect.mixins.user_defined_type import UserDefinedTypeMixin
 from rhosocial.activerecord.backend.expression.bases import BaseExpression
 from rhosocial.activerecord.backend.expression.objects import Type
-from rhosocial.activerecord.backend.expression.statements.ddl_type import (
+from rhosocial.activerecord.backend.expression.statements import (
     AlterTypeStatement,
     CreateTypeStatement,
     DropTypeStatement,
@@ -25,7 +25,7 @@ from .._scan import (
     leading_word_in,
     remove_word_with_space,
 )
-from ..expression.ddl.type import (
+from ..expression.statements.ddl.type import (
     OracleDropTypeBodyStatement,
     OracleAlterTypeAddAttributeAction,
     OracleAlterTypeAddMethodAction,

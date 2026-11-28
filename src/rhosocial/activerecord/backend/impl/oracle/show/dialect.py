@@ -23,7 +23,7 @@ what the dictionary calls it.
 from typing import Optional, Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ..expression.show import (
+    from ..expression.introspection.show import (
         OracleQuerySessionsExpression,
         OracleQueryRunningSQLExpression,
         OracleQueryDatabaseInfoExpression,
@@ -68,7 +68,7 @@ class OracleShowDialectMixin:
     def _show_relation(self, name: str, alias: Optional[str] = None):
         """A dynamic/dictionary view as a ``FROM`` source, named bare."""
         from rhosocial.activerecord.backend.expression import NamedRelationRef
-        from rhosocial.activerecord.backend.expression.objects.relation import Table
+        from rhosocial.activerecord.backend.expression.objects import Table
 
         return NamedRelationRef(
             self,

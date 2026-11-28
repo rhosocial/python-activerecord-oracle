@@ -463,10 +463,10 @@ class TestDialectSupport:
             OraclePivot,
             OracleUnpivot,
         )
-        from rhosocial.activerecord.backend.impl.oracle.expression.hierarchical import (
+        from rhosocial.activerecord.backend.impl.oracle.expression.functions.hierarchical import (
             OraclePriorExpression,
         )
-        from rhosocial.activerecord.backend.expression.core import Column
+        from rhosocial.activerecord.backend.expression.column_types.column import Column
         from rhosocial.activerecord.backend.expression.predicates import IsNullPredicate
 
         dialect = OracleDialect(version=(19, 0, 0))

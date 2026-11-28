@@ -8,7 +8,7 @@ from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeature
 from .if_exists import supports_statement_if_exists
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ..expression.sequence import OracleSequenceValueExpression
+    from ..expression.statements.sequence import OracleSequenceValueExpression
     from rhosocial.activerecord.backend.expression.statements import (
         AlterSequenceStatement,
         CreateSequenceStatement,
@@ -143,7 +143,7 @@ class OracleSequenceMixin:
         gates, so the mode the node carries selects the formatter that answers
         for it rather than duplicating either refusal here.
         """
-        from ..expression.sequence import OracleSequenceValueMode
+        from ..expression.statements.sequence import OracleSequenceValueMode
 
         if expr.mode is OracleSequenceValueMode.NEXTVAL:
             return self.format_nextval(expr)

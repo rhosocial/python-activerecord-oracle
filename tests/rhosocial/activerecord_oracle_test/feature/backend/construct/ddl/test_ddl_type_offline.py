@@ -3,7 +3,7 @@
 
 Everything here runs against a real but unbound :class:`OracleDialect`
 (no driver, no session).  The two production modules under test are the
-expression tree in ``expression/ddl/type.py`` and its capability/formatting
+expression tree in ``expression/statements/ddl/type.py`` and its capability/formatting
 half in ``mixins/ddl_type.py``.  Validation helpers, alias resolution,
 capability gates and SQL rendering are all exercised without a database.
 """
@@ -14,7 +14,7 @@ from typing import Any, Optional, Tuple
 import pytest
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-from rhosocial.activerecord.backend.expression.bases import BaseExpression
+from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression
 from rhosocial.activerecord.backend.expression.objects import Type
 from rhosocial.activerecord.backend.expression.statements import (
     AlterTypeStatement,
@@ -28,7 +28,7 @@ from rhosocial.activerecord.backend.expression.types import (
     VarCharType,
 )
 from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
-from rhosocial.activerecord.backend.impl.oracle.expression.ddl.type import (
+from rhosocial.activerecord.backend.impl.oracle.expression.statements.ddl.type import (
     OracleDropTypeBodyStatement,
     OracleAlterTypeAddAttributeAction,
     OracleAlterTypeAddMethodAction,
@@ -104,7 +104,7 @@ class _BoundedType(BaseExpression):
 
 
 # ===========================================================================
-# expression/ddl/type.py -- validation helpers
+# expression/statements/ddl/type.py -- validation helpers
 # ===========================================================================
 
 
@@ -383,7 +383,7 @@ class TestCoercionHelpers:
 
 
 # ===========================================================================
-# expression/ddl/type.py -- expression classes
+# expression/statements/ddl/type.py -- expression classes
 # ===========================================================================
 
 

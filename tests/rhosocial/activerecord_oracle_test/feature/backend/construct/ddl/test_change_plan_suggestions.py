@@ -30,7 +30,7 @@ from rhosocial.activerecord.backend.expression.statements import (
     TableUniqueConstraint,
 )
 from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
-from rhosocial.activerecord.backend.impl.oracle.expression.partition_lifecycle import (
+from rhosocial.activerecord.backend.impl.oracle.expression.operators.partition_lifecycle import (
     OracleCoalescePartitionExpression,
 )
 from rhosocial.activerecord.backend.impl.oracle.suggestion import (

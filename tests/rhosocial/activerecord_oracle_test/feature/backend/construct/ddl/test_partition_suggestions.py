@@ -46,7 +46,7 @@ from rhosocial.activerecord.backend.expression.statements import (
     PartitionByRangeClause,
 )
 from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
-from rhosocial.activerecord.backend.impl.oracle.expression.partition import (
+from rhosocial.activerecord.backend.impl.oracle.expression.query_parts.partition import (
     OracleIntervalPartitionClause,
     OraclePartitionByHash,
     OraclePartitionByList,
@@ -55,7 +55,7 @@ from rhosocial.activerecord.backend.impl.oracle.expression.partition import (
     OraclePartitionValue,
     OracleReferencePartitionClause,
 )
-from rhosocial.activerecord.backend.impl.oracle.expression.partition_lifecycle import (
+from rhosocial.activerecord.backend.impl.oracle.expression.operators.partition_lifecycle import (
     OracleAddPartitionStatement,
     OracleCoalescePartitionExpression,
     OracleDropPartitionStatement,

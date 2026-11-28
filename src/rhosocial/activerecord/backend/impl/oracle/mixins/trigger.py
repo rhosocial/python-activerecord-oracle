@@ -4,7 +4,7 @@ from typing import Tuple, TYPE_CHECKING
 from .if_exists import supports_statement_if_exists
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ..expression.trigger import OracleDisableTriggerStatement, OracleEnableTriggerStatement
+    from ..expression.statements.trigger import OracleDisableTriggerStatement, OracleEnableTriggerStatement
 
 
 class OracleTriggerMixin(object):

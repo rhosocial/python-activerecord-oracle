@@ -2,7 +2,7 @@
 from typing import Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ..expression.table import OracleTableCompressionClauseExpression, OracleTablespaceClauseExpression
+    from ..expression.query_parts.table import OracleTableCompressionClauseExpression, OracleTablespaceClauseExpression
 
 
 class OracleTableMixin(object):

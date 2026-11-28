@@ -7,6 +7,9 @@ if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression import bases
     from ..dialect import OracleDialect
 
+from rhosocial.activerecord.backend.expression.functions import FunctionCall
+from rhosocial.activerecord.backend.expression.value_types import Parameter
+
 
 def to_number(
     dialect: "OracleDialect",
@@ -23,10 +26,9 @@ def to_number(
     Returns:
         A FunctionCall instance representing TO_NUMBER
     """
-    from rhosocial.activerecord.backend.expression import core
     if fmt:
-        return core.FunctionCall(dialect, "TO_NUMBER", expr, core.Parameter(dialect, fmt))
-    return core.FunctionCall(dialect, "TO_NUMBER", expr)
+        return FunctionCall(dialect, "TO_NUMBER", expr, Parameter(dialect, fmt))
+    return FunctionCall(dialect, "TO_NUMBER", expr)
 
 
 def to_binary_double(
@@ -42,8 +44,7 @@ def to_binary_double(
     Returns:
         A FunctionCall instance representing TO_BINARY_DOUBLE
     """
-    from rhosocial.activerecord.backend.expression import core
-    return core.FunctionCall(dialect, "TO_BINARY_DOUBLE", expr)
+    return FunctionCall(dialect, "TO_BINARY_DOUBLE", expr)
 
 
 def to_binary_float(
@@ -59,5 +60,4 @@ def to_binary_float(
     Returns:
         A FunctionCall instance representing TO_BINARY_FLOAT
     """
-    from rhosocial.activerecord.backend.expression import core
-    return core.FunctionCall(dialect, "TO_BINARY_FLOAT", expr)
+    return FunctionCall(dialect, "TO_BINARY_FLOAT", expr)

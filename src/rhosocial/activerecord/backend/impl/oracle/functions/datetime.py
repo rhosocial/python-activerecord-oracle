@@ -7,6 +7,9 @@ if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression import bases
     from ..dialect import OracleDialect
 
+from rhosocial.activerecord.backend.expression.functions import FunctionCall
+from rhosocial.activerecord.backend.expression.value_types import Parameter
+
 
 def to_date(
     dialect: "OracleDialect",
@@ -23,10 +26,9 @@ def to_date(
     Returns:
         A FunctionCall instance representing TO_DATE
     """
-    from rhosocial.activerecord.backend.expression import core
     if fmt:
-        return core.FunctionCall(dialect, "TO_DATE", expr, core.Parameter(dialect, fmt))
-    return core.FunctionCall(dialect, "TO_DATE", expr)
+        return FunctionCall(dialect, "TO_DATE", expr, Parameter(dialect, fmt))
+    return FunctionCall(dialect, "TO_DATE", expr)
 
 
 def to_char(
@@ -44,10 +46,9 @@ def to_char(
     Returns:
         A FunctionCall instance representing TO_CHAR
     """
-    from rhosocial.activerecord.backend.expression import core
     if fmt:
-        return core.FunctionCall(dialect, "TO_CHAR", expr, core.Parameter(dialect, fmt))
-    return core.FunctionCall(dialect, "TO_CHAR", expr)
+        return FunctionCall(dialect, "TO_CHAR", expr, Parameter(dialect, fmt))
+    return FunctionCall(dialect, "TO_CHAR", expr)
 
 
 def to_timestamp(
@@ -65,10 +66,9 @@ def to_timestamp(
     Returns:
         A FunctionCall instance representing TO_TIMESTAMP
     """
-    from rhosocial.activerecord.backend.expression import core
     if fmt:
-        return core.FunctionCall(dialect, "TO_TIMESTAMP", expr, core.Parameter(dialect, fmt))
-    return core.FunctionCall(dialect, "TO_TIMESTAMP", expr)
+        return FunctionCall(dialect, "TO_TIMESTAMP", expr, Parameter(dialect, fmt))
+    return FunctionCall(dialect, "TO_TIMESTAMP", expr)
 
 
 def to_timestamp_tz(
@@ -86,12 +86,11 @@ def to_timestamp_tz(
     Returns:
         A FunctionCall instance representing TO_TIMESTAMP_TZ
     """
-    from rhosocial.activerecord.backend.expression import core
     if fmt:
-        return core.FunctionCall(
-            dialect, "TO_TIMESTAMP_TZ", expr, core.Parameter(dialect, fmt)
+        return FunctionCall(
+            dialect, "TO_TIMESTAMP_TZ", expr, Parameter(dialect, fmt)
         )
-    return core.FunctionCall(dialect, "TO_TIMESTAMP_TZ", expr)
+    return FunctionCall(dialect, "TO_TIMESTAMP_TZ", expr)
 
 
 def trunc_date(
@@ -109,10 +108,9 @@ def trunc_date(
     Returns:
         A FunctionCall instance representing TRUNC
     """
-    from rhosocial.activerecord.backend.expression import core
     if fmt:
-        return core.FunctionCall(dialect, "TRUNC", expr, core.Parameter(dialect, fmt))
-    return core.FunctionCall(dialect, "TRUNC", expr)
+        return FunctionCall(dialect, "TRUNC", expr, Parameter(dialect, fmt))
+    return FunctionCall(dialect, "TRUNC", expr)
 
 
 def add_months(
@@ -130,11 +128,10 @@ def add_months(
     Returns:
         A FunctionCall instance representing ADD_MONTHS
     """
-    from rhosocial.activerecord.backend.expression import core
-    return core.FunctionCall(
+    return FunctionCall(
         dialect, "ADD_MONTHS",
         date_expr,
-        core.Parameter(dialect, months),
+        Parameter(dialect, months),
     )
 
 
@@ -153,8 +150,7 @@ def months_between(
     Returns:
         A FunctionCall instance representing MONTHS_BETWEEN
     """
-    from rhosocial.activerecord.backend.expression import core
-    return core.FunctionCall(dialect, "MONTHS_BETWEEN", date1, date2)
+    return FunctionCall(dialect, "MONTHS_BETWEEN", date1, date2)
 
 
 def last_day(
@@ -170,8 +166,7 @@ def last_day(
     Returns:
         A FunctionCall instance representing LAST_DAY
     """
-    from rhosocial.activerecord.backend.expression import core
-    return core.FunctionCall(dialect, "LAST_DAY", date_expr)
+    return FunctionCall(dialect, "LAST_DAY", date_expr)
 
 
 def next_day(
@@ -189,11 +184,10 @@ def next_day(
     Returns:
         A FunctionCall instance representing NEXT_DAY
     """
-    from rhosocial.activerecord.backend.expression import core
-    return core.FunctionCall(
+    return FunctionCall(
         dialect, "NEXT_DAY",
         date_expr,
-        core.Parameter(dialect, day),
+        Parameter(dialect, day),
     )
 
 
@@ -215,5 +209,5 @@ def extract_date(
     Returns:
         An ExtractExpression instance
     """
-    from rhosocial.activerecord.backend.expression.datetime import ExtractExpression
+    from rhosocial.activerecord.backend.expression.functions import ExtractExpression
     return ExtractExpression(dialect, component, expr)

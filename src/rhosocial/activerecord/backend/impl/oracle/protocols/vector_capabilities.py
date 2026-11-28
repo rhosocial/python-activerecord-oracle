@@ -10,7 +10,7 @@ when mixins gain new public rendering methods.
 from typing import TYPE_CHECKING, Protocol, Tuple
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ..expression.vector import OracleVectorLiteralExpression, OracleVectorOperandExpression
+    from ..expression.functions.vector import OracleVectorLiteralExpression, OracleVectorOperandExpression
 
 class OracleVectorSupport(Protocol):
     """Auto-generated capability protocol (P7)."""

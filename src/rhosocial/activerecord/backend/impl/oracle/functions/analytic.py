@@ -7,6 +7,8 @@ if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression import bases
     from ..dialect import OracleDialect
 
+from rhosocial.activerecord.backend.expression.value_types import Parameter
+
 
 def listagg(
     dialect: "OracleDialect",
@@ -31,13 +33,12 @@ def listagg(
     Returns:
         An OracleListaggFunction node representing LISTAGG
     """
-    from rhosocial.activerecord.backend.expression import core
     from ..expression.functions import OracleListaggFunction
 
     return OracleListaggFunction(
         dialect,
         expr,
-        core.Parameter(dialect, delimiter),
+        Parameter(dialect, delimiter),
         within_group_order_by=within_group_order_by or None,
         on_overflow=on_overflow or None,
     )
@@ -62,12 +63,11 @@ def percentile_cont(
     Returns:
         An OraclePercentileContFunction node representing PERCENTILE_CONT
     """
-    from rhosocial.activerecord.backend.expression import core
     from ..expression.functions import OraclePercentileContFunction
 
     return OraclePercentileContFunction(
         dialect,
-        core.Parameter(dialect, fraction),
+        Parameter(dialect, fraction),
         within_group_order_by=within_group_order_by or None,
     )
 
@@ -91,11 +91,10 @@ def percentile_disc(
     Returns:
         An OraclePercentileDiscFunction node representing PERCENTILE_DISC
     """
-    from rhosocial.activerecord.backend.expression import core
     from ..expression.functions import OraclePercentileDiscFunction
 
     return OraclePercentileDiscFunction(
         dialect,
-        core.Parameter(dialect, fraction),
+        Parameter(dialect, fraction),
         within_group_order_by=within_group_order_by or None,
     )

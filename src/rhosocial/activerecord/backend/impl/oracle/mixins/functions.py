@@ -7,7 +7,7 @@ JSON family). The name-based dispatch this mixin used to do inside
 ``format_function_call`` is gone with the hidden state it served: each
 Oracle function whose grammar carries a clause the core call has no slot
 for is its own node now, dispatched by its own ``format_method``. What
-remains for a generic :class:`~rhosocial.activerecord.backend.expression.core.FunctionCall`
+remains for a generic :class:`~rhosocial.activerecord.backend.expression.functions.function_call.FunctionCall`
 is the base's rendering -- ``NAME(args)`` plus the standard modifiers --
 which is exactly what Oracle spells for a user-defined function.
 """
@@ -154,7 +154,7 @@ class OracleFunctionFormatMixin:
 
     def _coerce_returning_type(self, returning):
         """Validate and coerce a raw RETURNING argument at render time."""
-        from rhosocial.activerecord.backend.expression.types._base import DataType
+        from rhosocial.activerecord.backend.expression.types import DataType
 
         if isinstance(returning, DataType):
             return returning

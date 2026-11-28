@@ -29,7 +29,7 @@ from .types import (
     OracleNlsParameter,
     OracleIntrospectionResult,
 )
-from ..expression.show import (
+from ..expression.introspection.show import (
     OracleQueryExpression,
     OracleQuerySessionsExpression,
     OracleQueryRunningSQLExpression,

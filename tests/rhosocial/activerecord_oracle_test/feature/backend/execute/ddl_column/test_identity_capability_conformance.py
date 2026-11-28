@@ -46,7 +46,7 @@ from rhosocial.activerecord.backend.expression import (
     ColumnDefinition,
     CreateTableStatement,
 )
-from rhosocial.activerecord.backend.expression.execution_testing import (
+from rhosocial.activerecord.backend.expression.statements.execution_testing import (
     ExecutionOutcome,
     classify_execution,
     confirm_expression_execution,

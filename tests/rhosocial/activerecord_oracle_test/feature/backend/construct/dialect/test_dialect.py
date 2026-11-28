@@ -432,7 +432,7 @@ class TestTransactionControl:
     def test_format_commit(self):
         """Test COMMIT formatting."""
         from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
-        from rhosocial.activerecord.backend.expression.transaction import CommitStatement
+        from rhosocial.activerecord.backend.expression.statements.transaction import CommitStatement
         dialect = OracleDialect(version=(19, 0, 0))
         expr = CommitStatement(dialect)
         sql, params = expr.to_sql()
@@ -441,7 +441,7 @@ class TestTransactionControl:
     def test_format_rollback(self):
         """Test ROLLBACK formatting."""
         from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
-        from rhosocial.activerecord.backend.expression.transaction import RollbackStatement
+        from rhosocial.activerecord.backend.expression.statements.transaction import RollbackStatement
         dialect = OracleDialect(version=(19, 0, 0))
         expr = RollbackStatement(dialect)
         sql, params = expr.to_sql()
@@ -450,7 +450,7 @@ class TestTransactionControl:
     def test_format_savepoint(self):
         """Test SAVEPOINT formatting."""
         from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
-        from rhosocial.activerecord.backend.expression.transaction import SavepointStatement
+        from rhosocial.activerecord.backend.expression.statements.transaction import SavepointStatement
         dialect = OracleDialect(version=(19, 0, 0))
         expr = SavepointStatement(dialect, "sp1")
         sql, params = expr.to_sql()

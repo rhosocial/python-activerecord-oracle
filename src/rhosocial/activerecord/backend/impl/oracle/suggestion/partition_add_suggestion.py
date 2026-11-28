@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 
 from rhosocial.activerecord.backend.suggestion import PartitionAddSuggestion
 
-from ..expression.partition_lifecycle import OracleAddPartitionStatement
+from ..expression.operators.partition_lifecycle import OracleAddPartitionStatement
 from ._common import _REFERENCE, OraclePartitionSuggestionBase, _word
 
 if TYPE_CHECKING:  # pragma: no cover

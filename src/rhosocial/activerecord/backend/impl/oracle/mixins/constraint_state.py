@@ -19,7 +19,7 @@ them, so the node/formatter pairing stays one-to-one.
 from typing import Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ..expression.constraint_state import (
+    from ..expression.operators.constraint_state import (
         OracleDisableConstraintAction,
         OracleEnableConstraintAction,
         OracleModifyConstraintAction,

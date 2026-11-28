@@ -7,8 +7,11 @@ from .._scan import read_digits, read_word, skip_space
 
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression import bases
-    from rhosocial.activerecord.backend.expression.types._base import DataType
+    from rhosocial.activerecord.backend.expression.types import DataType
     from ..dialect import OracleDialect
+
+from rhosocial.activerecord.backend.expression.functions import FunctionCall
+from rhosocial.activerecord.backend.expression.value_types import Parameter
 
 _RETURNING_WHITELIST = {
     "VARCHAR2": ("VarCharType", {"length": 4000}),
@@ -87,7 +90,6 @@ def json_value(
     Builds :class:`OracleJsonValueFunction`, whose ``returning_type``
     contract field carries the ``RETURNING`` clause to the formatter.
     """
-    from rhosocial.activerecord.backend.expression import core
     from ..expression.functions import OracleJsonValueFunction
     # Oracle rejects a bound path: ORA-40454 "path expression not a
     # literal". mixins/json.py already inlines it on the expression path;
@@ -96,7 +98,7 @@ def json_value(
     # 239678e5 -- the DdlLiteral class became ``inline=True``), so the
     # path is a Parameter saying inline=True, and format_literal escapes
     # the value.
-    path_expr = core.Parameter(dialect, path, inline=True)
+    path_expr = Parameter(dialect, path, inline=True)
     return OracleJsonValueFunction(
         dialect,
         json_doc,
@@ -118,7 +120,6 @@ def json_query(
     Builds :class:`OracleJsonQueryFunction`, whose ``returning_type``
     contract field carries the ``RETURNING`` clause to the formatter.
     """
-    from rhosocial.activerecord.backend.expression import core
     from ..expression.functions import OracleJsonQueryFunction
     # Oracle rejects a bound path: ORA-40454 "path expression not a
     # literal". mixins/json.py already inlines it on the expression path;
@@ -127,7 +128,7 @@ def json_query(
     # 239678e5 -- the DdlLiteral class became ``inline=True``), so the
     # path is a Parameter saying inline=True, and format_literal escapes
     # the value.
-    path_expr = core.Parameter(dialect, path, inline=True)
+    path_expr = Parameter(dialect, path, inline=True)
     return OracleJsonQueryFunction(
         dialect,
         json_doc,
@@ -144,7 +145,6 @@ def json_exists(
     path: str,
 ) -> "bases.BaseExpression":
     """Oracle JSON_EXISTS: check if a path exists in a JSON document."""
-    from rhosocial.activerecord.backend.expression import core
     # Oracle rejects a bound path: ORA-40454 "path expression not a
     # literal". mixins/json.py already inlines it on the expression path;
     # this is the same requirement on the factory path. Whether a literal
@@ -152,8 +152,8 @@ def json_exists(
     # 239678e5 -- the DdlLiteral class became ``inline=True``), so the
     # path is a Parameter saying inline=True, and format_literal escapes
     # the value.
-    path_expr = core.Parameter(dialect, path, inline=True)
-    return core.FunctionCall(dialect, "JSON_EXISTS", json_doc, path_expr)
+    path_expr = Parameter(dialect, path, inline=True)
+    return FunctionCall(dialect, "JSON_EXISTS", json_doc, path_expr)
 
 
 def json_object_expr(
@@ -161,11 +161,10 @@ def json_object_expr(
     *key_value_pairs: Any,
 ) -> "bases.BaseExpression":
     """Oracle JSON_OBJECT: create a JSON object from key-value pairs."""
-    from rhosocial.activerecord.backend.expression import core
     if not key_value_pairs:
-        return core.FunctionCall(dialect, "JSON_OBJECT")
-    args = [core.Parameter(dialect, val) for val in key_value_pairs]
-    return core.FunctionCall(dialect, "JSON_OBJECT", *args)
+        return FunctionCall(dialect, "JSON_OBJECT")
+    args = [Parameter(dialect, val) for val in key_value_pairs]
+    return FunctionCall(dialect, "JSON_OBJECT", *args)
 
 
 def json_array_expr(
@@ -173,11 +172,10 @@ def json_array_expr(
     *values: Any,
 ) -> "bases.BaseExpression":
     """Oracle JSON_ARRAY: create a JSON array from values."""
-    from rhosocial.activerecord.backend.expression import core
     if not values:
-        return core.FunctionCall(dialect, "JSON_ARRAY")
-    args = [core.Parameter(dialect, v) for v in values]
-    return core.FunctionCall(dialect, "JSON_ARRAY", *args)
+        return FunctionCall(dialect, "JSON_ARRAY")
+    args = [Parameter(dialect, v) for v in values]
+    return FunctionCall(dialect, "JSON_ARRAY", *args)
 
 
 def json_serialize(
@@ -185,8 +183,7 @@ def json_serialize(
     json_doc: "bases.BaseExpression",
 ) -> "bases.BaseExpression":
     """Oracle JSON_SERIALIZE: serialize a JSON document to a string."""
-    from rhosocial.activerecord.backend.expression import core
-    return core.FunctionCall(dialect, "JSON_SERIALIZE", json_doc)
+    return FunctionCall(dialect, "JSON_SERIALIZE", json_doc)
 
 
 def json_table(
@@ -201,12 +198,11 @@ def json_table(
     field carries the ``COLUMNS (...)`` sub-clause to the formatter after
     the root path.
     """
-    from rhosocial.activerecord.backend.expression import core
     from ..expression.functions import OracleJsonTableFunction
 
     return OracleJsonTableFunction(
         dialect,
         json_doc,
-        core.Parameter(dialect, path),
+        Parameter(dialect, path),
         columns=columns or None,
     )

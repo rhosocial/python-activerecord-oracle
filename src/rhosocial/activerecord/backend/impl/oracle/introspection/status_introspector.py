@@ -20,9 +20,10 @@ from rhosocial.activerecord.backend.introspection.status import (
     AbstractStatusIntrospector,
     AsyncAbstractStatusIntrospector,
 )
-from rhosocial.activerecord.backend.expression.core import Column, Parameter
+from rhosocial.activerecord.backend.expression.column_types import Column
+from rhosocial.activerecord.backend.expression.value_types import Parameter
 from rhosocial.activerecord.backend.expression.predicates import InPredicate
-from rhosocial.activerecord.backend.expression.statements.dql import QueryStatement
+from rhosocial.activerecord.backend.expression.statements import QueryStatement
 
 
 def _parameter_query(dialect) -> QueryStatement:

@@ -17,11 +17,11 @@ from rhosocial.activerecord.backend.expression.statements import (
     PartitionDefinitionExpression,
 )
 from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
-from rhosocial.activerecord.backend.impl.oracle.expression.partition import (
+from rhosocial.activerecord.backend.impl.oracle.expression.query_parts.partition import (
     OraclePartitionMaxValue,
     OraclePartitionValue,
 )
-from rhosocial.activerecord.backend.impl.oracle.expression.partition_lifecycle import (
+from rhosocial.activerecord.backend.impl.oracle.expression.operators.partition_lifecycle import (
     OracleAddPartitionStatement,
     OracleCoalescePartitionExpression,
     OracleDropPartitionStatement,

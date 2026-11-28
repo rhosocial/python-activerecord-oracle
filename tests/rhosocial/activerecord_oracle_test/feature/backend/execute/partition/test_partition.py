@@ -28,7 +28,7 @@ from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.statements import (
     PartitionDefinitionExpression,
 )
-from rhosocial.activerecord.backend.impl.oracle.expression.partition import (
+from rhosocial.activerecord.backend.impl.oracle.expression.query_parts.partition import (
     OraclePartitionByHash,
     OraclePartitionByList,
     OraclePartitionByRange,

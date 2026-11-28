@@ -14,7 +14,7 @@ from rhosocial.activerecord.backend.expression.statements.ddl_partition import (
     SubpartitionDefinitionExpression,
 )
 from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
-from rhosocial.activerecord.backend.impl.oracle.expression.partition import (
+from rhosocial.activerecord.backend.impl.oracle.expression.query_parts.partition import (
     OraclePartitionValue,
 )
 

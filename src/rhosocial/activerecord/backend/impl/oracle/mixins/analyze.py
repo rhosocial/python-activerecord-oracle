@@ -5,10 +5,10 @@ from typing import Tuple, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
-from ..expression.analyze import OracleAnalyzeMode
+from ..expression.statements.analyze import OracleAnalyzeMode
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ..expression.analyze import OracleAnalyzeStatement
+    from ..expression.statements.analyze import OracleAnalyzeStatement
 
 
 class OracleAnalyzeMixin:

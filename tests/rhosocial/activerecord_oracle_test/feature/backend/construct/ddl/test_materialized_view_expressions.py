@@ -18,7 +18,7 @@ from rhosocial.activerecord.backend.expression import (
     CreateMaterializedViewStatement,
     QueryStatement,
 )
-from rhosocial.activerecord.backend.expression.core import Column
+from rhosocial.activerecord.backend.expression.column_types.column import Column
 from rhosocial.activerecord.backend.expression.objects import MaterializedView, Table
 from rhosocial.activerecord.backend.expression.statements.ddl_view import (
     RefreshMaterializedViewStatement,

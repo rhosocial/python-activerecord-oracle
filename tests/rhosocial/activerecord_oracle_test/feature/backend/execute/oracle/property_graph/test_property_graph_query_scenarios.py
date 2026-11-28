@@ -24,7 +24,7 @@ from rhosocial.activerecord.backend.expression.types import IntegerType, VarChar
 from rhosocial.activerecord.backend.expression.query_parts import (
     WhereClause, OrderByClause, GroupByHavingClause, JoinClause,
 )
-from rhosocial.activerecord.backend.expression.core import Column
+from rhosocial.activerecord.backend.expression.column_types.column import Column
 from rhosocial.activerecord.backend.expression.predicates import ComparisonPredicate
 from rhosocial.activerecord.backend.expression.objects import (
     EdgeTable as EdgeTableObject,

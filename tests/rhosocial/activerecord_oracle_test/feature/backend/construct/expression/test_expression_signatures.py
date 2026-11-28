@@ -14,15 +14,15 @@ import pytest
 
 from rhosocial.activerecord.backend.expression.objects import Table, Trigger
 from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
-from rhosocial.activerecord.backend.impl.oracle.expression.vector import (
+from rhosocial.activerecord.backend.impl.oracle.expression.functions.vector import (
     OracleVectorLiteralExpression,
     OracleVectorOperandExpression,
 )
-from rhosocial.activerecord.backend.impl.oracle.expression.table import (
+from rhosocial.activerecord.backend.impl.oracle.expression.query_parts.table import (
     OracleTableCompressionClauseExpression,
     OracleTablespaceClauseExpression,
 )
-from rhosocial.activerecord.backend.impl.oracle.expression.trigger import (
+from rhosocial.activerecord.backend.impl.oracle.expression.statements.trigger import (
     OracleDisableTriggerStatement,
     OracleEnableTriggerStatement,
 )
@@ -134,7 +134,7 @@ class TestEnableTriggerExpression:
 class TestVectorOperandPlaceholder:
     def test_uses_question_mark_placeholder(self, dialect):
         """Verify format_vector_operand_expression returns '?' not '%s'."""
-        from rhosocial.activerecord.backend.impl.oracle.expression.vector import OracleVectorOperandExpression
+        from rhosocial.activerecord.backend.impl.oracle.expression.functions.vector import OracleVectorOperandExpression
         expr = OracleVectorOperandExpression(dialect, 'some_value')
         sql, params = expr.to_sql()
         assert sql == '?'
@@ -142,7 +142,7 @@ class TestVectorOperandPlaceholder:
 
     def test_distance_expression_uses_question_mark(self, dialect):
         """Verify build_vector_distance builds SQL with '?' placeholders."""
-        from rhosocial.activerecord.backend.impl.oracle.expression.vector import OracleVectorOperandExpression
+        from rhosocial.activerecord.backend.impl.oracle.expression.functions.vector import OracleVectorOperandExpression
         class FakeExpr:
             vector1 = OracleVectorOperandExpression(dialect, 'vec_a')
             vector2 = OracleVectorOperandExpression(dialect, 'vec_b')

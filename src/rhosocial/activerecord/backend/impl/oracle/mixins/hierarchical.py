@@ -4,7 +4,7 @@
 from typing import Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ..expression.hierarchical import (
+    from ..expression.functions.hierarchical import (
         OracleConnectByExpression,
         OracleConnectByIsCycleExpression,
         OracleConnectByIsLeafExpression,

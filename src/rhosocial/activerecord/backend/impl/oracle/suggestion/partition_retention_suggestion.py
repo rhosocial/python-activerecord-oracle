@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, List
 
 from rhosocial.activerecord.backend.suggestion import PartitionRetentionSuggestion
 
-from ..expression.partition_lifecycle import OracleDropPartitionStatement
+from ..expression.operators.partition_lifecycle import OracleDropPartitionStatement
 from ._common import (
     _INTERVAL,
     _MAXVALUE,

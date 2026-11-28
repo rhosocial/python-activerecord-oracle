@@ -2,7 +2,7 @@
 from typing import Any, Dict, Tuple, List, Union, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ..expression.vector import OracleVectorLiteralExpression, OracleVectorOperandExpression
+    from ..expression.functions.vector import OracleVectorLiteralExpression, OracleVectorOperandExpression
 
 
 class OracleVectorMixin(object):

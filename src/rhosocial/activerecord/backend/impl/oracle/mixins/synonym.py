@@ -6,7 +6,7 @@ from typing import Tuple, TYPE_CHECKING
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ..expression.ddl.synonym import (
+    from ..expression.statements.ddl.synonym import (
         OracleCreateSynonymStatement,
         OracleDropSynonymStatement,
     )

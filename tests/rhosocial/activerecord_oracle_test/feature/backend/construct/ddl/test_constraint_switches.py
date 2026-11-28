@@ -710,7 +710,7 @@ class TestRenderedDdlStillMatchesTheSwitches:
 
     def test_not_enforced_is_refused_by_name(self):
         """``supports_constraint_enforced`` is False, so the clause raises."""
-        from rhosocial.activerecord.backend.expression.core import Parameter
+        from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
         from rhosocial.activerecord.backend.expression.statements import (
             TableCheckConstraint,
             TableConstraint,

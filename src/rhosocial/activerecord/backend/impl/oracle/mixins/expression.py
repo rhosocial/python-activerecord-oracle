@@ -23,7 +23,8 @@ import copy
 from typing import TYPE_CHECKING, Optional, Tuple
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-from rhosocial.activerecord.backend.expression.core import AllColumnsWildcard, Subquery
+from rhosocial.activerecord.backend.expression.value_types import AllColumnsWildcard
+from rhosocial.activerecord.backend.expression.sources import Subquery
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.sources import NamedRelationRef, TableSource
 

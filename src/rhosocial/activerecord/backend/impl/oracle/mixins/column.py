@@ -4,7 +4,7 @@ from typing import List, Tuple, Union, TYPE_CHECKING
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
 if TYPE_CHECKING:
-    from ..expression.alter_table import (
+    from ..expression.operators.alter_table import (
         OracleDropUnusedColumnsAction,
         OracleMoveTableAction,
         OracleReadOnlyAction,
@@ -13,7 +13,7 @@ if TYPE_CHECKING:
         OracleShrinkSpaceAction,
     )
     from rhosocial.activerecord.backend.expression.statements import AlterTableStatement
-    from rhosocial.activerecord.backend.expression.statements.ddl_alter import (
+    from rhosocial.activerecord.backend.expression.statements import (
         AddColumn,
         AlterColumnAction,
         DropColumn,
@@ -104,11 +104,11 @@ class OracleModifyColumnMixin:
         Raises:
             UnsupportedFeatureError: If the dialect refuses a data-type change.
         """
-        from rhosocial.activerecord.backend.expression.statements.ddl_alter import (
+        from rhosocial.activerecord.backend.expression.statements import (
             ModifyColumnAction,
             operation_spelling,
         )
-        from rhosocial.activerecord.backend.expression.statements.ddl_table import (
+        from rhosocial.activerecord.backend.expression.statements import (
             ColumnDefinition,
         )
 

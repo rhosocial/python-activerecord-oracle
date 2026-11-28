@@ -22,7 +22,7 @@ from rhosocial.activerecord.backend.impl.oracle.backend.async_backend import Asy
 from rhosocial.activerecord.backend.impl.oracle.backend import OracleBackend
 from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
 from rhosocial.activerecord.backend.impl.oracle.mixins import OracleTypeDDLMixin
-from rhosocial.activerecord.backend.impl.oracle.expression.ddl.type import (
+from rhosocial.activerecord.backend.impl.oracle.expression.statements.ddl.type import (
     OracleDropTypeBodyStatement,
     OracleAlterTypeAddAttributeAction,
     OracleAlterTypeAddMethodAction,

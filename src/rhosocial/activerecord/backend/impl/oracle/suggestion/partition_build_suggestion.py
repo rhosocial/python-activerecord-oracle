@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 from rhosocial.activerecord.backend.suggestion import PartitionBuildSuggestion
 
 from ....expression.bases import BaseExpression
-from ..expression.partition import (
+from ..expression.query_parts.partition import (
     OracleIntervalPartitionClause,
     OraclePartitionByHash,
     OraclePartitionByList,

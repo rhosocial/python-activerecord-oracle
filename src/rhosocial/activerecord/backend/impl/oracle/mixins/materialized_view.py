@@ -12,7 +12,7 @@ if TYPE_CHECKING:  # pragma: no cover
         CreateMaterializedViewStatement,
         DropMaterializedViewStatement,
     )
-    from ..expression.materialized_view import (
+    from ..expression.statements.materialized_view import (
         OracleCreateMaterializedViewLogStatement,
         OracleRefreshMaterializedViewStatement,
     )
@@ -82,7 +82,7 @@ class OracleMaterializedViewMixin:
                 19.28 / 23ai.
         """
         from rhosocial.activerecord.backend.expression.objects import MaterializedView
-        from ..expression.materialized_view import OracleCreateMaterializedViewStatement
+        from ..expression.statements.materialized_view import OracleCreateMaterializedViewStatement
 
         if not isinstance(expr.view, MaterializedView):
             raise TypeError(
@@ -204,7 +204,7 @@ class OracleMaterializedViewMixin:
                 EXISTS was asked for below 19c Release Update 19.28 / 23ai.
         """
         from rhosocial.activerecord.backend.expression.objects import MaterializedView
-        from ..expression.materialized_view import OracleDropMaterializedViewStatement
+        from ..expression.statements.materialized_view import OracleDropMaterializedViewStatement
 
         if not isinstance(expr.view, MaterializedView):
             raise TypeError(
@@ -293,7 +293,7 @@ class OracleMaterializedViewMixin:
                 ``no_data`` was requested.
         """
         from rhosocial.activerecord.backend.expression.objects import MaterializedView
-        from ..expression.materialized_view import OracleRefreshMaterializedViewStatement
+        from ..expression.statements.materialized_view import OracleRefreshMaterializedViewStatement
 
         if not isinstance(expr.view, MaterializedView):
             raise TypeError(

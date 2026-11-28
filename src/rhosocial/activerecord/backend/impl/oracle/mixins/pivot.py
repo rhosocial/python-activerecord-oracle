@@ -4,7 +4,7 @@
 from typing import Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ..expression.pivot import (
+    from ..expression.operators.pivot import (
         OraclePivot,
         OracleUnpivot,
         OraclePivotXMLExpression,

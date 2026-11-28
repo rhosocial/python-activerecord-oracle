@@ -20,12 +20,12 @@ if TYPE_CHECKING:  # pragma: no cover
         PartitionClause,
         PartitionOptionsExpression,
     )
-    from ..expression.partition import (
+    from ..expression.query_parts.partition import (
         OraclePartitionMaxValue,
         OraclePartitionValue,
         OracleSubpartitionClause,
     )
-    from ..expression.partition_lifecycle import (
+    from ..expression.operators.partition_lifecycle import (
         OracleAddPartitionStatement,
         OracleCoalescePartitionExpression,
         OracleDropPartitionStatement,

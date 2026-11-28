@@ -8,7 +8,7 @@ Oracle, plus the Oracle-specific partition strategies declared in
 Phase 5 scope:
 
 * Backend-specific
-  :class:`~rhosocial.activerecord.backend.impl.oracle.expression.partition.OraclePartitionByRange`
+  :class:`~rhosocial.activerecord.backend.impl.oracle.expression.query_parts.partition.OraclePartitionByRange`
   / ``...ByList`` / ``...ByHash`` expressions with structured
   :class:`PartitionDefinitionExpression` definitions.
 * Oracle-specific INTERVAL / REFERENCE partitioning.
@@ -40,14 +40,14 @@ from typing import Any, List, Optional, Sequence, Tuple, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.bases import BaseExpression
-from rhosocial.activerecord.backend.expression.core import Parameter
+from rhosocial.activerecord.backend.expression.value_types import Parameter
 from rhosocial.activerecord.backend.expression.statements import (
     PartitionDefinitionExpression,
     PartitionOptionsExpression,
     SubpartitionDefinitionExpression,
 )
 
-from ..expression.partition import (
+from ..expression.query_parts.partition import (
     OracleIntervalPartitionClause,
     OraclePartitionByHash,
     OraclePartitionByList,
@@ -58,7 +58,7 @@ from ..expression.partition import (
     OracleSubpartitionClause,
     subpartitions_count_of,
 )
-from ..expression.partition_lifecycle import (
+from ..expression.operators.partition_lifecycle import (
     OracleAddPartitionStatement,
     OracleCoalescePartitionExpression,
     OracleDropPartitionStatement,

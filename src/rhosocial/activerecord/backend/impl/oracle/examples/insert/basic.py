@@ -13,7 +13,7 @@ Oracle Version Support: 12c+
 import os
 
 from rhosocial.activerecord.backend.expression import InsertStatement, ValuesSource
-from rhosocial.activerecord.backend.expression.core import Parameter
+from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.impl.oracle.backend import OracleBackend
 from rhosocial.activerecord.backend.impl.oracle.config import OracleConnectionConfig

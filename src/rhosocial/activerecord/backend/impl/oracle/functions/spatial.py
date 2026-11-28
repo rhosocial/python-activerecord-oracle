@@ -14,6 +14,9 @@ if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression import bases
     from ..dialect import OracleDialect
 
+from rhosocial.activerecord.backend.expression.functions import FunctionCall
+from rhosocial.activerecord.backend.expression.value_types import Parameter
+
 
 def sdo_geom_distance(
     dialect: "OracleDialect",
@@ -32,12 +35,11 @@ def sdo_geom_distance(
     Returns:
         A FunctionCall instance representing SDO_GEOM.SDO_DISTANCE
     """
-    from rhosocial.activerecord.backend.expression import core
-    return core.FunctionCall(
+    return FunctionCall(
         dialect, "SDO_GEOM.SDO_DISTANCE",
         geom1,
         geom2,
-        core.Parameter(dialect, tolerance),
+        Parameter(dialect, tolerance),
     )
 
 
@@ -63,14 +65,13 @@ def sdo_within_distance(
     Returns:
         A predicate that is TRUE when the geometries are within distance
     """
-    from rhosocial.activerecord.backend.expression import core
-    func = core.FunctionCall(
+    func = FunctionCall(
         dialect, "SDO_WITHIN_DISTANCE",
         geom1,
         geom2,
-        core.Parameter(dialect, f"distance={distance}"),
+        Parameter(dialect, f"distance={distance}"),
     )
-    return func == core.Parameter(dialect, "TRUE")
+    return func == Parameter(dialect, "TRUE")
 
 
 def sdo_contains(
@@ -88,9 +89,8 @@ def sdo_contains(
     Returns:
         A predicate that is TRUE when geom1 contains geom2
     """
-    from rhosocial.activerecord.backend.expression import core
-    func = core.FunctionCall(dialect, "SDO_CONTAINS", geom1, geom2)
-    return func == core.Parameter(dialect, "TRUE")
+    func = FunctionCall(dialect, "SDO_CONTAINS", geom1, geom2)
+    return func == Parameter(dialect, "TRUE")
 
 
 def sdo_inside(
@@ -108,9 +108,8 @@ def sdo_inside(
     Returns:
         A predicate that is TRUE when geom1 is inside geom2
     """
-    from rhosocial.activerecord.backend.expression import core
-    func = core.FunctionCall(dialect, "SDO_INSIDE", geom1, geom2)
-    return func == core.Parameter(dialect, "TRUE")
+    func = FunctionCall(dialect, "SDO_INSIDE", geom1, geom2)
+    return func == Parameter(dialect, "TRUE")
 
 
 def sdo_relate(
@@ -130,14 +129,13 @@ def sdo_relate(
     Returns:
         A predicate that is TRUE when the mask matches
     """
-    from rhosocial.activerecord.backend.expression import core
-    func = core.FunctionCall(
+    func = FunctionCall(
         dialect, "SDO_RELATE",
         geom1,
         geom2,
-        core.Parameter(dialect, f"mask={mask}"),
+        Parameter(dialect, f"mask={mask}"),
     )
-    return func == core.Parameter(dialect, "TRUE")
+    return func == Parameter(dialect, "TRUE")
 
 
 def sdo_geom_from_wkt(
@@ -159,9 +157,8 @@ def sdo_geom_from_wkt(
     Returns:
         A FunctionCall instance representing SDO_GEOMETRY
     """
-    from rhosocial.activerecord.backend.expression import core
-    return core.FunctionCall(
+    return FunctionCall(
         dialect, "SDO_GEOMETRY",
-        core.Parameter(dialect, wkt),
-        core.Parameter(dialect, srid),
+        Parameter(dialect, wkt),
+        Parameter(dialect, srid),
     )

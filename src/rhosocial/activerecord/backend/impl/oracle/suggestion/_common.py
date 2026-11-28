@@ -20,7 +20,7 @@ from ....expression import Column
 from ....expression.bases import BaseExpression
 from ....expression.objects import Table
 from ....expression.statements import PartitionDefinitionExpression
-from ..expression.partition import OraclePartitionMaxValue, OracleSubpartitionClause
+from ..expression.query_parts.partition import OraclePartitionMaxValue, OracleSubpartitionClause
 
 __all__ = ["OraclePartitionSuggestionBase"]
 

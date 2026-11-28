@@ -30,7 +30,7 @@ from typing import Any, Callable, Dict, Optional, Tuple
 
 import pytest
 
-from rhosocial.activerecord.backend.expression.core import Parameter
+from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
 from rhosocial.activerecord.backend.expression.objects import (
     MaterializedView,
     Sequence,
@@ -55,21 +55,21 @@ from rhosocial.activerecord.backend.expression.statements import (
     TruncateStatement,
 )
 from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
-from rhosocial.activerecord.backend.impl.oracle.expression.alter_table import (
+from rhosocial.activerecord.backend.impl.oracle.expression.operators.alter_table import (
     OracleReadOnlyAction,
     OracleRowMovementAction,
 )
-from rhosocial.activerecord.backend.impl.oracle.expression.ddl.type import (
+from rhosocial.activerecord.backend.impl.oracle.expression.statements.ddl.type import (
     OracleAlterTypeFinalAction,
     OracleAlterTypeInstantiableAction,
     OracleCreateTypeBodyStatement,
     OracleObjectTypeDefinition,
     OracleVarrayTypeDefinition,
 )
-from rhosocial.activerecord.backend.impl.oracle.expression.materialized_view import (
+from rhosocial.activerecord.backend.impl.oracle.expression.statements.materialized_view import (
     OracleCreateMaterializedViewStatement,
 )
-from rhosocial.activerecord.backend.impl.oracle.expression.sequence import (
+from rhosocial.activerecord.backend.impl.oracle.expression.statements.sequence import (
     OracleCreateSequenceStatement,
 )
 

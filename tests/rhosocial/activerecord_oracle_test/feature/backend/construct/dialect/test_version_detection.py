@@ -957,9 +957,7 @@ class TestBlastRadiusIsPinned:
 
     @staticmethod
     def _render(label, before_version, after_version):
-        from rhosocial.activerecord.backend.expression.core import (
-            Column,
-        )
+        from rhosocial.activerecord.backend.expression.column_types.column import Column
         from rhosocial.activerecord.backend.expression.objects import Table
         from rhosocial.activerecord.backend.expression.objects import Sequence
         from rhosocial.activerecord.backend.expression.objects import MaterializedView
@@ -1143,7 +1141,7 @@ class TestTypeIfExistsRefusalNamesTheAlternative:
             DropTypeStatement,
         )
         from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
-        from rhosocial.activerecord.backend.impl.oracle.expression.ddl.type import (
+        from rhosocial.activerecord.backend.impl.oracle.expression.statements.ddl.type import (
             OracleAlterTypeCompileAction,
             OracleCreateTypeBodyStatement,
             OracleDropTypeBodyExpression,

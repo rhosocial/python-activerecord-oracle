@@ -23,7 +23,7 @@ from datetime import date
 from rhosocial.activerecord.backend.expression import Column, CreateTableStatement
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.statements import PartitionDefinitionExpression
-from rhosocial.activerecord.backend.impl.oracle.expression.partition import (
+from rhosocial.activerecord.backend.impl.oracle.expression.query_parts.partition import (
     OraclePartitionByRange,
     OraclePartitionValue,
     OracleSubpartitionClause,

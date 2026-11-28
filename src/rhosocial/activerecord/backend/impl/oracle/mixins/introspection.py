@@ -325,7 +325,7 @@ class OracleIntrospectionMixin:
         names are not identifiers a quoted reference can reach.
         """
         from rhosocial.activerecord.backend.expression import NamedRelationRef
-        from rhosocial.activerecord.backend.expression.objects.relation import Table
+        from rhosocial.activerecord.backend.expression.objects import Table
 
         return NamedRelationRef(
             self,
@@ -495,7 +495,7 @@ class OracleIntrospectionMixin:
             ArithmeticOperation, JoinClause, JoinType, OrderByClause,
             QueryStatement, SetOperation, Subquery,
         )
-        from rhosocial.activerecord.backend.expression.query_sources import (
+        from rhosocial.activerecord.backend.expression.sources import (
             SetOperationKind,
         )
         from rhosocial.activerecord.backend.expression.types import (
@@ -1907,7 +1907,7 @@ class OracleIntrospectionMixin:
             InPredicate, JoinClause, JoinType, Parameter, LogicalPredicate,
             OrderByClause, QueryStatement, SetOperation, Subquery,
         )
-        from rhosocial.activerecord.backend.expression.query_sources import (
+        from rhosocial.activerecord.backend.expression.sources import (
             SetOperationKind,
         )
         from rhosocial.activerecord.backend.expression.types import (

@@ -8,7 +8,7 @@ from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeature
 from ..expression.objects import OraclePackage
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ..expression.ddl.routine import (
+    from ..expression.statements.ddl.routine import (
         OracleCreateFunctionStatement,
         OracleCreatePackageBodyStatement,
         OracleCreatePackageStatement,

@@ -7,7 +7,7 @@ from typing import Tuple, TYPE_CHECKING
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ..expression.comment import OracleCommentOnStatement
+    from ..expression.statements.comment import OracleCommentOnStatement
 
 
 class OracleCommentMixin:

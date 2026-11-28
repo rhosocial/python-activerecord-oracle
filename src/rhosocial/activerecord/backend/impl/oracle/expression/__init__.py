@@ -6,14 +6,29 @@ This module provides expression classes for Oracle-specific SQL features
 including hierarchical queries (CONNECT BY), PIVOT/UNPIVOT, and query hints.
 """
 
-from .hierarchical import (
+from .functions import (
     OracleConnectByExpression, OraclePriorExpression,
     OracleConnectByRootExpression, OracleSysConnectByPathExpression,
     OracleConnectByIsLeafExpression, OracleConnectByIsCycleExpression,
-    OracleLevelExpression, OracleSiblingsExpression
+    OracleLevelExpression, OracleSiblingsExpression,
+    OracleVectorLiteralExpression, OracleVectorOperandExpression,
+    OracleListaggFunction,
+    OraclePercentileContFunction,
+    OraclePercentileDiscFunction,
+    OracleJsonValueFunction,
+    OracleJsonQueryFunction,
+    OracleJsonTableFunction,
 )
-from .pivot import OraclePivot, OracleUnpivot
-from .hint import (
+from .operators import (
+    OraclePivot, OracleUnpivot,
+    OracleSetUnusedColumnsAction, OracleDropUnusedColumnsAction,
+    OracleMoveTableAction, OracleShrinkSpaceAction,
+    OracleReadOnlyAction, OracleRowMovementAction,
+    OracleEnableConstraintAction,
+    OracleDisableConstraintAction,
+    OracleModifyConstraintAction,
+)
+from .query_parts import (
     OracleHintExpression,
     index_hint, index_asc_hint, index_desc_hint,
     full_hint, parallel_hint, parallel_hint_default, no_parallel_hint,
@@ -22,17 +37,14 @@ from .hint import (
     first_rows_hint, all_rows_hint,
     append_hint, cardinality_hint,
     dynamic_sampling_hint, gather_plan_statistics_hint,
-    monitor_hint, no_monitor_hint
+    monitor_hint, no_monitor_hint,
+    OracleTableCompressionClauseExpression, OracleTablespaceClauseExpression,
 )
-from .locking import (
+from .statements import (
     OracleForUpdateExpression, OracleForUpdateClause, OracleLockTableStatement,
     for_update, for_update_nowait, for_update_wait, for_update_skip_locked,
-)
-from .sequence import (
     OracleSequenceValueMode, OracleSequenceValueExpression,
     OracleCreateSequenceStatement, OracleDropSequenceStatement,
-)
-from .materialized_view import (
     MaterializedViewRefreshMethod, MaterializedViewRefreshTrigger,
     MaterializedViewBuildMode,
     OracleCreateMaterializedViewStatement,
@@ -40,31 +52,19 @@ from .materialized_view import (
     OracleDropMaterializedViewStatement,
     OracleRefreshMaterializedViewStatement,
     OracleRefreshMethod,
-)
-from .comment import (
     OracleCommentObjectType, OracleCommentOnStatement,
-)
-from .flashback import (
     OracleAsOfMode, OracleVersionsBetweenMode,
     OracleAsOfClause, OracleVersionsBetweenClause,
     OracleFlashbackTableStatement,
     OraclePurgeObjectType, OraclePurgeStatement,
+    OracleAnalyzeMode, OracleAnalyzeStatement,
+    OracleDisableTriggerStatement, OracleEnableTriggerStatement,
 )
-from .column import (
+from .column_types import (
     OracleColumnDefinition,
     OracleColumnOptions,
 )
-from .alter_table import (
-    OracleSetUnusedColumnsAction, OracleDropUnusedColumnsAction,
-    OracleMoveTableAction, OracleShrinkSpaceAction,
-    OracleReadOnlyAction, OracleRowMovementAction,
-)
-from .constraint_state import (
-    OracleEnableConstraintAction,
-    OracleDisableConstraintAction,
-    OracleModifyConstraintAction,
-)
-from .ddl import (
+from .statements.ddl import (
     OracleCreateSynonymStatement, OracleDropSynonymStatement,
     OracleCreateDatabaseLinkStatement, OracleDropDatabaseLinkStatement,
     OracleRoutineParameterMode, OracleRoutineParameter,
@@ -84,22 +84,8 @@ from .ddl import (
     OracleCreateTypeBodyStatement, OracleDropTypeExpression,
     OracleDropTypeBodyStatement, OracleDropTypeBodyExpression,
 )
-from .analyze import (
-    OracleAnalyzeMode, OracleAnalyzeStatement,
-)
 from .objects import OracleRemoteName, OraclePackage, OracleTable
 from .sources import OracleNamedRelationRef
-from .vector import OracleVectorLiteralExpression, OracleVectorOperandExpression
-from .table import OracleTableCompressionClauseExpression, OracleTablespaceClauseExpression
-from .trigger import OracleDisableTriggerStatement, OracleEnableTriggerStatement
-from .functions import (
-    OracleListaggFunction,
-    OraclePercentileContFunction,
-    OraclePercentileDiscFunction,
-    OracleJsonValueFunction,
-    OracleJsonQueryFunction,
-    OracleJsonTableFunction,
-)
 
 __all__ = [
 'OracleColumnDefinition', 'OracleColumnOptions',

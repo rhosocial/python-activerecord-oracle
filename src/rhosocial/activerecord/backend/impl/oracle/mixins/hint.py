@@ -4,7 +4,7 @@
 from typing import Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ..expression.hint import OracleHintExpression
+    from ..expression.query_parts.hint import OracleHintExpression
 
 
 class OracleHintMixin:

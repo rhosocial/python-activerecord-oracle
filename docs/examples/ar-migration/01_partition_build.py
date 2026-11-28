@@ -13,7 +13,7 @@ from datetime import date
 from rhosocial.activerecord.backend.expression import Column
 from rhosocial.activerecord.backend.expression.operators import RawSQL
 from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
-from rhosocial.activerecord.backend.impl.oracle.expression.partition import (
+from rhosocial.activerecord.backend.impl.oracle.expression.query_parts.partition import (
     PartitionDefinitionExpression,
     OraclePartitionMaxValue,
     OraclePartitionValue,

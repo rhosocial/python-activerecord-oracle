@@ -15,7 +15,7 @@ return strings or booleans only.
 from typing import Any, List, Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ..expression.locking import OracleForUpdateExpression, OracleLockTableStatement
+    from ..expression.statements.locking import OracleForUpdateExpression, OracleLockTableStatement
     from rhosocial.activerecord.backend.expression.query_parts import ForUpdateClause
 
 
@@ -94,7 +94,7 @@ class OracleLockingMixin(object):
 
         from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
         from rhosocial.activerecord.backend.expression import LockStrength
-        from ..expression.locking import OracleForUpdateClause
+        from ..expression.statements.locking import OracleForUpdateClause
 
         if expr.strength != LockStrength.UPDATE:
             # The message names the strength the way a SQL writer spells it,

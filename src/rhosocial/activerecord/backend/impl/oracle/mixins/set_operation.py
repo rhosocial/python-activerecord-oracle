@@ -3,7 +3,7 @@
 
 from typing import Tuple, TYPE_CHECKING
 
-from rhosocial.activerecord.backend.expression.query_sources import SetOperation
+from rhosocial.activerecord.backend.expression.sources import SetOperation
 
 if TYPE_CHECKING:
     pass
