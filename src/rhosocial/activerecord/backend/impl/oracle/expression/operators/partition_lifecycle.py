@@ -35,7 +35,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from ...dialect import OracleDialect
 
 
-class _OraclePartitionMaintenanceExpression(BaseExpression):
+class OraclePartitionMaintenanceExpression(BaseExpression):
     """Common base for Oracle partition maintenance expressions.
 
     Stores the target table and provides the shared capability-gating
@@ -50,7 +50,7 @@ class _OraclePartitionMaintenanceExpression(BaseExpression):
         self.table = table
 
 
-class OracleAddPartitionStatement(_OraclePartitionMaintenanceExpression):
+class OracleAddPartitionStatement(OraclePartitionMaintenanceExpression):
     """``ALTER TABLE ... ADD PARTITION`` expression.
 
     Adds a single partition to a RANGE or LIST partitioned table. For
@@ -87,7 +87,7 @@ class OracleAddPartitionStatement(_OraclePartitionMaintenanceExpression):
         return "format_add_partition_statement"
 
 
-class OracleDropPartitionStatement(_OraclePartitionMaintenanceExpression):
+class OracleDropPartitionStatement(OraclePartitionMaintenanceExpression):
     """``ALTER TABLE ... DROP PARTITION`` expression.
 
     Args:
@@ -120,7 +120,7 @@ class OracleDropPartitionStatement(_OraclePartitionMaintenanceExpression):
         return "format_drop_partition_statement"
 
 
-class OracleSplitPartitionStatement(_OraclePartitionMaintenanceExpression):
+class OracleSplitPartitionStatement(OraclePartitionMaintenanceExpression):
     """``ALTER TABLE ... SPLIT PARTITION p AT (...) INTO (p1, p2)`` expression.
 
     Oracle-specific: splits an existing partition at a boundary value into
@@ -173,7 +173,7 @@ class OracleSplitPartitionStatement(_OraclePartitionMaintenanceExpression):
         return "format_split_partition_statement"
 
 
-class OracleMergePartitionsStatement(_OraclePartitionMaintenanceExpression):
+class OracleMergePartitionsStatement(OraclePartitionMaintenanceExpression):
     """``ALTER TABLE ... MERGE PARTITIONS p1, p2 INTO p3`` expression.
 
     Merges two adjacent partitions into a single new partition.
@@ -217,7 +217,7 @@ class OracleMergePartitionsStatement(_OraclePartitionMaintenanceExpression):
         return "format_merge_partitions_statement"
 
 
-class OracleExchangePartitionStatement(_OraclePartitionMaintenanceExpression):
+class OracleExchangePartitionStatement(OraclePartitionMaintenanceExpression):
     """``ALTER TABLE ... EXCHANGE PARTITION p WITH TABLE other`` expression.
 
     Exchanges the data segments of a partition with a standalone
@@ -294,7 +294,7 @@ class OracleCoalescePartitionExpression(BaseExpression):
         return "format_coalesce_partition_statement"
 
 
-class OracleMovePartitionStatement(_OraclePartitionMaintenanceExpression):
+class OracleMovePartitionStatement(OraclePartitionMaintenanceExpression):
     """``ALTER TABLE ... MOVE PARTITION p`` expression.
 
     Oracle-specific: physically moves a partition's segments (e.g. to
@@ -333,7 +333,7 @@ class OracleMovePartitionStatement(_OraclePartitionMaintenanceExpression):
         return "format_move_partition_statement"
 
 
-class OracleTruncatePartitionStatement(_OraclePartitionMaintenanceExpression):
+class OracleTruncatePartitionStatement(OraclePartitionMaintenanceExpression):
     """``ALTER TABLE ... TRUNCATE PARTITION p`` expression.
 
     Removes all rows from a partition (and its subpartitions).

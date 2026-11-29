@@ -1,0 +1,1 @@
+{"kind":"oracle_unpivot_columns_expression","params":{"value_column":null,"pivot_column":null,"column_aliases":{},"include_nulls":false}}

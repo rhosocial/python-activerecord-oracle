@@ -1,0 +1,1 @@
+{"kind":"oracle_listagg_function","params":{"args":[],"is_distinct":false,"alias":null,"niladic":false,"filter_predicate":null,"window_spec":null,"is_aggregate":false,"within_group_order_by":null,"on_overflow":null}}

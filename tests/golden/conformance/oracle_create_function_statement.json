@@ -1,0 +1,1 @@
+{"kind":"oracle_create_function_statement","params":{"function":{"kind":"function","params":{"name":"f","catalog_name":null,"schema_name":null,"catalog_need_quote":true,"schema_need_quote":true,"name_need_quote":true}},"return_type":"NUMBER","body":"BEGIN NULL; END;","parameters":[],"or_replace":true,"return_keyword":"RETURN","keyword":"AS"}}

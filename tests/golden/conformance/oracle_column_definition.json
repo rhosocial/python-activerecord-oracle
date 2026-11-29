@@ -1,0 +1,1 @@
+{"kind":"oracle_column_definition","params":{"name":"c","data_type":{"kind":"integer_type","params":{"unsigned":false,"spelling":"integer"}},"constraints":[],"comment":null,"generated_expression":null,"attributes":[],"invisible":null}}

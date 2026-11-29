@@ -1,0 +1,1 @@
+{"kind":"oracle_drop_synonym_statement","params":{"synonym":{"kind":"synonym","params":{"name":"s","catalog_name":null,"schema_name":null,"catalog_need_quote":true,"schema_need_quote":true,"name_need_quote":true}},"public":false,"force":false}}

@@ -1,0 +1,1 @@
+{"kind":"oracle_alter_type_limit_action","params":{"limit":1,"size_limit":null,"new_limit":null,"dependent_handling":null,"force":false}}

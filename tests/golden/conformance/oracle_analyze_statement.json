@@ -1,0 +1,1 @@
+{"kind":"oracle_analyze_statement","params":{"table":{"kind":"table","params":{"name":"t","catalog_name":null,"schema_name":null,"catalog_need_quote":true,"schema_need_quote":true,"name_need_quote":true}},"mode":"COMPUTE STATISTICS","sample_percent":null,"cascade":false,"into":null}}

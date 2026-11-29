@@ -1,0 +1,1 @@
+{"kind":"oracle_create_package_body_statement","params":{"package":{"kind":"oracle_package","params":{"name":"pkg","catalog_name":null,"schema_name":null,"catalog_need_quote":true,"schema_need_quote":true,"name_need_quote":true}},"body":"BEGIN NULL; END;","or_replace":true,"keyword":"AS"}}

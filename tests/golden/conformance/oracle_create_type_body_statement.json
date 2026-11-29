@@ -1,0 +1,1 @@
+{"kind":"oracle_create_type_body_statement","params":{"type":{"kind":"type","params":{"name":"t","catalog_name":null,"schema_name":null,"catalog_need_quote":true,"schema_need_quote":true,"name_need_quote":true}},"body":"BEGIN NULL; END;","if_not_exists":false,"or_replace":false,"keyword":"AS","editionable":false,"noneditionable":false}}

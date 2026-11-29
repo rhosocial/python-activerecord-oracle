@@ -1,0 +1,1 @@
+{"kind":"oracle_drop_materialized_view_statement","params":{"view":{"kind":"materialized_view","params":{"name":"v","catalog_name":null,"schema_name":null,"catalog_need_quote":true,"schema_need_quote":true,"name_need_quote":true}},"if_exists":false,"preserve_table":false}}

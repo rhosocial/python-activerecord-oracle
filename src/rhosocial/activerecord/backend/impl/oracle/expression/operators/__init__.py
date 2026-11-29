@@ -36,7 +36,7 @@ _EXPORTS = {
     'TYPE_CHECKING': 'rhosocial.activerecord.backend.impl.oracle.expression.operators.alter_table',
     'Table': 'rhosocial.activerecord.backend.impl.oracle.expression.operators.partition_lifecycle',
     'Union': 'rhosocial.activerecord.backend.impl.oracle.expression.operators.pivot',
-    '_OraclePartitionMaintenanceExpression': 'rhosocial.activerecord.backend.impl.oracle.expression.operators.partition_lifecycle',
+    'OraclePartitionMaintenanceExpression': 'rhosocial.activerecord.backend.impl.oracle.expression.operators.partition_lifecycle',
     'annotations': 'rhosocial.activerecord.backend.impl.oracle.expression.operators.alter_table',
 }
 
