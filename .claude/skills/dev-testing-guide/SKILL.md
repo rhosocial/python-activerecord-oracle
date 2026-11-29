@@ -108,6 +108,16 @@ python -m pytest --collect-only -q
 On Windows, `./scripts/dev.ps1 doctor` performs the same checks and resolves
 the virtualenv and `PYTHONPATH` for you (§6).
 
+### Database environment
+
+Oracle has published container images. Deploy the server version(s) you intend
+to test, then register each instance in `tests/config/oracle_scenarios.yaml`.
+That file is the source of truth: conftest builds `backend_scenario` from its
+entries, so a server not declared there is invisible to the suite. One
+scenario per server version, keyed by version; keep host, port and credentials
+in the yaml, never in test code. Run `--collect-only` after editing it to
+confirm the scenarios are discovered.
+
 ## 3. Scope and budget — suggestions, not limits
 
 Ask the user how much to run. All of these are valid choices:
