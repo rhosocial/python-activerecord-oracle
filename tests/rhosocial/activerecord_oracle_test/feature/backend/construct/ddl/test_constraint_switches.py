@@ -697,14 +697,17 @@ class TestRenderedDdlStillMatchesTheSwitches:
             TableUniqueConstraint,
         )
 
-        dialect = _dialect()
+        class NoDeferrableDialect(OracleDialect):
+            def supports_deferrable_constraint(self) -> bool:
+                return False
+
+        dialect = NoDeferrableDialect(version=MEASURED_VERSION)
         constraint = TableConstraint(
             dialect,
             branch=TableUniqueConstraint(dialect, ["a"]),
             name="CK",
             deferrable=True,
         )
-        dialect.supports_deferrable_constraint = lambda: False
         with pytest.raises(UnsupportedFeatureError):
             dialect.format_table_constraint(constraint)
 
