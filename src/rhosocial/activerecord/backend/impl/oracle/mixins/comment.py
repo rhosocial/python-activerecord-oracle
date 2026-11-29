@@ -28,6 +28,12 @@ class OracleCommentMixin:
         """
         return True
 
+    def validate_comment_on(self, expr: "OracleCommentOnStatement") -> bool:
+        """One check: standalone ``COMMENT ON`` is supported. Returns True or raises."""
+        if not self.supports_comment_on():
+            raise UnsupportedFeatureError(self.name, "COMMENT ON")
+        return True
+
     def format_comment_on_statement(self, expr: "OracleCommentOnStatement") -> Tuple[str, tuple]:
         """Format a standalone ``COMMENT ON`` statement.
 
