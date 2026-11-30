@@ -364,7 +364,9 @@ class OraclePartitionMixin:
             raise ValueError(
                 "INTERVAL partitioning expression must not produce bind "
                 "parameters (Oracle DDL does not accept bind variables). "
-                "Use a RawSQL for the interval expression."
+                "Build the interval with a typed expression instead, e.g. "
+                "numtoyminterval(dialect, 1, 'MONTH') -- a FunctionCall whose "
+                "arguments are inline Parameter nodes."
             )
         sql = f"PARTITION BY RANGE ({key_sql}) INTERVAL ({interval_sql})"
         part_sqls = [

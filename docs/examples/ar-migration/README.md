@@ -19,7 +19,7 @@
   `at_values` / `into` / `names` / `cutoff` / `interval` / `fk_constraint` 等；也接受真实的
   `OraclePartitionPlan` / `OracleRangePolicy`（retention 的 plan 形态）。
 - **cutoff 必须是 `date`/`datetime`**：retention 不接受 ISO 字符串；INTERVAL 的 `interval`
-  是一个 `BaseExpression`，本例用 `RawSQL(dialect, "NUMTOYMINTERVAL(1, 'MONTH')")` 传入。
+  是一个 `BaseExpression`，本例用 `numtoyminterval(dialect, 1, 'MONTH')` 构造的类型化函数节点传入。
 - **tri-state**：有真实链时返回表达式元组；无对应机制返回 `False`（如 table_alter、
   REFERENCE 的 add/drop/split/merge、未知策略）；无需操作返回 `None`（如未给名称的 drop、
   没有过期分区的 retention）。脚本对这些情形打印文字说明，而不是伪造 SQL。

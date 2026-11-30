@@ -13,7 +13,8 @@ Usage Rules:
 - Data that is not yet an expression -- a geometry given as WKT, for
   instance -- is turned into one by a named constructor here
   (``sdo_geom_from_wkt``), not by the function that consumes it
-- Functions return appropriate expression objects (FunctionCall, RawSQL, etc.)
+- Functions return typed expression objects (FunctionCall,
+  ComparisonPredicate, Parameter, ...); none returns a raw-text node
 
 Version Requirements:
 - JSON functions: Oracle 12c (12.1.0.2+) / 21c for JSON type
@@ -47,7 +48,7 @@ from .string import (
 from .datetime import (
     to_date, to_char, to_timestamp, to_timestamp_tz,
     trunc_date, add_months, months_between,
-    last_day, next_day, extract_date
+    last_day, next_day, extract_date, numtoyminterval
 )
 
 from .analytic import (
@@ -75,7 +76,7 @@ __all__ = [
     # Date functions
     "to_date", "to_char", "to_timestamp", "to_timestamp_tz",
     "trunc_date", "add_months", "months_between",
-    "last_day", "next_day", "extract_date",
+    "last_day", "next_day", "extract_date", "numtoyminterval",
     # Analytic functions
     "listagg", "percentile_cont", "percentile_disc",
     # Conversion functions

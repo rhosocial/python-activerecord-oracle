@@ -11,7 +11,7 @@ from __future__ import annotations
 from datetime import date
 
 from rhosocial.activerecord.backend.expression import Column
-from rhosocial.activerecord.backend.expression.operators import RawSQL
+from rhosocial.activerecord.backend.impl.oracle.functions import numtoyminterval
 from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
 from rhosocial.activerecord.backend.impl.oracle.expression.query_parts.partition import (
     PartitionDefinitionExpression,
@@ -85,11 +85,11 @@ def main():
             {"keys": [Column(dialect, "ID")], "partitions_count": 4},
         ),
         (
-            "INTERVAL - 按 CREATED_AT 月度自动扩展（interval 用 RawSQL 传函数）",
+            "INTERVAL - 按 CREATED_AT 月度自动扩展（interval 用类型化函数节点）",
             _strategy(dialect, "INTERVAL"),
             {
                 "keys": [Column(dialect, "CREATED_AT")],
-                "interval": RawSQL(dialect, "NUMTOYMINTERVAL(1, 'MONTH')"),
+                "interval": numtoyminterval(dialect, 1, "MONTH"),
                 "definitions": [_range(dialect, "P_INITIAL", date(2026, 1, 1))],
             },
         ),

@@ -30,7 +30,7 @@ from rhosocial.activerecord.backend.expression import (
 )
 from rhosocial.activerecord.backend.errors import DatabaseError
 from rhosocial.activerecord.backend.expression.objects import Table
-from rhosocial.activerecord.backend.expression.operators import RawSQL
+from rhosocial.activerecord.backend.impl.oracle.functions import numtoyminterval
 from rhosocial.activerecord.backend.expression.types import (
     DateType,
     IntegerType,
@@ -149,7 +149,7 @@ def test_interval_partition_auto_creates_partition_real(oracle_backend_single):
         partition = OracleIntervalPartitionClause(
             d,
             [Column(d, "CREATED_AT")],
-            interval=RawSQL(d, "NUMTOYMINTERVAL(1, 'MONTH')"),
+            interval=numtoyminterval(d, 1, "MONTH"),
             partitions=[
                 PartitionDefinitionExpression(
                     d,

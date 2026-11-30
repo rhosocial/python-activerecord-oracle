@@ -52,8 +52,8 @@ def sdo_within_distance(
 ) -> "bases.BaseExpression":
     """Oracle SDO_WITHIN_DISTANCE: True if two geometries are within distance.
 
-    Returns a predicate (``FunctionCall == Parameter('TRUE')``), consistent with
-    other backends' use of ``ComparisonExpression`` instead of ``RawSQL``.
+    Returns a typed predicate built as ``FunctionCall == Parameter('TRUE')``;
+    the comparison is expressed by nodes, not by embedded SQL text.
 
     Args:
         dialect: The Oracle dialect instance

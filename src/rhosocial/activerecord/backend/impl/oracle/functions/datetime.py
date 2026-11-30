@@ -211,3 +211,25 @@ def extract_date(
     """
     from rhosocial.activerecord.backend.expression.functions import ExtractExpression
     return ExtractExpression(dialect, component, expr)
+
+
+def numtoyminterval(
+    dialect: "OracleDialect",
+    count: int,
+    unit: str,
+) -> "bases.BaseExpression":
+    """NUMTOYMINTERVAL(count, unit) as a typed FunctionCall.
+
+    Both arguments are inline Parameters: Oracle DDL accepts no bind variables,
+    so the call must render as literal SQL text with an empty params tuple.
+    """
+    if not isinstance(count, int) or isinstance(count, bool):
+        raise TypeError(f"count must be an int, got {type(count).__name__}")
+    if unit not in {"YEAR", "MONTH"}:
+        raise ValueError(f"unit must be YEAR or MONTH, got {unit!r}")
+    return FunctionCall(
+        dialect,
+        "NUMTOYMINTERVAL",
+        Parameter(dialect, count, inline=True),
+        Parameter(dialect, unit, inline=True),
+    )

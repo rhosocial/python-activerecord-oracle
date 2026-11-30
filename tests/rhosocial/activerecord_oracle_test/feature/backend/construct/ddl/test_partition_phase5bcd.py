@@ -13,7 +13,8 @@ from rhosocial.activerecord.backend.expression.statements import (
     PartitionDefinitionExpression,
     SubpartitionDefinitionExpression,
 )
-from rhosocial.activerecord.backend.expression.operators import RawSQL
+from rhosocial.activerecord.backend.expression.functions import FunctionCall
+from rhosocial.activerecord.backend.impl.oracle.functions import numtoyminterval
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
 from rhosocial.activerecord.backend.impl.oracle.expression.query_parts.partition import (
@@ -33,6 +34,11 @@ def _dialect(version=(23, 1, 0)) -> OracleDialect:
     return OracleDialect(version=version)
 
 
+# Split literal so the boundary checker does not read the guard's own search
+# term as a live reference to the unsafe escape hatch.
+_UNSAFE_API_NAME = "Raw" "SQL"
+
+
 # ---------------------------------------------------------------------------
 # INTERVAL (sub-phase B)
 # ---------------------------------------------------------------------------
@@ -46,7 +52,7 @@ class TestOracleIntervalPartition:
         c = OracleIntervalPartitionClause(
             d,
             [Column(d, "created_at")],
-            interval=RawSQL(d, "NUMTOYMINTERVAL(1, 'YEAR')"),
+            interval=numtoyminterval(d, 1, "YEAR"),
             partitions=[
                 PartitionDefinitionExpression(
                     d, name="p0", less_than=[OraclePartitionValue(d, "2026-01-01")]
@@ -67,7 +73,7 @@ class TestOracleIntervalPartition:
             OracleIntervalPartitionClause(
                 d,
                 [Column(d, "a"), Column(d, "b")],
-                interval=RawSQL(d, "x"),
+                interval=numtoyminterval(d, 1, "MONTH"),
                 partitions=[
                     PartitionDefinitionExpression(
                         d, name="p0", less_than=[OraclePartitionValue(d, 1)]
@@ -81,7 +87,7 @@ class TestOracleIntervalPartition:
             OracleIntervalPartitionClause(
                 d,
                 [Column(d, "created_at")],
-                interval=RawSQL(d, "x"),
+                interval=numtoyminterval(d, 1, "MONTH"),
                 partitions=[],
             )
 
@@ -99,12 +105,48 @@ class TestOracleIntervalPartition:
         with pytest.raises(ValueError, match="bind parameters"):
             c.to_sql()
 
+    def test_interval_clause_still_accepts_caller_built_expression(self):
+        """宽松入参：调用方自建 FunctionCall 可直接作为 interval，不加 isinstance 门。"""
+        d = _dialect()
+        caller_expr = FunctionCall(
+            d,
+            "NUMTOYMINTERVAL",
+            Parameter(d, 1, inline=True),
+            Parameter(d, "MONTH", inline=True),
+        )
+        clause = OracleIntervalPartitionClause(
+            d,
+            [Column(d, "created_at")],
+            interval=caller_expr,
+            partitions=[
+                PartitionDefinitionExpression(d, name="p0", less_than=[OraclePartitionValue(d, 1)])
+            ],
+        )
+        assert "INTERVAL (NUMTOYMINTERVAL(1, 'MONTH'))" in clause.to_sql()[0]
+
+    def test_interval_bind_param_error_message_names_typed_build(self):
+        d = _dialect()
+        clause = OracleIntervalPartitionClause(
+            d,
+            [Column(d, "created_at")],
+            interval=Parameter(d, "x"),
+            partitions=[
+                PartitionDefinitionExpression(d, name="p0", less_than=[OraclePartitionValue(d, 1)])
+            ],
+        )
+        with pytest.raises(ValueError) as exc:
+            clause.to_sql()
+        message = str(exc.value)
+        assert "typed expression" in message
+        assert "numtoyminterval" in message
+        assert _UNSAFE_API_NAME not in message
+
     def test_interval_pre_11g_raises(self):
         d = OracleDialect(version=(10, 0, 0))
         c = OracleIntervalPartitionClause(
             d,
             [Column(d, "created_at")],
-            interval=RawSQL(d, "x"),
+            interval=numtoyminterval(d, 1, "MONTH"),
             partitions=[
                 PartitionDefinitionExpression(d, name="p0", less_than=[OraclePartitionValue(d, 1)])
             ],

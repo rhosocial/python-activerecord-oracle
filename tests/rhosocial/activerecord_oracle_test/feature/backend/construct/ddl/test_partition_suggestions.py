@@ -28,7 +28,7 @@ from rhosocial.activerecord.backend.expression import Column, DropTableStatement
 from rhosocial.activerecord.backend.expression.statements import (
     PartitionDefinitionExpression,
 )
-from rhosocial.activerecord.backend.expression.operators import RawSQL
+from rhosocial.activerecord.backend.impl.oracle.functions import numtoyminterval
 from rhosocial.activerecord.backend.suggestion import (
     PartitionAddSuggestion,
     PartitionBuildSuggestion,
@@ -161,7 +161,7 @@ def test_build_returns_real_partition_by_clauses(dialect):
         _strategy(dialect, "INTERVAL"),
         {
             "keys": [Column(dialect, "CREATED_AT")],
-            "interval": RawSQL(dialect, "NUMTOYMINTERVAL(1, 'MONTH')"),
+            "interval": numtoyminterval(dialect, 1, "MONTH"),
             "definitions": [_range(dialect, "P1", 100)],
         },
     )
