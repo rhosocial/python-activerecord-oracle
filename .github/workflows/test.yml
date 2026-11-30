@@ -66,7 +66,7 @@ jobs:
           python -m pytest tests/rhosocial/activerecord_oracle_test/feature/rules -q -p no:warnings
 
   test-oracle-18c:
-    name: Python 3.14 / Oracle 18c
+    name: Run tests with Python 3.14 / Oracle 18c
     needs: formal-rules-contracts
     runs-on: ubuntu-latest
 
@@ -178,24 +178,19 @@ jobs:
       - name: Run tests
         run: |
           export PYTHONPATH=src:tests
-          python -m pytest tests/ --tb=short -n auto --dist=loadgroup -x --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_oracle_test/feature/rules
-
-      - name: Run tests with coverage
-        run: |
-          export PYTHONPATH=src:tests
-          python -m pytest tests/ --tb=short -n auto --dist=loadgroup --cov=rhosocial.activerecord.backend.impl.oracle --cov-branch --cov-report=xml --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_oracle_test/feature/rules
+          python -m pytest tests/ --tb=short -n auto --dist=loadgroup -x --cov=rhosocial.activerecord.backend.impl.oracle --cov-branch --cov-report=xml:coverage-3.14-oracle-18c.xml --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_oracle_test/feature/rules
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v5
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          files: ./coverage.xml
+          files: ./coverage-3.14-oracle-18c.xml
           flags: unittests,python-3.14,oracle-18c
           name: codecov-oracle-3.14-18c
           fail_ci_if_error: true
 
   test-oracle-21c:
-    name: Python 3.14 / Oracle 21c
+    name: Run tests with Python 3.14 / Oracle 21c
     needs: formal-rules-contracts
     runs-on: ubuntu-latest
 
@@ -307,24 +302,19 @@ jobs:
       - name: Run tests
         run: |
           export PYTHONPATH=src:tests
-          python -m pytest tests/ --tb=short -n auto --dist=loadgroup -x --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_oracle_test/feature/rules
-
-      - name: Run tests with coverage
-        run: |
-          export PYTHONPATH=src:tests
-          python -m pytest tests/ --tb=short -n auto --dist=loadgroup --cov=rhosocial.activerecord.backend.impl.oracle --cov-branch --cov-report=xml --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_oracle_test/feature/rules
+          python -m pytest tests/ --tb=short -n auto --dist=loadgroup -x --cov=rhosocial.activerecord.backend.impl.oracle --cov-branch --cov-report=xml:coverage-3.14-oracle-21c.xml --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_oracle_test/feature/rules
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v5
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          files: ./coverage.xml
+          files: ./coverage-3.14-oracle-21c.xml
           flags: unittests,python-3.14,oracle-21c
           name: codecov-oracle-3.14-21c
           fail_ci_if_error: true
 
   test-oracle-26ai:
-    name: Python 3.14 / Oracle 26ai
+    name: Run tests with Python 3.14 / Oracle 26ai
     needs: formal-rules-contracts
     runs-on: ubuntu-latest
 
@@ -435,18 +425,13 @@ jobs:
       - name: Run tests
         run: |
           export PYTHONPATH=src:tests
-          python -m pytest tests/ --tb=short -n 2 --dist=loadgroup -x --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_oracle_test/feature/rules
-
-      - name: Run tests with coverage
-        run: |
-          export PYTHONPATH=src:tests
-          python -m pytest tests/ --tb=short -n 2 --dist=loadgroup --cov=rhosocial.activerecord.backend.impl.oracle --cov-branch --cov-report=xml --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_oracle_test/feature/rules
+          python -m pytest tests/ --tb=short -n 2 --dist=loadgroup -x --cov=rhosocial.activerecord.backend.impl.oracle --cov-branch --cov-report=xml:coverage-3.14-oracle-26ai.xml --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_oracle_test/feature/rules
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v5
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          files: ./coverage.xml
+          files: ./coverage-3.14-oracle-26ai.xml
           flags: unittests,python-3.14,oracle-26ai
           name: codecov-oracle-3.14-26ai
           fail_ci_if_error: true
@@ -461,7 +446,7 @@ jobs:
   # that can import the driver. A 3.15t leg therefore has nothing to run
   # against and is deliberately not declared here.
   test-python-315:
-    name: Python 3.15 / Oracle 26ai
+    name: Run tests with Python 3.15 / Oracle 26ai
     needs: formal-rules-contracts
     runs-on: ubuntu-latest
 
@@ -572,18 +557,13 @@ jobs:
       - name: Run tests
         run: |
           export PYTHONPATH=src:tests
-          python -m pytest tests/ --tb=short -n 2 --dist=loadgroup -x --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_oracle_test/feature/rules
-
-      - name: Run tests with coverage
-        run: |
-          export PYTHONPATH=src:tests
-          python -m pytest tests/ --tb=short -n 2 --dist=loadgroup --cov=rhosocial.activerecord.backend.impl.oracle --cov-branch --cov-report=xml --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_oracle_test/feature/rules
+          python -m pytest tests/ --tb=short -n 2 --dist=loadgroup -x --cov=rhosocial.activerecord.backend.impl.oracle --cov-branch --cov-report=xml:coverage-3.15-oracle-26ai.xml --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_oracle_test/feature/rules
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v5
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          files: ./coverage.xml
+          files: ./coverage-3.15-oracle-26ai.xml
           flags: unittests,python-3.15,oracle-26ai
           name: codecov-oracle-3.15-26ai
           fail_ci_if_error: true
