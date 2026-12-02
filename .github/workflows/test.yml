@@ -69,11 +69,9 @@ jobs:
       # jobs assert the JSON the CLI prints without it.  This job needs no
       # database, so it installs rich and runs the style-only smoke set -- the
       # one place the styled rendering path is exercised.
-      - name: Install rich for the CLI style smoke
-        run: pip install rich
-
-      - name: CLI rich style smoke
+      - name: Rich rendering smoke
         run: |
+          pip install rich
           export PYTHONPATH=src:tests
           python -m pytest tests/rhosocial/activerecord_oracle_test/feature/backend/construct/cli/test_cli_rich_smoke.py -q -p no:warnings
 
