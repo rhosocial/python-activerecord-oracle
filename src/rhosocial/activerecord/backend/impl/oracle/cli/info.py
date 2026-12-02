@@ -128,7 +128,13 @@ def handle(args):
     # ``describe_dialect`` reads the dialect class through its own resolved
     # attribute surface, so it needs no connection: an offline panel builds
     # ``OracleDialect(version=None)`` above and this still describes every group.
-    capability_surface = describe_dialect(dialect)
+    #
+    # Member detail is requested only at -vv. It repeats a fully-qualified class
+    # name per member and dominates the payload, so a plain ``-o json`` should
+    # not carry it; the renderer reads it only when it is present.
+    capability_surface = describe_dialect(
+        dialect, include_member_detail=getattr(args, "verbose", 0) >= 2
+    )
 
     info = {
         "database": {
