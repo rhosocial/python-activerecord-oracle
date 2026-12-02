@@ -34,7 +34,6 @@ from typing import Any, Dict, List, Optional
 import pytest
 
 from rhosocial.activerecord.backend.impl.oracle.cli import introspect as introspect_cli
-from rhosocial.activerecord.backend.impl.oracle.cli.output import RICH_AVAILABLE
 from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
 from rhosocial.activerecord.backend.introspection.types import (
     ColumnDataProfile,
@@ -42,13 +41,11 @@ from rhosocial.activerecord.backend.introspection.types import (
     JoinCoverage,
 )
 
-#: rich is optional: installed, the CLI renders a table; absent, it falls back
-#: to JSON.  Output *content* is asserted in the no-rich run, so a content test
-#: skips when rich is present and would otherwise render a table instead.
-no_rich = pytest.mark.skipif(
-    RICH_AVAILABLE,
-    reason="rich renders a table here; the content is asserted in the no-rich run",
-)
+from support.rich_env import no_rich
+
+#: These cases assert the text the CLI prints, so they belong to the no-rich
+#: run; the style-only side is ``test_cli_rich_smoke.py``.
+pytestmark = no_rich
 
 #: The eight families this change wires, and the switch that gates each.
 NEW_FAMILIES = {
@@ -332,7 +329,6 @@ class TestTheColumnProfilesBranch:
             ("list_column_data_profiles", ("customers",), {"schema": None})
         ]
 
-    @no_rich
     def test_every_row_says_it_is_an_estimate(self, monkeypatch, capsys):
         """Oracle is the one engine whose profile is an estimate.
 
@@ -356,7 +352,6 @@ class TestTheColumnProfilesBranch:
         assert payload[0]["min_value"] is None
         assert payload[0]["max_value"] is None
 
-    @no_rich
     def test_an_unanalysed_column_says_unknown_rather_than_zero(self, monkeypatch, capsys):
         """Never analysed: the dictionary still lists the column.
 
@@ -405,7 +400,6 @@ class TestTheValueSamplesBranch:
             ("sample_column_values", ("customers", "status"), {"schema": None})
         ]
 
-    @no_rich
     def test_every_row_says_it_was_aggregated(self, monkeypatch, capsys):
         """The listing is a ``GROUP BY``, so its counts are exact -- unlike the
         profile's.
@@ -432,7 +426,6 @@ class TestTheValueSamplesBranch:
         # The scan is not a share of anything: the row count is not carried.
         assert payload[0]["frequency"] is None
 
-    @no_rich
     def test_the_two_data_families_do_not_render_as_one_answer(
         self, monkeypatch, capsys
     ):
@@ -520,7 +513,6 @@ class TestTheJoinCoverageBranch:
             )
         ]
 
-    @no_rich
     def test_both_fractions_are_reported(self, monkeypatch, capsys):
         introspector = _RecordingIntrospector({"estimate_join_coverage": _coverage()})
 

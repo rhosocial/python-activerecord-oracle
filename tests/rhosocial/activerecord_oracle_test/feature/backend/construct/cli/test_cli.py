@@ -9,6 +9,12 @@ import subprocess
 import sys
 import json
 
+from support.rich_env import no_rich
+
+#: This module asserts CLI content (parser surface, serialised values), so it
+#: belongs to the no-rich run; the style-only side is ``test_cli_rich_smoke.py``.
+pytestmark = no_rich
+
 
 class TestCLIModule:
     """Test CLI module structure."""

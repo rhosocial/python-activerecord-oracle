@@ -16,7 +16,6 @@ from typing import Any, Dict, List, Optional
 import pytest
 
 from rhosocial.activerecord.backend.impl.oracle.cli import introspect as introspect_cli
-from rhosocial.activerecord.backend.impl.oracle.cli.output import RICH_AVAILABLE
 from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
 from rhosocial.activerecord.backend.introspection.types import (
     PartitionBound,
@@ -24,13 +23,11 @@ from rhosocial.activerecord.backend.introspection.types import (
     PartitionState,
 )
 
-#: rich is optional: installed, the CLI renders a table; absent, it falls back
-#: to JSON.  Output *content* is asserted in the no-rich run, so a content test
-#: skips when rich is present and would otherwise render a table instead.
-no_rich = pytest.mark.skipif(
-    RICH_AVAILABLE,
-    reason="rich renders a table here; the content is asserted in the no-rich run",
-)
+from support.rich_env import no_rich
+
+#: These cases assert the text the CLI prints, so they belong to the no-rich
+#: run; the style-only side is ``test_cli_rich_smoke.py``.
+pytestmark = no_rich
 
 #: The families this change adds, and the dialect switch that gates each.
 NEW_FAMILIES = {
@@ -287,7 +284,6 @@ class TestTheSyncBranches:
         assert excinfo.value.code == 1
         assert "not found" in capsys.readouterr().err
 
-    @no_rich
     def test_the_procedure_response_survives_json_serialisation(self, monkeypatch):
         """The value objects the introspector returns are dataclasses."""
         from rhosocial.activerecord.backend.impl.oracle.introspection.types import (

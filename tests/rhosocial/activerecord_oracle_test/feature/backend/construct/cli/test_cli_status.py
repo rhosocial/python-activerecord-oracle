@@ -18,37 +18,13 @@ from types import SimpleNamespace
 
 from rhosocial.activerecord.backend.errors import ConnectionError, QueryError
 from rhosocial.activerecord.backend.impl.oracle.cli import status as cli_status
-from rhosocial.activerecord.backend.impl.oracle.cli.output import RICH_AVAILABLE
 
-try:
-    from rhosocial.activerecord.backend.output_rich import RichOutputProvider
-except ImportError:  # rich is optional; without it the CLI falls back to JSON
-    RichOutputProvider = None
+from support.rich_env import no_rich
 
 #: Content assertions belong to the no-rich run: with rich the same command
 #: renders a table, so asserting the text there would only re-read the renderer.
-no_rich = pytest.mark.skipif(
-    RICH_AVAILABLE,
-    reason="rich renders a table here; the content is asserted in the no-rich run",
-)
-
-#: The with-rich side keeps only style-only smokes: a render reached the console.
-requires_rich = pytest.mark.skipif(
-    RichOutputProvider is None,
-    reason="rich is not installed, so the rich provider does not exist",
-)
-
-_STYLE_MARKS = (
-    "\x1b[",
-    "─", "│", "┌", "┐", "└", "┘",
-    "━", "┃", "┏", "┓", "┗", "┛",
-    "╭", "╮", "╰", "╯",
-)
-
-
-def _assert_styled(text: str) -> None:
-    """Assert a rich console rendered: escape codes or table borders, no prose."""
-    assert any(mark in text for mark in _STYLE_MARKS), text
+#: The style-only side is ``test_cli_rich_smoke.py``.
+pytestmark = no_rich
 
 
 class _Mode(Enum):
@@ -358,7 +334,6 @@ class TestSerializeHelpers:
 
 
 class TestHandleSyncBranches:
-    @no_rich
     def test_all_json_prints_overview_and_disconnects(self, capsys, monkeypatch):
         instances = patch_sync_backend(monkeypatch, FakeStatusIntrospector())
         cli_status.handle(build_parser().parse_args(["status", "all", "-o", "json"]))
@@ -370,7 +345,6 @@ class TestHandleSyncBranches:
         assert backend.connected and backend.disconnected
         assert backend.connection_config.service_name == "ORCL"
 
-    @no_rich
     def test_all_table_without_rich_falls_back_to_json(self, capsys, monkeypatch):
         monkeypatch.setattr(cli_status, "RICH_AVAILABLE", False)
         patch_sync_backend(monkeypatch, FakeStatusIntrospector())
@@ -393,7 +367,6 @@ class TestHandleSyncBranches:
         assert [t for t, _ in recording_provider.results] == [title]
         assert recording_provider.results[0][1] is not None
 
-    @no_rich
     def test_csv_tsv_fall_back_to_json_for_all(self, capsys, monkeypatch):
         patch_sync_backend(monkeypatch, FakeStatusIntrospector())
         for fmt in ("csv", "tsv"):
@@ -444,7 +417,6 @@ class TestHandleAsyncBranches:
         assert recording_provider.results == [("Users", [{"username": "SYSTEM"}])]
         assert instances[-1].disconnected
 
-    @no_rich
     def test_async_all_prints_json(self, capsys, monkeypatch):
         patch_async_backend(monkeypatch, FakeStatusIntrospector())
         cli_status.handle(build_parser().parse_args(
@@ -476,16 +448,3 @@ class TestHandleAsyncBranches:
             cli_status.handle(build_parser().parse_args(["status", "users",
                                                          "--async"]))
         assert excinfo.value.code == 1
-
-
-# ===========================================================================
-# rich rendering smoke set (style only)
-# ===========================================================================
-
-
-@requires_rich
-class TestStatusRichStyleSmoke:
-    def test_status_all_render_is_styled(self, capsys, monkeypatch):
-        patch_sync_backend(monkeypatch, FakeStatusIntrospector())
-        cli_status.handle(build_parser().parse_args(["status", "all"]))
-        _assert_styled(capsys.readouterr().out)

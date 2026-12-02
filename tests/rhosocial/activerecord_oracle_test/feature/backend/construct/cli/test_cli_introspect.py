@@ -15,7 +15,6 @@ import pytest
 
 from rhosocial.activerecord.backend.errors import ConnectionError, QueryError
 from rhosocial.activerecord.backend.impl.oracle.cli import introspect as cli_introspect
-from rhosocial.activerecord.backend.impl.oracle.cli.output import RICH_AVAILABLE
 from rhosocial.activerecord.backend.introspection.types import (
     ColumnDataProfile,
     ColumnValueFrequency,
@@ -24,35 +23,12 @@ from rhosocial.activerecord.backend.introspection.types import (
     PartitionState,
 )
 
-try:
-    from rhosocial.activerecord.backend.output_rich import RichOutputProvider
-except ImportError:  # rich is optional; without it the CLI falls back to JSON
-    RichOutputProvider = None
+from support.rich_env import no_rich
 
 #: Content assertions belong to the no-rich run: with rich the same command
 #: renders a table, so asserting the text there would only re-read the renderer.
-no_rich = pytest.mark.skipif(
-    RICH_AVAILABLE,
-    reason="rich renders a table here; the content is asserted in the no-rich run",
-)
-
-#: The with-rich side keeps only style-only smokes: a render reached the console.
-requires_rich = pytest.mark.skipif(
-    RichOutputProvider is None,
-    reason="rich is not installed, so the rich provider does not exist",
-)
-
-_STYLE_MARKS = (
-    "\x1b[",
-    "─", "│", "┌", "┐", "└", "┘",
-    "━", "┃", "┏", "┓", "┗", "┛",
-    "╭", "╮", "╰", "╯",
-)
-
-
-def _assert_styled(text: str) -> None:
-    """Assert a rich console rendered: escape codes or table borders, no prose."""
-    assert any(mark in text for mark in _STYLE_MARKS), text
+#: The style-only side is ``test_cli_rich_smoke.py``.
+pytestmark = no_rich
 
 
 class RecordingProvider:
@@ -747,7 +723,6 @@ class TestHandleSyncBranches:
         assert provider.results == [("Database Info",
                                      [{"name": "FREEPDB1", "vendor": "Oracle"}])]
 
-    @no_rich
     def test_json_output_prints_serialised_rows(self, capsys, monkeypatch):
         monkeypatch.setattr(
             cli_introspect, "create_provider",
@@ -959,16 +934,3 @@ def _real_provider(fmt: str) -> Any:
     from rhosocial.activerecord.backend.output import JsonOutputProvider
 
     return JsonOutputProvider()
-
-
-# ===========================================================================
-# rich rendering smoke set (style only)
-# ===========================================================================
-
-
-@requires_rich
-class TestIntrospectRichStyleSmoke:
-    def test_tables_render_as_a_table(self, capsys, monkeypatch):
-        patch_sync_backend(monkeypatch, FakeIntrospector())
-        cli_introspect.handle(build_parser().parse_args(["introspect", "tables"]))
-        _assert_styled(capsys.readouterr().out)

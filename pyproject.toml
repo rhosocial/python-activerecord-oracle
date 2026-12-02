@@ -92,6 +92,8 @@ markers = [
     "backend: marks tests for backend-specific features",
     "feature: category label for feature-area tests; changes collection grouping only, not ordering",
     "benchmark_relation: marks relation benchmarks; changes collection grouping only, not ordering",
+    "no_rich: asserts the text the no-rich environment prints; skipped when rich is installed",
+    "requires_rich: probes the rich rendering path; skipped when rich is not installed",
 
 ]
 
