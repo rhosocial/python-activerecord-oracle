@@ -5,6 +5,9 @@ from typing import Any, List, Tuple
 class OracleJSONFunctionMixin(object):
     """Oracle JSON function implementation."""
 
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     def supports_json_type(self) -> bool:
         """Native JSON type is supported since Oracle 21c."""
         return getattr(self, 'version', (21, 0, 0)) >= (21, 0, 0)

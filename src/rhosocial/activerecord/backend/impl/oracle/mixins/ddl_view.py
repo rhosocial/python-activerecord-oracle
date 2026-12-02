@@ -15,6 +15,8 @@ if TYPE_CHECKING:
 class OracleViewMixin:
     """CREATE VIEW / DROP VIEW formatters for Oracle."""
 
+    __capability_kind__ = "container"
+
     def supports_create_or_replace_view(self) -> bool:
         """Oracle supports CREATE OR REPLACE VIEW."""
         return True

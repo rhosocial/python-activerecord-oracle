@@ -37,6 +37,8 @@ if TYPE_CHECKING:
 class OracleExpressionMixin:
     """Oracle-specific expression formatting that delegates to ``to_sql``."""
 
+    __capability_kind__ = "container"
+
     def format_named_relation(self, expr: "OracleNamedRelationRef") -> Tuple[str, tuple]:
         """Format a ``FROM`` reference to a named relation for Oracle.
 

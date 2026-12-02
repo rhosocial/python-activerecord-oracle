@@ -77,6 +77,8 @@ class OracleLiteralValueMixin:
     literal-construction protocol live.
     """
 
+    __capability_kind__ = "container"
+
     def format_literal(self, expr: Any) -> str:
         """Render *value* as inline SQL text, Oracle's spelling where it has one.
 

@@ -22,6 +22,9 @@ class OracleDatabaseLinkMixin:
     :class:`~...mixins.namespace.OracleNamespaceMixin`.
     """
 
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     def supports_create_database_link(self) -> bool:
         return True
 

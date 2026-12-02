@@ -7,6 +7,9 @@ from .if_exists import supports_statement_if_exists
 class OracleIndexMixin:
     """Oracle index management capability checks."""
 
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     def supports_create_index(self) -> bool:
         return True
 

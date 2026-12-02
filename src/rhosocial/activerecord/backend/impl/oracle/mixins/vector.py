@@ -13,6 +13,9 @@ class OracleVectorMixin(object):
     In-Memory Aggregation for vector similarity search.
     """
 
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     MAX_VECTOR_DIMENSION = 65535
 
     SUPPORTED_DISTANCE_METRICS = ('COSINE', 'EUCLIDEAN', 'DOT', 'MANHATTAN', 'HAMMING')

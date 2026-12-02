@@ -22,6 +22,9 @@ class OracleFlashbackMixin:
     10g, so the formatters gate on ``(10, 0, 0)``.
     """
 
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     def supports_flashback_query(self) -> bool:
         return True
 

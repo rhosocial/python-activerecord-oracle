@@ -19,6 +19,9 @@ if TYPE_CHECKING:  # pragma: no cover
 class OracleHierarchicalMixin:
     """Oracle CONNECT BY / hierarchical query checks and formatters."""
 
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     def supports_hierarchical_queries(self) -> bool:
         return True
 

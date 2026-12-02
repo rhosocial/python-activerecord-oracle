@@ -28,6 +28,9 @@ class OracleMaterializedViewMixin:
     is emitted.
     """
 
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     def supports_materialized_view(self) -> bool:
         return True
 

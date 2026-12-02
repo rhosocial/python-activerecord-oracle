@@ -47,6 +47,9 @@ __all__ = ["OracleNamespaceMixin"]
 class OracleNamespaceMixin(TableObjectMixin):
     """Renders schema objects, including the Oracle ``@dblink`` name suffix."""
 
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     def supports_schema_qualification(self) -> bool:
         """Whether a name may carry an owner: ``"SCOTT"."ORDERS"``.
 

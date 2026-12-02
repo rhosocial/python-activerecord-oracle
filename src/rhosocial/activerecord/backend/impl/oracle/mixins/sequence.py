@@ -42,6 +42,11 @@ class OracleSequenceMixin:
     :meth:`format_alter_sequence_statement` is where that spelling lives.
     """
 
+    #: Sequences are one object family with one master switch,
+    #: ``supports_sequence``; every formatter in the group goes through the
+    #: gate so a dialect without the object refuses before spelling anything.
+    __capability_gate__ = True
+
     def supports_sequence_introspection(self) -> bool:
         """Oracle answers for its sequences from ``ALL_SEQUENCES``.
 
@@ -52,6 +57,12 @@ class OracleSequenceMixin:
     def supports_sequence(self) -> bool:
         """Oracle supports sequence objects from 9i onward."""
         return self.version_at_least((9, 0, 0))
+
+    def validate_sequence_gate(self, expr) -> bool:
+        """One check: the dialect has a sequence object. Returns True or raises."""
+        if not self.supports_sequence():
+            raise UnsupportedFeatureError(self.name, "SEQUENCE")
+        return True
 
     def supports_create_sequence(self) -> bool:
         return self.supports_sequence()
@@ -146,8 +157,11 @@ class OracleSequenceMixin:
         from ..expression.statements.sequence import OracleSequenceValueMode
 
         if expr.mode is OracleSequenceValueMode.NEXTVAL:
-            return self.format_nextval(expr)
-        return self.format_currval(expr)
+            sql = self.format_nextval(expr)
+        else:
+            sql = self.format_currval(expr)
+        self.validate_sequence_gate(expr)
+        return sql
 
     def format_nextval(self, expr) -> Tuple[str, tuple]:
         if self.version < (9, 0, 0):
@@ -159,6 +173,7 @@ class OracleSequenceMixin:
                     "pseudo-columns; NEXTVAL requires Oracle 9i or later."
                 ),
             )
+        self.validate_sequence_gate(expr)
         return f"{self.format_identifier(expr.sequence)}.NEXTVAL", ()
 
     def format_currval(self, expr) -> Tuple[str, tuple]:
@@ -171,6 +186,7 @@ class OracleSequenceMixin:
                     "pseudo-columns; CURRVAL requires Oracle 9i or later."
                 ),
             )
+        self.validate_sequence_gate(expr)
         return f"{self.format_identifier(expr.sequence)}.CURRVAL", ()
 
     def format_create_sequence_statement(
@@ -208,7 +224,7 @@ class OracleSequenceMixin:
 
         expr.validate()
 
-        if not self.supports_sequence():
+        if self.version < (9, 0, 0):
             raise UnsupportedFeatureError(
                 self.name,
                 "CREATE SEQUENCE",
@@ -217,6 +233,7 @@ class OracleSequenceMixin:
                     "sequences require Oracle 9i or later."
                 ),
             )
+        self.validate_sequence_gate(expr)
         parts = ["CREATE SEQUENCE"]
         if expr.if_not_exists:
             if not self.supports_sequence_if_not_exists():
@@ -332,7 +349,7 @@ class OracleSequenceMixin:
                 f"got {type(expr.sequence).__name__}"
             )
 
-        if not self.supports_sequence():
+        if self.version < (9, 0, 0):
             raise UnsupportedFeatureError(
                 self.name,
                 "DROP SEQUENCE",
@@ -341,6 +358,7 @@ class OracleSequenceMixin:
                     "sequences require Oracle 9i or later."
                 ),
             )
+        self.validate_sequence_gate(expr)
         parts = ["DROP SEQUENCE"]
         if expr.if_exists:
             if not self.supports_sequence_if_exists():
@@ -396,7 +414,7 @@ class OracleSequenceMixin:
 
         expr.validate()
 
-        if not self.supports_sequence():
+        if self.version < (9, 0, 0):
             raise UnsupportedFeatureError(
                 self.name,
                 "ALTER SEQUENCE",
@@ -405,6 +423,7 @@ class OracleSequenceMixin:
                     "sequences require Oracle 9i or later."
                 ),
             )
+        self.validate_sequence_gate(expr)
         parts = [f"ALTER SEQUENCE {expr.sequence.to_sql()[0]}"]
 
         if expr.restart is not None:

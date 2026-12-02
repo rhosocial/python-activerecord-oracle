@@ -45,6 +45,9 @@ class OracleModifyColumnMixin:
     pre-check ``USER_TAB_COLUMNS`` / ``USER_CONSTRAINTS`` instead.
     """
 
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     def supports_add_column_if_not_exists(self) -> bool:
         return False
 

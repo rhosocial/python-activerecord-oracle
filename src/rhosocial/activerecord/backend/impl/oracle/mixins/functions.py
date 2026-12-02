@@ -29,6 +29,8 @@ if TYPE_CHECKING:
 class OracleFunctionFormatMixin:
     """Oracle-specific function and expression formatters."""
 
+    __capability_kind__ = "container"
+
     def format_oracle_listagg_function(
         self, expr: "OracleListaggFunction"
     ) -> Tuple[str, tuple]:

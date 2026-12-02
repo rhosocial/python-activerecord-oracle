@@ -26,6 +26,9 @@ class OracleRoutineMixin:
     through verbatim as raw PL/SQL strings.
     """
 
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     def supports_package_introspection(self) -> bool:
         """Oracle answers for its PL/SQL packages from ``ALL_OBJECTS``.
 

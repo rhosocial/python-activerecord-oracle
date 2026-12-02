@@ -19,6 +19,12 @@ class OracleCommentMixin:
     statement, never through an inline column clause.
     """
 
+    #: The group answers whether ``COMMENT ON`` exists, and its switch's stem
+    #: (``comment_on``) is the group's address. The existing one-check
+    #: validator is reused as the gate.
+    __capability_group__ = "comment_on"
+    __capability_gate__ = "validate_comment_on"
+
     def supports_comment_on(self) -> bool:
         """Whether standalone ``COMMENT ON`` statements are supported.
 
@@ -52,6 +58,8 @@ class OracleCommentMixin:
             UnsupportedFeatureError: The Oracle version is below 9i.
         """
         from rhosocial.activerecord.backend.expression.objects import SchemaObject
+
+        self.validate_comment_on(expr)
 
         if not isinstance(expr.object, SchemaObject):
             raise TypeError(

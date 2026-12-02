@@ -16,6 +16,9 @@ class OracleTriggerMixin(object):
     and DDL/database event (system) triggers.
     """
 
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     def supports_drop_trigger_if_exists(self) -> bool:
         """Whether DROP TRIGGER accepts the native ``IF EXISTS`` clause.
 

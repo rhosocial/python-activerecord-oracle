@@ -38,6 +38,8 @@ class OracleDateTimeMixin:
     time the matrix classified a render failure instead of swallowing it.
     """
 
+    __capability_kind__ = "container"
+
     def format_date_trunc_expression(self, expr: "Any") -> Tuple[str, Tuple]:
         source_sql, source_params = expr.source.to_sql()
         formats = {

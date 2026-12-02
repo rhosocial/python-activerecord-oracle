@@ -29,6 +29,8 @@ class OracleDatabaseMixin:
     any path the dialect currently reaches.
     """
 
+    __capability_kind__ = "container"
+
     def supports_database(self) -> bool:
         return True
 

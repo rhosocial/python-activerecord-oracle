@@ -15,6 +15,9 @@ if TYPE_CHECKING:  # pragma: no cover
 class OraclePivotMixin:
     """Oracle PIVOT / UNPIVOT capability checks (11g+)."""
 
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     def supports_pivot(self) -> bool:
         return self.version_at_least((11, 0, 0))
 

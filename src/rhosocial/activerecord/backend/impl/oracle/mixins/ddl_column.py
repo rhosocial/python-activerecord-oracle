@@ -23,6 +23,8 @@ if TYPE_CHECKING:  # pragma: no cover
 class OracleDDLColumnMixin:
     """Column-definition and table-constraint formatting for Oracle."""
 
+    __capability_kind__ = "container"
+
     def format_column_definition(
         self,
         expr: "ColumnDefinition",

@@ -19,7 +19,17 @@ class OracleAnalyzeMixin:
     contract.
     """
 
+    #: The group answers one question -- whether ``ANALYZE TABLE`` exists -- so
+    #: it carries a master gate. The switch and the gate live in this class.
+    __capability_gate__ = True
+
     def supports_analyze(self) -> bool:
+        return True
+
+    def validate_analyze_gate(self, expr: "OracleAnalyzeStatement") -> bool:
+        """One check: ``ANALYZE TABLE`` is supported. Returns True or raises."""
+        if not self.supports_analyze():
+            raise UnsupportedFeatureError(self.name, "ANALYZE TABLE")
         return True
 
     def format_analyze_statement(
@@ -35,6 +45,8 @@ class OracleAnalyzeMixin:
             UnsupportedFeatureError: The Oracle version is below 9i.
         """
         from rhosocial.activerecord.backend.expression.objects import Table
+
+        self.validate_analyze_gate(expr)
 
         if not isinstance(expr.table, Table):
             raise TypeError(

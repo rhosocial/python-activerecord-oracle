@@ -85,6 +85,8 @@ class OracleIntrospectionMixin:
     the cause.
     """
 
+    __capability_kind__ = "container"
+
     # ========== Capability Detection ==========
 
     def supports_introspection(self) -> bool:

@@ -28,6 +28,9 @@ class OracleLockingMixin(object):
     version-gated features like ``SKIP LOCKED`` (11g+).
     """
 
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     # region capability flags
     def supports_for_share(self) -> bool:
         """Oracle has no native FOR SHARE clause; use FOR UPDATE OF."""

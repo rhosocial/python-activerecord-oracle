@@ -12,6 +12,8 @@ from rhosocial.activerecord.backend.suggestion.definitions import FunctionSugges
 
 
 class OracleFeaturesMixin:
+    __capability_kind__ = "container"
+
     def _ddl_bind_parameter_reason(self, feature: str) -> str:
         """Why Oracle refuses bind parameters in a DDL body.
 

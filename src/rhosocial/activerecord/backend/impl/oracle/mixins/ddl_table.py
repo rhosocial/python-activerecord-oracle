@@ -64,6 +64,8 @@ class OracleTableMixin(object):
       ``CASCADE CONSTRAINTS`` spelling is what the server accepts.
     """
 
+    __capability_kind__ = "container"
+
     def supports_create_table_like(self) -> bool:
         """Oracle has no CREATE TABLE LIKE; use CTAS instead."""
         return False

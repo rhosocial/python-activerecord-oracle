@@ -22,6 +22,8 @@ class OracleExplainMixin:
     dropping it would answer a question the caller did not ask.
     """
 
+    __capability_kind__ = "container"
+
     def format_explain_statement(self, expr: "ExplainStatement") -> Tuple[str, tuple]:
         """Format EXPLAIN PLAN FOR <stmt> for Oracle.
 

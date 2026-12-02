@@ -14,6 +14,7 @@ from .comment import OracleCommentMixin
 from .constraint import OracleConstraintMixin
 from .constraint_state import OracleConstraintStateMixin
 from .concurrency import OracleConcurrencyMixin
+from .database_assigned_column import OracleDatabaseAssignedColumnMixin
 from .database_link import OracleDatabaseLinkMixin
 from .datetime_op import OracleDateTimeMixin
 from .ddl_column import OracleDDLColumnMixin
@@ -74,6 +75,7 @@ __all__ = [
     "OracleCommentMixin",
     "OracleConstraintStateMixin",
     "OracleConcurrencyMixin",
+    "OracleDatabaseAssignedColumnMixin",
     "OracleDatabaseLinkMixin",
     "OracleDMLOperationMixin",
     "OracleFlashbackMixin",

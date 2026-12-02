@@ -14,6 +14,9 @@ from taking a neighbouring domain's group name.
 class OracleConstraintMixin:
     """Constraint capability probes for Oracle."""
 
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     def supports_check_constraint(self) -> bool:
         """Whether CHECK constraints are supported *and enforced*. True.
 

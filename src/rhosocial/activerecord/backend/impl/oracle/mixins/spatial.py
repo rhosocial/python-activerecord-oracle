@@ -12,6 +12,9 @@ class OracleSpatialMixin(object):
     formatting helpers that the dialect layer can delegate to.
     """
 
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     def supports_spatial_type(self) -> bool:
         """Return whether SDO_GEOMETRY spatial types are supported."""
         return True

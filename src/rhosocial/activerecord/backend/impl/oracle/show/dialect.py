@@ -47,6 +47,8 @@ class OracleShowDialectMixin:
     with the binds in the order they appear in the SQL.
     """
 
+    __capability_kind__ = "container"
+
     # ============================================================
     # Shared building blocks
     # ============================================================

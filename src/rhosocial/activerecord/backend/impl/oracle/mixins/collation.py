@@ -15,6 +15,9 @@ from rhosocial.activerecord.backend.impl.oracle.collation import (
 class OracleCollationMixin:
     """Oracle-specific collation validation."""
 
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     def validate_collation_name(self, expr: "CollateFunction") -> bool:
         """One check: Oracle accepts this collation name.
 

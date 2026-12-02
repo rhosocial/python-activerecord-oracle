@@ -14,6 +14,8 @@ class OraclePaginationMixin:
     pre-12c uses ROWNUM-based pagination.
     """
 
+    __capability_kind__ = "container"
+
     def build_limit_offset(
         self,
         limit: Optional[int] = None,

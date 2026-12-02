@@ -134,6 +134,10 @@ ORACLE_PROTOCOLS = [
     dialect_protocols.PivotSupport,
     dialect_protocols.QualifyClauseSupport,
     dialect_protocols.ReturningSupport,
+    dialect_protocols.ReturningInsertSupport,
+    dialect_protocols.ReturningUpdateSupport,
+    dialect_protocols.ReturningDeleteSupport,
+    dialect_protocols.ReturningOptionsSupport,
     dialect_protocols.SetOperationSupport,
     dialect_protocols.TemporalTableSupport,
     dialect_protocols.UpsertSupport,
@@ -158,8 +162,11 @@ ORACLE_PROTOCOLS = [
     suggestion_protocols.FunctionSuggestionSupport,
     dialect_protocols.TransactionControlSupport,
     # --- Introspection ---
-    # Only the families whose probes answer at least one question are claimed
-    # here; the two that answer none stay in ORACLE_INTROSPECTION_REFUSED.
+    # The umbrella switch is a container protocol: Oracle answers it because
+    # the container mixes the four families in. Only the families whose probes
+    # answer at least one question are claimed below; the two that answer none
+    # stay in ORACLE_INTROSPECTION_REFUSED.
+    dialect_protocols.IntrospectionContainerSupport,
     *ORACLE_INTROSPECTION_CLAIMED,
     # --- DDL statements ---
     dialect_protocols.AlterSequenceSupport,
@@ -421,10 +428,18 @@ class TestIntrospectionFamilyClassification:
     def test_refused_family_refuses_every_formatter(self, dialect, protocol) -> None:
         formatters = self._formatters(protocol)
         assert formatters, f"{protocol.__name__} declares no formatter"
+        # A closed family gate refuses by the capability it names and runs
+        # before the formatter's own refusal, so the formatter name is not the
+        # only acceptable text after core put the gate on every formatter.
+        gate_phrase = {
+            "OperationalStatsIntrospectionSupport": "operational stats introspection",
+            "DdlExtractionIntrospectionSupport": "DDL extraction",
+        }[protocol.__name__]
         for formatter in formatters:
             with pytest.raises(UnsupportedFeatureError) as excinfo:
                 getattr(dialect, formatter)(None)
-            assert formatter in str(excinfo.value)
+            message = str(excinfo.value)
+            assert formatter in message or gate_phrase in message
 
     @pytest.mark.parametrize(
         "family, protocol, declined, refused",
@@ -455,12 +470,14 @@ class TestIntrospectionFamilyClassification:
             assert not isinstance(Bare(), protocol), protocol.__name__
 
     def test_the_default_structure_mixin_refuses_by_name(self) -> None:
-        """An unanswered probe makes the formatter refuse, rather than run."""
+        """An unanswered gate makes the formatter refuse, rather than run."""
 
         class BareStructure(dialect_mixins.StructureIntrospectionMixin):
             name = "BareStructure"
 
-        with pytest.raises(UnsupportedFeatureError, match="table introspection"):
+        # Core checks the group's master gate before the member probe, so a
+        # closed structure gate refuses by the family's own name.
+        with pytest.raises(UnsupportedFeatureError, match="structure introspection"):
             BareStructure().format_table_list_query_statement(None)
 
 

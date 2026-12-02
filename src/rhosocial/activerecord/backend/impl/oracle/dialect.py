@@ -84,6 +84,7 @@ from .mixins import (
     OracleCommentMixin,
     OracleConstraintMixin,
     OracleConstraintStateMixin,
+    OracleDatabaseAssignedColumnMixin,
     OracleDatabaseLinkMixin,
     OracleDateTimeMixin,
     OracleDDLColumnMixin,
@@ -203,6 +204,7 @@ class OracleDialect(
     UserDefinedTypeMixin,
     OracleCommentMixin,
     OracleConstraintStateMixin,
+    OracleDatabaseAssignedColumnMixin,
     OracleDatabaseLinkMixin,
     OracleDateTimeMixin,
     OracleDMLOperationMixin,
@@ -334,6 +336,8 @@ class OracleDialect(
     ellipsis-bodied members to the dialect and make ``isinstance`` pass for a
     contract nothing implements.
     """
+
+    __capability_kind__ = "container"
 
     def __init__(
         self,
@@ -492,12 +496,3 @@ class OracleDialect(
         )
 
         return OracleSchemaDiffer()
-
-    def supports_database_assigned_integer_column(self) -> bool:
-        """Oracle assigns the value through its identity column.
-
-        Delegates to :meth:`supports_identity_column`: ``GENERATED ... AS
-        IDENTITY`` exists from 12c onward, which is the mechanism the dialect
-        renders.
-        """
-        return self.supports_identity_column()

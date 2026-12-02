@@ -27,6 +27,9 @@ class OracleSetOperationMixin:
     says ``EXCEPT``, so this mixin maps the word to Oracle's spelling.
     """
 
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     def supports_union(self) -> bool:
         return True
 

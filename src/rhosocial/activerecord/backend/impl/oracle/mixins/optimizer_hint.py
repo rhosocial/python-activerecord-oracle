@@ -11,6 +11,9 @@ class OracleOptimizerHintMixin(object):
     GATHER_PLAN_STATISTICS, and MONITOR.
     """
 
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     def supports_optimizer_hint(self) -> bool:
         return True
 

@@ -95,6 +95,9 @@ class OraclePartitionMixin:
     maintenance statements.
     """
 
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     def _partition_table_sql(self, expr) -> str:
         """Render the table a partition-maintenance statement acts on.
 

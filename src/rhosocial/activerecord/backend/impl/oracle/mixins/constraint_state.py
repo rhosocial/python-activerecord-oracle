@@ -29,6 +29,8 @@ if TYPE_CHECKING:  # pragma: no cover
 class OracleConstraintStateMixin:
     """Formatters for the constraint-state actions."""
 
+    __capability_kind__ = "container"
+
     def format_enable_constraint_action(
         self, expr: "OracleEnableConstraintAction"
     ) -> Tuple[str, tuple]:

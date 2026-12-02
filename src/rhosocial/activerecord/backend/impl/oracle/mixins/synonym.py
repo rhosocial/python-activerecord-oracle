@@ -25,6 +25,9 @@ class OracleSynonymMixin:
     quoting rules.
     """
 
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     def supports_synonym_introspection(self) -> bool:
         """Oracle answers for its synonyms from ``ALL_SYNONYMS``.
 

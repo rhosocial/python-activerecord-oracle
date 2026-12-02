@@ -89,6 +89,8 @@ _TYPE_IF_EXISTS_DROP_BODY_ALTERNATIVE = (
 class OracleTypeDDLMixin(UserDefinedTypeMixin):
     """Oracle TYPE DDL capability checks and formatters."""
 
+    __capability_kind__ = "container"
+
     _TYPE_DEFINITION_TYPES = (
         OracleObjectTypeDefinition,
         OracleSqljTypeDefinition,

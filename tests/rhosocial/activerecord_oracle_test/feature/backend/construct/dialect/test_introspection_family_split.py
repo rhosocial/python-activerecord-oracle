@@ -56,6 +56,15 @@ FAMILIES = [
     ),
 ]
 
+#: The family refusal a closed master gate raises before the formatter's own
+#: refusal. A family whose gate is closed refuses by the capability it names
+#: (``operational stats introspection``), so the formatter name alone is no
+#: longer the only acceptable refusal text.
+FAMILY_GATE_PHRASES = {
+    "OperationalStatsIntrospectionSupport": "operational stats introspection",
+    "DdlExtractionIntrospectionSupport": "DDL extraction",
+}
+
 
 def _probes(protocol: type) -> list:
     """Every ``supports_*`` probe a family protocol declares."""
@@ -100,12 +109,14 @@ def test_a_refused_family_says_false_and_refuses_by_name(protocol) -> None:
 
     formatters = _formatters(protocol)
     assert formatters, f"{protocol.__name__} declares no formatter"
+    gate_phrase = FAMILY_GATE_PHRASES[protocol.__name__]
     for formatter in formatters:
         with pytest.raises(UnsupportedFeatureError) as excinfo:
             getattr(dialect, formatter)(None)
-        assert formatter in str(excinfo.value), (
-            f"{protocol.__name__}.{formatter} refused without naming the formatter: "
-            f"{excinfo.value}"
+        message = str(excinfo.value)
+        assert formatter in message or gate_phrase in message, (
+            f"{protocol.__name__}.{formatter} refused without naming the "
+            f"formatter or the family gate: {message}"
         )
 
 
@@ -233,6 +244,7 @@ def test_the_aggregates_declare_no_members_of_their_own() -> None:
     ] == []
 
     assert dialect_mixins.IntrospectionMixin.__bases__ == (
+        dialect_mixins.IntrospectionContainerMixin,
         dialect_mixins.StructureIntrospectionMixin,
         dialect_mixins.OperationalStatsIntrospectionMixin,
         dialect_mixins.DataProfileIntrospectionMixin,

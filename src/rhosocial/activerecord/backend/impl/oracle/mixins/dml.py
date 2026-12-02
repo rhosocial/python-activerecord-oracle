@@ -7,6 +7,8 @@ from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeature
 class OracleDMLOperationMixin(object):
     """Oracle DML operations mixin."""
 
+    __capability_kind__ = "container"
+
     def supports_insert_ignore(self) -> bool:
         return False
 

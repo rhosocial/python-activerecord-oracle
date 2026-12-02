@@ -233,6 +233,8 @@ class OracleTypeSupportMixin(DataTypeMixin):
     key: there is no Oracle ``BIGINT`` for a prefixed key to name.
     """
 
+    __capability_kind__ = "container"
+
     # --- Core type formatters (render standard types to Oracle SQL) ---
 
     def suggest_substitute_types(self) -> SubstituteTypeSuggestion:
