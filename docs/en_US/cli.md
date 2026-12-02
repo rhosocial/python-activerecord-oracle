@@ -265,6 +265,8 @@ detailed = describe_dialect(OracleDialect(version=(23, 0, 0)), include_member_de
 
 ## See also
 
+- **[CLI usage](cli/README.md)** — the complete subcommand list, connection flags,
+  introspection types and output formats
 - **[Introspection](../introspection.md)** — what the backend reads from the dictionary
 - **[Partitioning: DDL, Suggestions and Introspection](../partition.md)** — this
   backend's own vocabulary for partition maintenance

@@ -5,6 +5,7 @@
 
 ## 目录
 
+- [CLI 用法](cli/README.md) — 九个子命令、连接参数、内省类型与输出格式。
 - [迁移（Migrations）](migration/README.md) — Oracle 特有的迁移注意事项（迁移系统本身见核心章节）。
 - [数据库内省](../introspection.md) — 读取 Oracle schema 元数据。
 - [日期/时间表达式](../datetime-expressions.md) — Oracle 日期/时间处理。

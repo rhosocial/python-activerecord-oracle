@@ -5,6 +5,7 @@ This is the Oracle backend for [rhosocial-activerecord](https://github.com/rhoso
 
 ## Contents
 
+- [CLI usage](cli/README.md) — all nine subcommands, connection flags, introspection types and output formats.
 - [Database Introspection](../introspection.md) — reading Oracle schema metadata.
 - [Date/Time Expressions](../datetime-expressions.md) — Oracle date/time handling.
 - [Partitioning: DDL, Suggestions and Introspection](../partition.md) — partitioned tables, lifecycle suggestions and introspection.

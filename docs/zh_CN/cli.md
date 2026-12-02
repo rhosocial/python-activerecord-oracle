@@ -242,6 +242,7 @@ detailed = describe_dialect(OracleDialect(version=(23, 0, 0)), include_member_de
 
 ## 相关文档
 
+- **[CLI 用法](cli/README.md)** —— 完整子命令列表、连接参数与内省类型
 - **[内省](../introspection.md)** —— 后端从数据字典里读到的内容
 - **[分区：DDL、建议与内省](../partition.md)** —— 本后端在分区维护上的自有词汇
 - **[通用层与具体层](https://github.com/Rhosocial/python-activerecord/blob/main/docs/zh_CN/backend/capability-surface.md)** —— 能力组、来由状态与组合策略
