@@ -210,7 +210,11 @@ class TestConstraintSwitchesAreDeclaredLocally:
         ordering were disturbed the local values would silently lose to the
         inherited ones even though both classes define the switch.
         """
-        from rhosocial.activerecord.backend.dialect.mixins.ddl_table import (
+        # Core split ConstraintMixin out of the table domain into its own
+        # module (generic/dialect 5f72df41); the constraint capability now
+        # answers from mixins.constraint, not from the table module it used
+        # to share with the CREATE/DROP TABLE statements.
+        from rhosocial.activerecord.backend.dialect.mixins.constraint import (
             ConstraintMixin,
         )
 

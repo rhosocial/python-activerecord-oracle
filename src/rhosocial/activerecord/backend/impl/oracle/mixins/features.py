@@ -514,20 +514,6 @@ class OracleFeaturesMixin:
         """
         return False
 
-    def supports_fk_match(self) -> bool:
-        """Oracle has no ``MATCH { SIMPLE | PARTIAL | FULL }`` clause.
-
-        ``references_clause`` has no MATCH branch.  Measured on 21c XE: the
-        inline form (``col NUMBER REFERENCES t(c) MATCH FULL``) is refused
-        with ``ORA-00907: missing right parenthesis`` -- the parser reads
-        ``MATCH`` as the start of a column definition -- while the
-        out-of-line form (``ADD CONSTRAINT c CHECK (...) MATCH FULL``) is
-        refused with ``ORA-01735: invalid ALTER TABLE option``.  Same on 18c
-        and 23c.  Oracle also has no partial-match semantics to fall back
-        on, so the clause is refused by name and never silently dropped.
-        """
-        return False
-
     # --- FK referential actions (SQL-92) -------------------------------
     # Oracle's action set is narrower than the SQL-standard five: only
     # CASCADE and SET NULL can be spelled, the other three are refused by

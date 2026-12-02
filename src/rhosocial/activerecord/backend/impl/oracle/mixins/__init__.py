@@ -11,11 +11,12 @@ from .collation import OracleCollationMixin
 from .column import OracleModifyColumnMixin
 from .column_type import OracleColumnTypeMixin
 from .comment import OracleCommentMixin
+from .constraint import OracleConstraintMixin
 from .constraint_state import OracleConstraintStateMixin
 from .concurrency import OracleConcurrencyMixin
 from .database_link import OracleDatabaseLinkMixin
 from .datetime_op import OracleDateTimeMixin
-from .ddl import OracleDDLMixin
+from .ddl_column import OracleDDLColumnMixin
 from .ddl_type import OracleTypeDDLMixin
 from .dml import OracleDMLOperationMixin
 from .expression import OracleExpressionMixin
@@ -41,7 +42,6 @@ from .set_operation import OracleSetOperationMixin
 from .spatial import OracleSpatialMixin
 from .synonym import OracleSynonymMixin
 from .ddl_table import OracleTableMixin
-from .ddl_table_op import OracleTableCapabilityMixin
 from .transaction import OracleTransactionMixin
 from .trigger import OracleTriggerMixin
 from .truncate import OracleTruncateMixin
@@ -56,8 +56,9 @@ __all__ = [
     "OracleBackendMixin",
     "OracleCollationMixin",
     "OracleColumnTypeMixin",
+    "OracleConstraintMixin",
     "OracleDateTimeMixin",
-    "OracleDDLMixin",
+    "OracleDDLColumnMixin",
     "OracleTypeDDLMixin",
     "OracleExpressionMixin",
     "OracleFeaturesMixin",
@@ -88,7 +89,6 @@ __all__ = [
     "OracleSpatialMixin",
     "OracleSynonymMixin",
     "OracleTableMixin",
-    "OracleTableCapabilityMixin",
     "OracleTransactionMixin",
     "OracleTriggerMixin",
     "OracleTruncateMixin",

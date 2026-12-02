@@ -58,18 +58,14 @@ def get_all_protocol_methods(proto: type) -> set:
 # structurally present. The claimed/refused split is what callers are promised.
 ORACLE_INTROSPECTION_CLAIMED = [
     dialect_protocols.StructureIntrospectionSupport,
-    dialect_protocols.AsyncStructureIntrospectionSupport,
     dialect_protocols.DataProfileIntrospectionSupport,
-    dialect_protocols.AsyncDataProfileIntrospectionSupport,
 ]
 
 # Every probe answers False and every formatter refuses. These stay apart from
 # ORACLE_NOT_IMPLEMENTED, whose members are not structurally reachable at all.
 ORACLE_INTROSPECTION_REFUSED = [
     dialect_protocols.OperationalStatsIntrospectionSupport,
-    dialect_protocols.AsyncOperationalStatsIntrospectionSupport,
     dialect_protocols.DdlExtractionIntrospectionSupport,
-    dialect_protocols.AsyncDdlExtractionIntrospectionSupport,
 ]
 
 # A claimed family can still decline a member: the probe answers False and the
@@ -375,7 +371,7 @@ class TestDialectNegativeProtocolConformance:
 class TestIntrospectionFamilyClassification:
     """Claimed vs refused, decided by answers rather than by attributes.
 
-    ``isinstance`` passes for all eight protocols because core's composition
+    ``isinstance`` passes for all four protocols because core's composition
     mixin supplies every member, so it is never the classifier here. A family is
     claimed only when at least one probe answers ``True``; a family whose every
     probe answers ``False`` and whose every formatter refuses is refused. A
@@ -445,7 +441,7 @@ class TestIntrospectionFamilyClassification:
                 getattr(dialect, formatter)(None)
 
     def test_every_family_is_structurally_present(self, dialect) -> None:
-        """The classifier cannot be isinstance: all eight protocols pass it."""
+        """The classifier cannot be isinstance: all four protocols pass it."""
         for protocol in ORACLE_INTROSPECTION_CLAIMED + ORACLE_INTROSPECTION_REFUSED:
             assert isinstance(dialect, protocol), protocol.__name__
 

@@ -2,8 +2,8 @@
 """Guard the Oracle-facing surface after core split its introspection protocol.
 
 Core replaced the single ``IntrospectionSupport`` with four family protocols
-(and async twins) and deleted ``supports_partition_info`` without aliases. This
-file pins the consequences that belong to this backend:
+and deleted ``supports_partition_info`` without aliases. This file pins the
+consequences that belong to this backend:
 
 * a family is claimed only when at least one of its probes answers ``True``;
   a family whose every probe answers ``False`` and whose every formatter
@@ -36,26 +36,22 @@ from rhosocial.activerecord_oracle_test.feature.backend.construct.dialect.test_p
     ORACLE_INTROSPECTION_REFUSED,
 )
 
-#: family -> (sync name, async name, declaring core module)
+#: family -> (sync name, declaring core module)
 FAMILIES = [
     (
         "StructureIntrospectionSupport",
-        "AsyncStructureIntrospectionSupport",
         "rhosocial.activerecord.backend.dialect.protocols.introspect.structure",
     ),
     (
         "OperationalStatsIntrospectionSupport",
-        "AsyncOperationalStatsIntrospectionSupport",
         "rhosocial.activerecord.backend.dialect.protocols.introspect.operational_stats",
     ),
     (
         "DataProfileIntrospectionSupport",
-        "AsyncDataProfileIntrospectionSupport",
         "rhosocial.activerecord.backend.dialect.protocols.introspect.data_profile",
     ),
     (
         "DdlExtractionIntrospectionSupport",
-        "AsyncDdlExtractionIntrospectionSupport",
         "rhosocial.activerecord.backend.dialect.protocols.introspect.ddl_extraction",
     ),
 ]
@@ -114,12 +110,10 @@ def test_a_refused_family_says_false_and_refuses_by_name(protocol) -> None:
 
 
 def test_claimed_and_refused_families_are_disjoint_and_complete() -> None:
-    """Both twins of all four families are classified exactly once."""
+    """All four families are classified exactly once."""
     claimed = {protocol.__name__ for protocol in ORACLE_INTROSPECTION_CLAIMED}
     refused = {protocol.__name__ for protocol in ORACLE_INTROSPECTION_REFUSED}
-    expected = {name for name, _async, _module in FAMILIES} | {
-        async_name for _name, async_name, _module in FAMILIES
-    }
+    expected = {name for name, _module in FAMILIES}
 
     assert not (claimed & refused), f"Families in BOTH lists: {sorted(claimed & refused)}"
     assert (
@@ -145,15 +139,13 @@ def test_a_claimed_family_keeps_its_declined_members(family, protocol, declined,
 
 
 @pytest.mark.parametrize(
-    "sync_name, async_name, module", FAMILIES, ids=[row[0] for row in FAMILIES]
+    "sync_name, module", FAMILIES, ids=[row[0] for row in FAMILIES]
 )
-def test_protocols_come_from_the_family_modules(sync_name, async_name, module) -> None:
-    """Both twins are the classes declared in their own ``introspect`` module."""
+def test_protocols_come_from_the_family_modules(sync_name, module) -> None:
+    """Each family is the class declared in its own ``introspect`` module."""
     sync = getattr(dialect_protocols, sync_name)
-    async_twin = getattr(dialect_protocols, async_name)
 
     assert sync.__module__ == module
-    assert async_twin.__module__ == module
 
 
 def test_the_old_single_name_is_not_exported() -> None:
@@ -238,9 +230,6 @@ def test_the_aggregates_declare_no_members_of_their_own() -> None:
     """Composition-only aggregates keep every family's override reachable."""
     assert [
         name for name in vars(dialect_mixins.IntrospectionMixin) if not name.startswith("_")
-    ] == []
-    assert [
-        name for name in vars(dialect_mixins.AsyncIntrospectionMixin) if not name.startswith("_")
     ] == []
 
     assert dialect_mixins.IntrospectionMixin.__bases__ == (

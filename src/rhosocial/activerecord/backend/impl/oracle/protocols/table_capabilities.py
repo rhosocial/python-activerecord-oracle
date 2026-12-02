@@ -38,6 +38,10 @@ class OracleTableSupport(Protocol):
         ...  # pragma: no cover
     def supports_copyright_compatibility(self) -> bool:
         ...  # pragma: no cover
+    def supports_cascade_constraints(self) -> bool:
+        ...  # pragma: no cover
+    def supports_purge_on_drop_table(self) -> bool:
+        ...  # pragma: no cover
     def format_table_compression_clause_expression(
         self, expr: 'OracleTableCompressionClauseExpression'
     ) -> Tuple[str, tuple]:
