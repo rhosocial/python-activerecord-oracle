@@ -19,6 +19,7 @@ from unittest.mock import AsyncMock, MagicMock, mock_open, patch
 import pytest
 
 from rhosocial.activerecord.backend.dialect import capabilities as cap
+from rhosocial.activerecord.backend.dialect.capability_surface import describe_dialect
 from rhosocial.activerecord.backend.dialect.exceptions import DialectNotAdaptedException
 from rhosocial.activerecord.backend.errors import ConnectionError, QueryError
 from rhosocial.activerecord.backend.impl.oracle.cli import (
@@ -248,6 +249,25 @@ class TestInfoHelpers:
         assert "Oracle Environment Information" in text
         assert "no database connection" in text
 
+    def test_display_capability_surface_brief(self) -> None:
+        """No connection is involved: the surface comes from the dialect class."""
+        console = MagicMock()
+        surface = describe_dialect(OracleDialect(version=(19, 0, 0)))
+        info._display_capability_surface(console, surface, 0)
+        text = " ".join(str(c) for c in console.print.call_args_list)
+        assert "Capability Groups (support degree)" in text
+        assert "Differences from the shared vocabulary" in text
+        assert "Pass -v to list each differing member." in text
+
+    def test_display_capability_surface_verbose_lists_members(self) -> None:
+        console = MagicMock()
+        surface = describe_dialect(OracleDialect(version=(19, 0, 0)))
+        info._display_capability_surface(console, surface, 1)
+        text = " ".join(str(c) for c in console.print.call_args_list)
+        assert "Pass -v to list each differing member." not in text
+        member = next(iter(surface["differences"].values()))[0]
+        assert member in text
+
 
 class TestInfoParser:
     def test_defaults(self) -> None:
@@ -330,6 +350,22 @@ class TestInfoHandle:
         assert result["database"]["version_tuple"] is None
         assert result["pagination"]["fetch_first"] is None
         assert result["locking"]["for_update_skip_locked"] is None
+
+    def test_capability_surface_section(self) -> None:
+        """The group-level surface is in the dict, not only in the rendered text."""
+        result = info.handle(_info_args(version="19.0.0"))
+        surface = result["capability_surface"]
+        assert surface["target"] == "oracle"
+        assert surface["dialect_class"] == "OracleDialect"
+        assert surface["totals"]["groups"] == len(surface["groups"])
+        assert surface["totals"]["groups"] == len(
+            surface["generic_groups"]
+        ) + len(surface["specific_groups"])
+        assert surface["differences"]
+        # An offline panel must not invent switch answers it was never given:
+        # an unresolved probe stays apart instead of reading as a refusal.
+        switches = [g["switches"] for g in surface["groups"].values()]
+        assert all(set(s) == {"yes", "no", "unresolved"} for s in switches)
 
     def test_connected_mode(self) -> None:
         backend = MagicMock()

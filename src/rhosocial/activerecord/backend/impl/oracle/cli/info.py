@@ -14,6 +14,10 @@ import json
 from typing import Any, Dict, Optional, Tuple
 
 from rhosocial.activerecord.backend.dialect import capabilities as _cap
+from rhosocial.activerecord.backend.dialect.capability_surface import (
+    describe_dialect,
+    render_support_lines,
+)
 from rhosocial.activerecord.backend.dialect.exceptions import DialectNotAdaptedException
 from rhosocial.activerecord.logging.defaults import get_logger
 
@@ -120,6 +124,12 @@ def handle(args):
         verbose=args.verbose,
     )
 
+    # Group-level support degree and the distance from the shared vocabulary.
+    # ``describe_dialect`` reads the dialect class through its own resolved
+    # attribute surface, so it needs no connection: an offline panel builds
+    # ``OracleDialect(version=None)`` above and this still describes every group.
+    capability_surface = describe_dialect(dialect)
+
     info = {
         "database": {
             "type": "oracle",
@@ -157,6 +167,7 @@ def handle(args):
             "rownum": True,
         },
         "capabilities": capabilities,
+        "capability_surface": capability_surface,
         "suggestions": _cap.build_suggestion_report(dialect, args.verbose),
         # compatibility alias for one release cycle
         "protocols": capabilities,
@@ -422,6 +433,28 @@ def _display_protocol_group(console: Any, group_name: str, protocols: Dict[str, 
         _display_protocol_item(console, protocol_name, stats, verbose)
 
 
+def _display_capability_surface(console: Any, surface: Dict[str, Any], verbose: int) -> None:
+    """Print the group-level support degree the shared renderer produced.
+
+    The layout belongs to ``render_support_lines`` -- the backends' CLIs do not
+    share a rendering layer and nine copies of it would drift -- so this only
+    styles and prints what that function returned. Body lines carry aligned
+    columns, hence ``soft_wrap``: a console wrapping them at its own width would
+    turn the alignment into ragged text.
+    """
+    lines = render_support_lines(surface, verbose)
+    for index, line in enumerate(lines):
+        if index == 0:
+            console.print(f"[bold green]{line}[/bold green]")
+            continue
+        # A line with no leading space is a heading; indented lines are the
+        # aligned body or a subsection title and must print verbatim.
+        if line and not line.startswith(" "):
+            console.print(f"[bold green]{line}[/bold green]")
+            continue
+        console.print(line, markup=False, highlight=False, soft_wrap=True)
+
+
 def _display_info_rich(info: Dict, verbose: int, version_display: str, is_connected: bool = True):
     """Display info using rich console."""
     from rich.console import Console
@@ -455,5 +488,14 @@ def _display_info_rich(info: Dict, verbose: int, version_display: str, is_connec
             symbol = "[OK]" if supported else "[X]"
             color = "green" if supported else "red"
             console.print(f"    [{color}]{symbol}[/{color}] {proto_name}")
+
+    # Group-level support degree, rendered by the shared definition. The surface
+    # is already in the info dict, so the JSON output carries the same content;
+    # this only decides how it looks on the panel.
+    surface = info.get("capability_surface")
+    if surface:
+        # ``render_support_lines`` opens with its own heading, so no title here.
+        console.print()
+        _display_capability_surface(console, surface, verbose)
 
     console.print()
