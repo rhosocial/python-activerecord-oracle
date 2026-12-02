@@ -8,9 +8,18 @@ from contextlib import redirect_stderr, redirect_stdout
 import pytest
 
 from rhosocial.activerecord.backend.impl.oracle.__main__ import main
+from rhosocial.activerecord.backend.impl.oracle.cli.output import RICH_AVAILABLE
 from support.oracle import get_scenario_raw
 
 import socket
+
+#: rich is optional: installed, the CLI renders a table; absent, it falls back
+#: to JSON.  Output *content* is asserted in the no-rich run, so a content test
+#: skips when rich is present and would otherwise render a table instead.
+no_rich = pytest.mark.skipif(
+    RICH_AVAILABLE,
+    reason="rich renders a table here; the content is asserted in the no-rich run",
+)
 COMMANDS = [
     "info", "query", "introspect", "status",
     "named-expression", "named-procedure", "named-procedure-graph",
@@ -61,6 +70,7 @@ class TestCommandSurface:
 
 
 class TestQuery:
+    @no_rich
     def test_query_json(self, conn_args):
         out, err, exc = run_cli(
             ["query"] + conn_args + ["SELECT 1 AS one FROM DUAL", "-o", "json"]
@@ -68,6 +78,7 @@ class TestQuery:
         assert exc is None, f"stderr: {err}\nstdout: {out}"
         assert json.loads(out) == [{"one": 1}]
 
+    @no_rich
     def test_query_async(self, conn_args):
         out, _, exc = run_cli(
             ["query"] + conn_args + ["SELECT 1 AS one FROM DUAL", "-o", "json", "--async"]
@@ -77,6 +88,7 @@ class TestQuery:
 
 
 class TestStatus:
+    @no_rich
     def test_status(self, conn_args):
         out, err, exc = run_cli(["status"] + conn_args + ["-o", "json"])
         assert exc is None, f"stderr: {err}\nstdout: {out}"

@@ -9,12 +9,31 @@ is needed.
 """
 from dataclasses import dataclass
 from enum import Enum
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 
 from rhosocial.activerecord.backend.impl.oracle.cli import status as mod
+from rhosocial.activerecord.backend.impl.oracle.cli.output import RICH_AVAILABLE
 from rhosocial.activerecord.backend.introspection.status import ServerOverview
+
+try:
+    from rhosocial.activerecord.backend.output_rich import RichOutputProvider
+except ImportError:  # rich is optional; without it the CLI falls back to JSON
+    RichOutputProvider = None
+
+#: Content assertions belong to the no-rich run: with rich the same command
+#: renders a table, so asserting the text there would only re-read the renderer.
+no_rich = pytest.mark.skipif(
+    RICH_AVAILABLE,
+    reason="rich renders a table here; the content is asserted in the no-rich run",
+)
+
+#: The with-rich side keeps only style-only smokes: a render reached the console.
+requires_rich = pytest.mark.skipif(
+    RichOutputProvider is None,
+    reason="rich is not installed, so the rich provider does not exist",
+)
 
 
 # ---------------------------------------------------------------------------
@@ -160,9 +179,9 @@ class _FakeConsole:
     def print(self, *a, **k):
         for item in a:
             if isinstance(item, _FakeTable):
-                for args, kwargs in item.columns:
+                for args, _kwargs in item.columns:
                     _FakeConsole.printed.extend(str(x) for x in args)
-                for args, kwargs in item.rows:
+                for args, _kwargs in item.rows:
                     _FakeConsole.printed.extend(str(x) for x in args)
             else:
                 _FakeConsole.printed.append(str(item))
@@ -188,6 +207,7 @@ def fake_rich():
         yield
 
 
+@no_rich
 class TestDisplayStatusRich:
     def test_header_always_rendered(self, fake_rich):
         ov = ServerOverview(server_version="8.0", server_vendor="Vendor")

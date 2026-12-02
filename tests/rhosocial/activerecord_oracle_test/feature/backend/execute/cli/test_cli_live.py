@@ -15,7 +15,40 @@ as; the assertions stick to what that user can actually be asked.
 
 import json
 
+import pytest
+
 from rhosocial.activerecord.backend.impl.oracle.__main__ import main
+from rhosocial.activerecord.backend.impl.oracle.cli.output import RICH_AVAILABLE
+
+try:
+    from rhosocial.activerecord.backend.output_rich import RichOutputProvider
+except ImportError:  # rich is optional; without it the CLI falls back to JSON
+    RichOutputProvider = None
+
+#: Content assertions belong to the no-rich run: with rich the same command
+#: renders a table, so asserting the text there would only re-read the renderer.
+no_rich = pytest.mark.skipif(
+    RICH_AVAILABLE,
+    reason="rich renders a table here; the content is asserted in the no-rich run",
+)
+
+#: The with-rich side keeps only style-only smokes: a render reached the console.
+requires_rich = pytest.mark.skipif(
+    RichOutputProvider is None,
+    reason="rich is not installed, so the rich provider does not exist",
+)
+
+_STYLE_MARKS = (
+    "\x1b[",
+    "─", "│", "┌", "┐", "└", "┘",
+    "━", "┃", "┏", "┓", "┗", "┛",
+    "╭", "╮", "╰", "╯",
+)
+
+
+def _assert_styled(text: str) -> None:
+    """Assert a rich console rendered: escape codes or table borders, no prose."""
+    assert any(mark in text for mark in _STYLE_MARKS), text
 
 
 def _connection_argv(config):
@@ -40,6 +73,7 @@ def _json_stdout(capsys):
     return json.loads(capsys.readouterr().out)
 
 
+@no_rich
 class TestCliLive:
     """``main(...)`` invoked with real connection flags against a real server."""
 
@@ -135,3 +169,16 @@ class TestCliLive:
         # answers with an empty list rather than failing.
         assert isinstance(payload, list)
         assert all(isinstance(row, dict) and "name" in row for row in payload)
+
+
+@requires_rich
+class TestCliRichStyleSmoke:
+    """The with-rich side: the CLI rendered through rich, not what it said.
+
+    No server is needed: an offline ``info`` panel is enough to prove the
+    command reaches the styled console when the optional dependency exists.
+    """
+
+    def test_info_renders_through_rich(self, capsys):
+        main(["info", "-o", "table", "--version", "19.0.0"])
+        _assert_styled(capsys.readouterr().out)

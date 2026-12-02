@@ -28,8 +28,40 @@ from rhosocial.activerecord.backend.impl.oracle.cli import (
     named_expression,
     query,
 )
+from rhosocial.activerecord.backend.impl.oracle.cli.output import RICH_AVAILABLE
 from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
 from rhosocial.activerecord.backend.options import StatementType
+
+try:
+    from rhosocial.activerecord.backend.output_rich import RichOutputProvider
+except ImportError:  # rich is optional; without it the CLI falls back to JSON
+    RichOutputProvider = None
+
+#: Content assertions belong to the no-rich run: with rich the same command
+#: renders a table, so asserting the text there would only re-read the renderer.
+no_rich = pytest.mark.skipif(
+    RICH_AVAILABLE,
+    reason="rich renders a table here; the content is asserted in the no-rich run",
+)
+
+#: The with-rich side keeps only style-only smokes: a render reached the console.
+requires_rich = pytest.mark.skipif(
+    RichOutputProvider is None,
+    reason="rich is not installed, so the rich provider does not exist",
+)
+
+#: Any of these means a styled console actually rendered something.
+_STYLE_MARKS = (
+    "\x1b[",
+    "─", "│", "┌", "┐", "└", "┘",
+    "━", "┃", "┏", "┓", "┗", "┛",
+    "╭", "╮", "╰", "╯",
+)
+
+
+def _assert_styled(text: str) -> None:
+    """Assert a rich console rendered: escape codes or table borders, no prose."""
+    assert any(mark in text for mark in _STYLE_MARKS), text
 
 
 # ---------------------------------------------------------------------------
@@ -232,6 +264,7 @@ class TestInfoHelpers:
         info._display_protocol_group(console, "Query Features", {"P": stats}, 0)
         assert console.print.called
 
+    @no_rich
     def test_display_info_rich(self, monkeypatch: pytest.MonkeyPatch) -> None:
         console = MagicMock()
         fake_console_module = SimpleNamespace(Console=lambda **kwargs: console)
@@ -249,6 +282,7 @@ class TestInfoHelpers:
         assert "Oracle Environment Information" in text
         assert "no database connection" in text
 
+    @no_rich
     def test_display_capability_surface_brief(self) -> None:
         """No connection is involved: the surface comes from the dialect class."""
         console = MagicMock()
@@ -259,6 +293,7 @@ class TestInfoHelpers:
         assert "Differences from the shared vocabulary" in text
         assert "Pass -v to list each differing member." in text
 
+    @no_rich
     def test_display_capability_surface_verbose_lists_members(self) -> None:
         console = MagicMock()
         surface = describe_dialect(OracleDialect(version=(19, 0, 0)))
@@ -287,6 +322,7 @@ class TestInfoParser:
             parser.parse_args(["info", "-o", "yaml"])
 
 
+@no_rich
 class TestInfoHandle:
     def test_offline_with_version(self, capsys: pytest.CaptureFixture) -> None:
         result = info.handle(_info_args(version="19.0.0"))
@@ -351,6 +387,7 @@ class TestInfoHandle:
         assert result["pagination"]["fetch_first"] is None
         assert result["locking"]["for_update_skip_locked"] is None
 
+    @no_rich
     def test_capability_surface_section(self) -> None:
         """The group-level surface is in the dict, not only in the rendered text."""
         result = info.handle(_info_args(version="19.0.0"))
@@ -402,6 +439,19 @@ class TestInfoHandle:
         assert result["database"]["connected"] is False
         assert result["database"]["version"] == "12.2.0"
         backend.disconnect.assert_not_called()
+
+
+class TestCapabilitySurfaceShape:
+    """A provider-independent shape check: the section exists either way.
+
+    The detailed answers are content and belong to the no-rich run; this only
+    pins the keys a renderer may rely on, so it runs in both environments.
+    """
+
+    def test_capability_surface_shape(self) -> None:
+        surface = info.handle(_info_args(version="19.0.0"))["capability_surface"]
+        assert {"target", "dialect_class", "groups", "differences"} <= set(surface)
+        assert isinstance(surface["groups"], dict)
 
 
 # ===========================================================================
@@ -905,3 +955,28 @@ class TestIntrospectParser:
     def test_invalid_type_rejected(self) -> None:
         with pytest.raises(SystemExit):
             _make_parser(introspect).parse_args(["introspect", "grants"])
+
+
+
+# ===========================================================================
+# rich rendering smoke set (style only)
+# ===========================================================================
+#
+# One test per notable command, each asserting that a styled console rendered
+# -- escape codes or a table border -- and nothing about what it says.  What the
+# output says is asserted in the no-rich run; see ``no_rich`` above.
+
+
+@requires_rich
+class TestRichStyleSmoke:
+    def test_info_render_is_styled(self, capsys: pytest.CaptureFixture) -> None:
+        info.handle(_info_args(version="19.0.0", output="table"))
+        _assert_styled(capsys.readouterr().out)
+
+    def test_query_table_is_styled(self, capsys: pytest.CaptureFixture) -> None:
+        from rhosocial.activerecord.backend.impl.oracle.cli.output import (
+            create_provider,
+        )
+
+        create_provider("table").display_results([{"one": 1}], title="Query")
+        _assert_styled(capsys.readouterr().out)
