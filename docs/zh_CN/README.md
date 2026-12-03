@@ -10,5 +10,6 @@
 - [数据库内省](../introspection.md) — 读取 Oracle schema 元数据。
 - [日期/时间表达式](../datetime-expressions.md) — Oracle 日期/时间处理。
 - [分区与分区维护](../partition.md) — 分区表与维护操作。
+- [插入读回与 RETURNING INTO](returning.md) — `save()` 与 `bulk_create` 如何取得新行或主键。
 
 有关主框架文档，请访问[核心文档](https://github.com/rhosocial/python-activerecord/tree/main/docs)。

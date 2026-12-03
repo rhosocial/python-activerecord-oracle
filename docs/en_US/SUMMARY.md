@@ -2,6 +2,10 @@
 
 * [rhosocial-activerecord-oracle — Documentation (English)](README.md)
 
+## DML
+
+* [Insert read-back and RETURNING INTO](returning.md)
+
 ## Command Line
 
 * [CLI usage](cli/README.md)

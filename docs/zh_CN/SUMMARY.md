@@ -2,6 +2,10 @@
 
 * [rhosocial-activerecord-oracle — 文档（中文）](README.md)
 
+## DML
+
+* [插入读回与 RETURNING INTO](returning.md)
+
 ## 命令行
 
 * [CLI 用法](cli/README.md)
