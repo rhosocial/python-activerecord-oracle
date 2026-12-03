@@ -6,12 +6,10 @@ already covered by a dedicated per-domain mixin.  Follows the pattern
 of ``PostgresFeaturesMixin``.
 """
 
-from typing import Dict
-
-from rhosocial.activerecord.backend.suggestion.definitions import FunctionSuggestion
+from ..suggestion.function_suggestion import OracleFunctionSuggestionMixin
 
 
-class OracleFeaturesMixin:
+class OracleFeaturesMixin(OracleFunctionSuggestionMixin):
     __capability_kind__ = "container"
 
     def _ddl_bind_parameter_reason(self, feature: str) -> str:
@@ -1030,41 +1028,3 @@ class OracleFeaturesMixin:
     # --- Truncate -----------------------------------------------------
     def supports_truncate_cascade(self) -> bool:
         return False
-
-    # --- SQL functions ------------------------------------------------
-    def suggest_functions(self) -> "FunctionSuggestion":
-        """Return the SQL function catalogue this dialect renders."""
-        from rhosocial.activerecord.backend.impl.oracle.function_versions import (
-            ORACLE_FUNCTION_VERSIONS,
-        )
-        expression_constructors = {
-            "xmlagg",
-            "xmlattributes",
-            "xmlcomment",
-            "xmlconcat",
-            "xmlelement",
-            "xmlexists",
-            "xmlforest",
-            "xmlparse",
-            "xmlpi",
-            "xmlquery",
-            "xmlroot",
-            "xmlserialize",
-            "xmltable",
-        }
-        result: Dict[str, bool] = {}
-        # One read of the version for the whole table. A range is not a
-        # "reaches this floor" question, so it is answered against
-        # ``version_or_none`` directly; an unmeasured version fails both
-        # branches, which is the same answer ``version_at_least`` gives.
-        known_version = self.version_or_none
-        for func_name, (min_ver, max_ver) in ORACLE_FUNCTION_VERSIONS.items():
-            if func_name in expression_constructors:
-                continue
-            if max_ver is None:
-                result[func_name] = self.version_at_least(min_ver)
-            else:
-                result[func_name] = (
-                    known_version is not None and min_ver <= known_version <= max_ver
-                )
-        return FunctionSuggestion(result)
