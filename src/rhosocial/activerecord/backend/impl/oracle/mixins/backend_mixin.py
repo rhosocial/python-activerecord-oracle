@@ -2,15 +2,13 @@
 """Oracle-specific backend functionality mixin."""
 
 import logging
-from datetime import date, datetime, time
-from decimal import Decimal
-from typing import Dict, List, Optional, Tuple, Type
-from uuid import UUID
+from typing import Dict, List, Optional, Tuple
 
 from rhosocial.activerecord.backend.type_adapter import SQLTypeAdapter
-from rhosocial.activerecord.backend.suggestion.definitions import (
-    DataAdapterSuggestion,
-    ExtraDataAdapterSuggestion,
+
+from ..suggestion.data_adapter_suggestion import OracleDataAdapterSuggestionMixin
+from ..suggestion.extra_data_adapter_suggestion import (
+    OracleExtraDataAdapterSuggestionMixin,
 )
 
 
@@ -54,8 +52,23 @@ class _OracleAdapterTable(dict):
     def values(self):
         return [dict.__getitem__(self, key) for key in self._public_keys()]
 
+    def fresh_copy(self) -> "_OracleAdapterTable":
+        """A new table with the same raw entries, hidden native keys included.
 
-class OracleBackendMixin:
+        Plain ``dict`` copying goes through the overridden ``keys()`` and would
+        drop the native entries this class deliberately hides from enumeration;
+        the raw ``dict.items`` walk keeps them reachable through ``get``.
+        """
+        copy = _OracleAdapterTable()
+        for key, value in dict.items(self):
+            copy[key] = value
+        return copy
+
+
+class OracleBackendMixin(
+    OracleDataAdapterSuggestionMixin,
+    OracleExtraDataAdapterSuggestionMixin,
+):
     """Mixin providing Oracle-specific backend functionality."""
 
     _default_suggestions_cache = None
@@ -230,76 +243,6 @@ class OracleBackendMixin:
             unique.setdefault((adapter_class.__module__, adapter_class.__qualname__), adapter)
 
         return [unique[key] for key in sorted(unique)]
-
-    def suggest_data_adapters(self) -> Dict[Type, Tuple[SQLTypeAdapter, Type]]:
-        """Provides default type adapter suggestions for Oracle.
-
-        The framework defaults (``PORTABLE_TYPE_MAPPINGS``) are the base;
-        Oracle merges its own pairs on top, including the neutral families it
-        carries as ``VARCHAR2``/``CLOB`` text. The returned table enumerates as
-        sparse -- native scalar types are absent, which is the "pass through
-        untouched" contract -- while still resolving them on lookup, because
-        Oracle's ``''``-as-NULL quirk needs a correction adapter for ``str``
-        fields. See :class:`_OracleAdapterTable`.
-        """
-        if getattr(self, '_default_suggestions_cache', None) is not None:
-            return DataAdapterSuggestion(table=self._default_suggestions_cache)
-
-        from rhosocial.activerecord.backend.adapters.bitstring import BitString
-        from rhosocial.activerecord.backend.adapters.geometry import Geometry
-        from rhosocial.activerecord.backend.adapters.network import IPAddress, MacAddress
-        from rhosocial.activerecord.backend.adapters.portable import PORTABLE_TYPE_MAPPINGS
-        from rhosocial.activerecord.backend.adapters.range import Multirange, Range
-        from rhosocial.activerecord.backend.adapters.vector import Vector
-        from rhosocial.activerecord.backend.base.type_adaption import (
-            merge_adapter_suggestions,
-        )
-
-        type_mappings = [
-            (bool, int),
-            (datetime, str),
-            (date, str),
-            (time, str),
-            (Decimal, float),
-            (dict, str),
-            (list, str),
-            # Generic UUID columns are the conventional hyphenated text; RAW(16)
-            # storage is selected per column with ``storage_format='bytes'``,
-            # not as a default for every UUID field.
-            (UUID, str),
-            # ``str`` is a native type, but Oracle stores ``''`` as NULL, so a
-            # non-Optional ``str`` field reads back ``None`` without its
-            # correction adapter. It stays reachable through ``.get(str)``
-            # while remaining out of the table's enumeration (see
-            # :class:`_OracleAdapterTable`).
-            (str, str),
-            # Neutral families: Oracle carries them as text (the native
-            # SDO_GEOMETRY / VECTOR / RAW forms are backend-specific topics).
-            (Geometry, str),
-            (Vector, str),
-            (BitString, str),
-            (Range, str),
-            (Multirange, str),
-            (MacAddress, str),
-            (IPAddress, str),
-        ]
-
-        overrides = list(PORTABLE_TYPE_MAPPINGS) + type_mappings
-        suggestions = merge_adapter_suggestions({}, overrides, self.adapter_registry)
-        for py_type, db_type in type_mappings:
-            if py_type not in suggestions:
-                self.log(
-                    logging.DEBUG,
-                    f"No adapter found for ({py_type.__name__}, {db_type.__name__}). "
-                    "Suggestion will not be provided for this type.",
-                )
-
-        self._default_suggestions_cache = _OracleAdapterTable(suggestions)
-        return DataAdapterSuggestion(table=self._default_suggestions_cache)
-
-    def suggest_extra_data_adapters(self) -> Dict[Type, Tuple[SQLTypeAdapter, Type]]:
-        """No backend-owned extra adapter types."""
-        return ExtraDataAdapterSuggestion(table={})
 
     def _get_oracle_version_string(self) -> str:
         """A human label for the configured version, or an honest "unknown".

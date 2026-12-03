@@ -13,29 +13,26 @@ from __future__ import annotations
 
 from typing import Protocol, Tuple, runtime_checkable
 
-from rhosocial.activerecord.backend.suggestion.definitions import (
-    SubstituteTypeSuggestion,
-)
-
 
 @runtime_checkable
 class OracleDataTypeSupport(Protocol):
-    """Protocol for the Oracle column data-type family.
+    """Protocol for the Oracle column data-type rendering family.
 
-    Two halves, and both are required for a type to be usable:
+    **Rendering** — ``format_data_type_<name>`` / ``supports_data_type_<name>``
+    for the concept's ``name``. For the core concepts that is the core
+    ``name`` (``varchar``, ``text``, ``interval``, ``xml``, ``custom``, …);
+    for Oracle's own spelling of a concept it is the ``oracle_``-prefixed
+    one (``oracle_nvarchar2``, ``oracle_raw``, …). The naming convention *is*
+    the dispatch: :meth:`DataTypeMixin.format_data_type` looks the method up
+    from ``type(data_type).name``, so a name without a formatter is a type
+    that cannot be written.
 
-    * **Rendering** — ``format_data_type_<name>`` / ``supports_data_type_<name>``
-      for the concept's ``name``. For the core concepts that is the core
-      ``name`` (``varchar``, ``text``, ``interval``, ``xml``, ``custom``, …);
-      for Oracle's own spelling of a concept it is the ``oracle_``-prefixed
-      one (``oracle_nvarchar2``, ``oracle_raw``, …). The naming convention *is*
-      the dispatch: :meth:`DataTypeMixin.format_data_type` looks the method up
-      from ``type(data_type).name``, so a name without a formatter is a type
-      that cannot be written.
-    * **Stance** — ``suggest_substitute_types()``, for the core concepts Oracle
-      stores some other way. A concept that is neither rendered nor named as a
-      substitute leaves the caller with "unsupported" and nothing to go on,
-      which is indistinguishable from never having considered it.
+    The suggestion half of the same question — ``suggest_substitute_types()``
+    for core concepts Oracle stores some other way — is declared once by core
+    (``DataTypeSuggestionSupport``) and answered in
+    ``impl/oracle/suggestion/substitute_type_suggestion.py``. It is
+    deliberately not restated here: a stub that repeats the core protocol adds
+    no contract, only a second place to keep in sync.
 
     Parsing a server-reported type spelling back into a ``DataType`` is an
     introspection-only concern; it lives in ``introspection/type_parser.py``
@@ -65,10 +62,6 @@ class OracleDataTypeSupport(Protocol):
 
     def format_data_type(self, expr) -> Tuple[str, tuple]:
         """Render any ``DataType`` through the ``format_data_type_<name>`` family."""
-        ...
-
-    def suggest_substitute_types(self) -> "SubstituteTypeSuggestion":
-        """Oracle's concept-name -> class substitutions (a suggestion value)."""
         ...
 
     # --- core concepts with a distinct Oracle spelling ---

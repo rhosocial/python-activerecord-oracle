@@ -52,10 +52,6 @@ from rhosocial.activerecord.backend.adapters import (
     Range,
     Vector,
 )
-from rhosocial.activerecord.backend.suggestion.definitions import (
-    ColumnTypeSuggestion,
-    ExtraColumnTypeSuggestion,
-)
 from rhosocial.activerecord.backend.expression.column_types import (
     BinaryColumn,
     BitStringColumn,
@@ -82,6 +78,7 @@ from ..column_types import (
     OracleVectorColumn,
     OracleXmlColumn,
 )
+from ..suggestion.column_type_suggestion import OracleColumnTypeSuggestionMixin
 from ..type_values import (
     IntervalDayToSecond,
     IntervalYearToMonth,
@@ -220,7 +217,7 @@ ORACLE_EXTRA_COLUMN_TYPES: Dict[Any, Type[ColumnBase]] = {
 }
 
 
-class OracleColumnTypeMixin:
+class OracleColumnTypeMixin(OracleColumnTypeSuggestionMixin):
     """Oracle's framework-committed column-type table.
 
     The table does not vary by version, which is a finding rather than a
@@ -231,34 +228,11 @@ class OracleColumnTypeMixin:
     branch in the class table would make the answer depend on a version the
     caller has to supply before asking a question that does not have a version
     in it.
+
+    The two methods themselves live in
+    :mod:`~...suggestion.column_type_suggestion`; the tables stay here because
+    they are this backend's measured data.
     """
-
-    def suggest_column_types(self) -> Dict[Any, Type[ColumnBase]]:
-        """Oracle's answer for each of the common Python types.
-
-        Every entry is answered with a :class:`ColumnBase` subclass; no entry
-        is answered ``None``. See :data:`ORACLE_COLUMN_TYPES` for the reasons.
-
-        Returns:
-            A fresh copy of the table, so a caller mutating the answer cannot
-            reach the table every later resolution reads.
-        """
-        return ColumnTypeSuggestion(table=dict(ORACLE_COLUMN_TYPES))
-
-    def suggest_extra_column_types(self) -> Dict[Any, Type[ColumnBase]]:
-        """This server's own value classes -> their column classes.
-
-        A field annotated with an Oracle value class (``SDOGeometry``,
-        ``OracleXMLType``, ``OracleRowID`` ...) resolves without a declaration.
-        ``OracleVector`` is gated on 23ai exactly as its adapter is: below that
-        server there is no value class to carry, so the entry is absent rather
-        than pointing at a class for a type the server does not have.
-        """
-        table = dict(ORACLE_EXTRA_COLUMN_TYPES)
-        version = self.version_or_none
-        if version is None or tuple(version) < (23, 0, 0):
-            table.pop(OracleVector, None)
-        return ExtraColumnTypeSuggestion(table=table)
 
 
 __all__ = [
