@@ -169,7 +169,9 @@ class OracleTableConstraintChangeSuggestionMixin:
             )
         return answer(point, tuple(operations))
 
-    def suggest_table_constraint_change(self, point: Any) -> TableConstraintChangeSuggestion:
+    def suggest_table_constraint_change(
+        self, point: TableConstraintChangeSuggestion
+    ) -> TableConstraintChangeSuggestion:
         """Answer with ADD/DROP CONSTRAINT statements, or ``False`` when dishonest.
 
         Live declarations, when the point carries them, are authoritative: a

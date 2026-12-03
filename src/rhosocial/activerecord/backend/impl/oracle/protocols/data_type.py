@@ -13,6 +13,10 @@ from __future__ import annotations
 
 from typing import Protocol, Tuple, runtime_checkable
 
+from rhosocial.activerecord.backend.suggestion.definitions import (
+    SubstituteTypeSuggestion,
+)
+
 
 @runtime_checkable
 class OracleDataTypeSupport(Protocol):
@@ -63,7 +67,7 @@ class OracleDataTypeSupport(Protocol):
         """Render any ``DataType`` through the ``format_data_type_<name>`` family."""
         ...
 
-    def suggest_substitute_types(self):
+    def suggest_substitute_types(self) -> "SubstituteTypeSuggestion":
         """Oracle's concept-name -> class substitutions (a suggestion value)."""
         ...
 

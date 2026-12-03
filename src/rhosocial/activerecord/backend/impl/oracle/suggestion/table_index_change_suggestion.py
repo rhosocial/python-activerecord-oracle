@@ -14,14 +14,14 @@ emitted as SQL the server rejects.
 
 from __future__ import annotations
 
-from typing import Any
-
 from rhosocial.activerecord.backend.expression.objects import Index, Table
 from rhosocial.activerecord.backend.expression.statements import (
     CreateIndexStatement,
     DropIndexStatement,
 )
-from rhosocial.activerecord.backend.suggestion import TableIndexChangeSuggestion
+from rhosocial.activerecord.backend.suggestion.definitions.change_plan import (
+    TableIndexChangeSuggestion,
+)
 
 from ._change_common import answer, projection_name, projection_params
 
@@ -31,7 +31,9 @@ __all__ = ["OracleTableIndexChangeSuggestionMixin"]
 class OracleTableIndexChangeSuggestionMixin:
     """Suggest standalone CREATE/DROP INDEX chains where Oracle can spell them."""
 
-    def suggest_table_index_change(self, point: Any) -> TableIndexChangeSuggestion:
+    def suggest_table_index_change(
+        self, point: TableIndexChangeSuggestion
+    ) -> TableIndexChangeSuggestion:
         """Answer with CREATE/DROP INDEX statements, or ``False`` when dishonest.
 
         Drops precede creates so a same-name redefine becomes a drop followed

@@ -12,9 +12,9 @@ fabricating SQL the server would reject.
 
 from __future__ import annotations
 
-from typing import Any
-
-from rhosocial.activerecord.backend.suggestion import ColumnReorderSuggestion
+from rhosocial.activerecord.backend.suggestion.definitions.change_plan import (
+    ColumnReorderSuggestion,
+)
 
 from ._change_common import answer
 
@@ -24,7 +24,9 @@ __all__ = ["OracleColumnReorderSuggestionMixin"]
 class OracleColumnReorderSuggestionMixin:
     """Decline column reorder: Oracle can only reorder by rebuilding."""
 
-    def suggest_column_reorder(self, point: Any) -> ColumnReorderSuggestion:
+    def suggest_column_reorder(
+        self, point: ColumnReorderSuggestion
+    ) -> ColumnReorderSuggestion:
         """Answer ``False``: a reorder needs a rebuild, which has no node here.
 
         The frozen point still carries the table name and old/new column

@@ -19,8 +19,6 @@ RU 28 / 23ai (see ``mixins/if_exists.py``), so no rebuild DDL is fabricated.
 
 from __future__ import annotations
 
-from typing import Any
-
 from rhosocial.activerecord.backend.suggestion import PartitionSchemeChangeSuggestion
 
 from ._change_common import answer, projection_params
@@ -48,7 +46,9 @@ def _method(projection: dict) -> str:
 class OraclePartitionSchemeChangeSuggestionMixin:
     """Reuse COALESCE for a one-partition HASH shrink; decline all other changes."""
 
-    def suggest_partition_scheme_change(self, point: Any) -> PartitionSchemeChangeSuggestion:
+    def suggest_partition_scheme_change(
+        self, point: PartitionSchemeChangeSuggestion
+    ) -> PartitionSchemeChangeSuggestion:
         """Answer with a real COALESCE chain only for a one-step HASH shrink.
 
         Both projections are decoded from the frozen point. Equal (or both
