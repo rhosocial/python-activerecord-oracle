@@ -486,7 +486,8 @@ class TestFunctionSupport:
         suggestion = dialect.suggest_functions()
         assert isinstance(suggestion, FunctionSuggestion)
         funcs = suggestion.functions
-        assert isinstance(funcs, dict)
+        assert isinstance(funcs, frozenset)
+        assert suggestion.state == "actions"
         assert len(funcs) > 0
 
     def test_common_functions_available(self):
@@ -494,54 +495,54 @@ class TestFunctionSupport:
         from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
         dialect = OracleDialect(version=(19, 0, 0))
         funcs = dialect.suggest_functions().functions
-        assert funcs.get("count") is True
-        assert funcs.get("sum") is True
-        assert funcs.get("min") is True
-        assert funcs.get("max") is True
-        assert funcs.get("avg") is True
+        assert "count" in funcs
+        assert "sum" in funcs
+        assert "min" in funcs
+        assert "max" in funcs
+        assert "avg" in funcs
 
     def test_oracle_specific_functions(self):
         """Test Oracle-specific functions."""
         from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
         dialect = OracleDialect(version=(19, 0, 0))
         funcs = dialect.suggest_functions().functions
-        assert funcs.get("nvl") is True
-        assert funcs.get("decode") is True
-        assert funcs.get("to_date") is True
-        assert funcs.get("listagg") is True
+        assert "nvl" in funcs
+        assert "decode" in funcs
+        assert "to_date" in funcs
+        assert "listagg" in funcs
 
     def test_json_functions_version_dependent(self):
         """Test JSON functions require 12c+."""
         from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
         old_dialect = OracleDialect(version=(9, 0, 0))
         old_funcs = old_dialect.suggest_functions().functions
-        assert old_funcs.get("json_value") is False
+        assert "json_value" not in old_funcs
 
         new_dialect = OracleDialect(version=(12, 1, 0))
         new_funcs = new_dialect.suggest_functions().functions
-        assert new_funcs.get("json_value") is True
+        assert "json_value" in new_funcs
 
     def test_listagg_version_dependent(self):
         """Test LISTAGG requires 11g R2+."""
         from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
         old_dialect = OracleDialect(version=(10, 0, 0))
         old_funcs = old_dialect.suggest_functions().functions
-        assert old_funcs.get("listagg") is False
+        assert "listagg" not in old_funcs
 
         new_dialect = OracleDialect(version=(11, 2, 0))
         new_funcs = new_dialect.suggest_functions().functions
-        assert new_funcs.get("listagg") is True
+        assert "listagg" in new_funcs
 
     def test_regexp_count_version_dependent(self):
         """Test REGEXP_COUNT requires 12c R2+."""
         from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
         old_dialect = OracleDialect(version=(11, 0, 0))
         old_funcs = old_dialect.suggest_functions().functions
-        assert old_funcs.get("regexp_count") is False
+        assert "regexp_count" not in old_funcs
 
         new_dialect = OracleDialect(version=(12, 2, 0))
         new_funcs = new_dialect.suggest_functions().functions
-        assert new_funcs.get("regexp_count") is True
+        assert "regexp_count" in new_funcs
 
 
 class TestSetOperationCapabilities:

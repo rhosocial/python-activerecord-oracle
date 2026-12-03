@@ -920,7 +920,7 @@ class TestBlastRadiusIsPinned:
         before = self._dialect((19, 0, 0)).suggest_functions().functions
         after = self._dialect(
             (23, 0, 0), (23, 26, 1, 0, 0), 26).suggest_functions().functions
-        flipped = {k for k in after if before.get(k) != after.get(k)}
+        flipped = before ^ after
         assert flipped == set(FLIPPED_FUNCTIONS), (
             f"the function table's flip set changed: "
             f"{sorted(flipped ^ set(FLIPPED_FUNCTIONS))}"
@@ -937,8 +937,8 @@ class TestBlastRadiusIsPinned:
                 f"{name} is claimed by the gate and **not** backed by any "
                 f"reachable server: {evidence}"
             )
-        before = self._dialect((19, 0, 0)).suggest_functions().functions[name]
-        after = self._dialect((23, 0, 0)).suggest_functions().functions[name]
+        before = name in self._dialect((19, 0, 0)).suggest_functions().functions
+        after = name in self._dialect((23, 0, 0)).suggest_functions().functions
         assert before is False and after is answer
 
     @pytest.mark.parametrize("label,gate,before,after", FLIPPED_RENDERINGS)
@@ -1229,8 +1229,7 @@ class TestWithdrawnFunctionIsAbsentEverywhere:
 
         funcs = OracleDialect(version).suggest_functions().functions
         assert "json_schema" not in funcs, (
-            f"{version} claims {funcs.get('json_schema')!r} for a function no "
-            f"server has"
+            f"{version} claims json_schema for a function no server has"
         )
 
     @pytest.mark.parametrize("name", sorted(WITHDRAWN_FUNCTIONS))

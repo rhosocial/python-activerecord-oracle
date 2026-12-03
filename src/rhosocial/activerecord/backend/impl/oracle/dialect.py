@@ -130,6 +130,7 @@ from .suggestion import (
     OracleStringConcatenationSuggestionMixin,
     OracleDataTypeSuggestionsMixin,
     OracleDMLReturningSuggestionMixin,
+    OracleGeneratedKeySuggestionMixin,
     OracleGeneratedValueSuggestionMixin,
     OraclePartitionAddSuggestionMixin,
     OraclePartitionBuildSuggestionMixin,
@@ -172,6 +173,7 @@ class OracleDialect(
     OraclePartitionSplitSuggestionMixin,
     OraclePartitionTableAlterSuggestionMixin,
     OraclePartitionTableDropSuggestionMixin,
+    OracleGeneratedKeySuggestionMixin,
     OracleGeneratedValueSuggestionMixin,
     OracleDMLReturningSuggestionMixin,
     # The bases below come in bundles: a backend mixin, then the core bundle

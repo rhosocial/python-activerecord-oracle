@@ -27,6 +27,7 @@ from .data_type_suggestions import (
     ORACLE_SPECIFIC_DATA_TYPE_SUGGESTIONS,
     OracleDataTypeSuggestionsMixin,
 )
+from .generated_key_suggestion import OracleGeneratedKeySuggestionMixin
 from .generated_value_suggestion import OracleGeneratedValueSuggestionMixin
 from .partition_add_suggestion import OraclePartitionAddSuggestionMixin
 from .partition_build_suggestion import OraclePartitionBuildSuggestionMixin
@@ -55,6 +56,7 @@ __all__ = [
     "OracleSpecificColumnTypeSuggestionMixin",
     "OracleSpecificDataAdapterSuggestionMixin",
     "OracleSpecificDataTypeSuggestionMixin",
+    "OracleGeneratedKeySuggestionMixin",
     "OracleGeneratedValueSuggestionMixin",
     "OraclePartitionAddSuggestionMixin",
     "OraclePartitionBuildSuggestionMixin",

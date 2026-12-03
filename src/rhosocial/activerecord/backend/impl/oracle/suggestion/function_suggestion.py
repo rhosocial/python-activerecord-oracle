@@ -9,8 +9,6 @@ import time.
 
 from __future__ import annotations
 
-from typing import Dict
-
 from rhosocial.activerecord.backend.suggestion.definitions import (
     FunctionSuggestion,
 )
@@ -42,7 +40,7 @@ class OracleFunctionSuggestionMixin:
             "xmlserialize",
             "xmltable",
         }
-        result: Dict[str, bool] = {}
+        supported = set()
         # One read of the version for the whole table. A range is not a
         # "reaches this floor" question, so it is answered against
         # ``version_or_none`` directly; an unmeasured version fails both
@@ -52,9 +50,9 @@ class OracleFunctionSuggestionMixin:
             if func_name in expression_constructors:
                 continue
             if max_ver is None:
-                result[func_name] = self.version_at_least(min_ver)
+                available = self.version_at_least(min_ver)
             else:
-                result[func_name] = (
-                    known_version is not None and min_ver <= known_version <= max_ver
-                )
-        return FunctionSuggestion(result)
+                available = known_version is not None and min_ver <= known_version <= max_ver
+            if available:
+                supported.add(func_name)
+        return FunctionSuggestion(frozenset(supported), state="actions")
