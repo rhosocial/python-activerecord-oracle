@@ -12,6 +12,7 @@ from .column_type_suggestion import OracleColumnTypeSuggestionMixin
 from .create_table_layout_suggestion import OracleCreateTableLayoutSuggestionMixin
 from .data_adapter_suggestion import OracleDataAdapterSuggestionMixin
 from .data_type_suggestion import OracleDataTypeSuggestionMixin
+from .dml_returning_suggestion import OracleDMLReturningSuggestionMixin
 from .specific_column_type_suggestion import OracleSpecificColumnTypeSuggestionMixin
 from .specific_data_adapter_suggestion import OracleSpecificDataAdapterSuggestionMixin
 from .specific_data_type_suggestion import OracleSpecificDataTypeSuggestionMixin
@@ -44,6 +45,7 @@ __all__ = [
     "OracleDataAdapterSuggestionMixin",
     "OracleDataTypeSuggestionMixin",
     "OracleDataTypeSuggestionsMixin",
+    "OracleDMLReturningSuggestionMixin",
     "OracleSpecificColumnTypeSuggestionMixin",
     "OracleSpecificDataAdapterSuggestionMixin",
     "OracleSpecificDataTypeSuggestionMixin",
