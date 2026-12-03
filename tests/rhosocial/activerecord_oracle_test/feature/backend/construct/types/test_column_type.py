@@ -267,7 +267,7 @@ class TestExtraColumnTypes:
 
     def test_the_extra_table_mirrors_the_value_classes(self):
         from rhosocial.activerecord.backend.impl.oracle.mixins.column_type import (
-            ORACLE_EXTRA_COLUMN_TYPES,
+            ORACLE_SPECIFIC_COLUMN_TYPES,
         )
         from rhosocial.activerecord.backend.impl.oracle.type_values import (
             IntervalDayToSecond,
@@ -279,7 +279,7 @@ class TestExtraColumnTypes:
             SDOGeometry,
         )
 
-        assert set(ORACLE_EXTRA_COLUMN_TYPES) == {
+        assert set(ORACLE_SPECIFIC_COLUMN_TYPES) == {
             IntervalDayToSecond,
             IntervalYearToMonth,
             OracleRowID,
@@ -291,7 +291,7 @@ class TestExtraColumnTypes:
 
     def test_every_extra_answer_is_a_column_class(self):
         for version in (ORACLE_18C, ORACLE_21C, ORACLE_23AI):
-            extra = OracleDialect(version=version).suggest_extra_column_types().table
+            extra = OracleDialect(version=version).suggest_specific_column_types().table
             for entry, column_class in extra.items():
                 assert isinstance(column_class, type), entry
                 assert issubclass(column_class, ColumnBase), entry
@@ -300,7 +300,7 @@ class TestExtraColumnTypes:
         from rhosocial.activerecord.backend.expression.column_types import ColumnBase
 
         dialect = OracleDialect(version=ORACLE_23AI)
-        for column_class in dialect.suggest_extra_column_types().table.values():
+        for column_class in dialect.suggest_specific_column_types().table.values():
             column = column_class(dialect, "c")
             assert isinstance(column, ColumnBase)
             # Oracle folds unquoted identifiers to upper case.
@@ -309,19 +309,19 @@ class TestExtraColumnTypes:
     def test_the_extra_table_does_not_overlap_the_common_one(self):
         dialect = OracleDialect(version=ORACLE_23AI)
         assert (
-            set(dialect.suggest_column_types().table) & set(dialect.suggest_extra_column_types().table)
+            set(dialect.suggest_column_types().table) & set(dialect.suggest_specific_column_types().table)
             == set()
         )
 
     def test_vector_is_gated_on_23ai_like_its_adapter(self):
         from rhosocial.activerecord.backend.impl.oracle.type_values import OracleVector
 
-        assert OracleVector in OracleDialect(version=ORACLE_23AI).suggest_extra_column_types().table
-        assert OracleVector not in OracleDialect(version=ORACLE_21C).suggest_extra_column_types().table
+        assert OracleVector in OracleDialect(version=ORACLE_23AI).suggest_specific_column_types().table
+        assert OracleVector not in OracleDialect(version=ORACLE_21C).suggest_specific_column_types().table
         # No version at all: the adapter is not registered either, so the entry
         # is absent rather than naming a class for a type the server may not
         # have.
-        assert OracleVector not in OracleDialect().suggest_extra_column_types().table
+        assert OracleVector not in OracleDialect().suggest_specific_column_types().table
 
     def test_an_oracle_value_class_resolves_without_a_declaration(self, dialect):
         from rhosocial.activerecord.backend.expression.column_types import (

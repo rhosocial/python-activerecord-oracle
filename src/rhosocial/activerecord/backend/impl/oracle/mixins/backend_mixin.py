@@ -7,8 +7,8 @@ from typing import Dict, List, Optional, Tuple
 from rhosocial.activerecord.backend.type_adapter import SQLTypeAdapter
 
 from ..suggestion.data_adapter_suggestion import OracleDataAdapterSuggestionMixin
-from ..suggestion.extra_data_adapter_suggestion import (
-    OracleExtraDataAdapterSuggestionMixin,
+from ..suggestion.specific_data_adapter_suggestion import (
+    OracleSpecificDataAdapterSuggestionMixin,
 )
 
 
@@ -67,7 +67,7 @@ class _OracleAdapterTable(dict):
 
 class OracleBackendMixin(
     OracleDataAdapterSuggestionMixin,
-    OracleExtraDataAdapterSuggestionMixin,
+    OracleSpecificDataAdapterSuggestionMixin,
 ):
     """Mixin providing Oracle-specific backend functionality."""
 

@@ -78,7 +78,7 @@ def test_every_extra_value_class_has_an_adapter(backend):
     entry without an adapter would build a column nothing can carry a value
     into, which is worse than refusing the type outright.
     """
-    extras = backend.dialect.suggest_extra_data_types().table
+    extras = backend.dialect.suggest_specific_data_types().table
     registered = {py for (py, _db) in backend.adapter_registry.get_all_adapters()}
 
     missing = [entry.__name__ for entry in extras if entry not in registered]

@@ -203,10 +203,10 @@ ORACLE_COLUMN_TYPES: Dict[Any, Type[ColumnBase]] = {
 #:
 #: The protocol's second table, and the backend-owned half: a Python type this
 #: server models and the framework does not. The keys mirror
-#: ``ORACLE_EXTRA_DATA_TYPE_SUGGESTIONS``. ``OracleVector`` exists on 23ai and
+#: ``ORACLE_SPECIFIC_DATA_TYPE_SUGGESTIONS``. ``OracleVector`` exists on 23ai and
 #: later only; the mixin removes it on older servers, exactly as the adapter is
 #: registered only there.
-ORACLE_EXTRA_COLUMN_TYPES: Dict[Any, Type[ColumnBase]] = {
+ORACLE_SPECIFIC_COLUMN_TYPES: Dict[Any, Type[ColumnBase]] = {
     IntervalDayToSecond: OracleIntervalColumn,
     IntervalYearToMonth: OracleIntervalColumn,
     OracleRowID: OracleRowIdColumn,
@@ -237,6 +237,6 @@ class OracleColumnTypeMixin(OracleColumnTypeSuggestionMixin):
 
 __all__ = [
     "ORACLE_COLUMN_TYPES",
-    "ORACLE_EXTRA_COLUMN_TYPES",
+    "ORACLE_SPECIFIC_COLUMN_TYPES",
     "OracleColumnTypeMixin",
 ]

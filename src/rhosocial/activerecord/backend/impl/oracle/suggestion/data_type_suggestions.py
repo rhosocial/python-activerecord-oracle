@@ -1,6 +1,12 @@
 # src/rhosocial/activerecord/backend/impl/oracle/suggestion/data_type_suggestions.py
 """Oracle's **suggested data types**: what a bare field is declared as here.
 
+The tables and this module are the compatibility home of the answer: the two
+methods themselves now live in ``.data_type_suggestion`` (framework-modelled
+types) and ``.specific_data_type_suggestion`` (Oracle's own value classes), and
+this module re-exports their mixins while keeping the constants in place and
+``OracleDataTypeSuggestionsMixin`` as the aggregation the dialect composes.
+
 The DDL half of the type answer, separate from :mod:`.column_type` for the reason
 that file already states: a column class says what a value can *do*, this says
 what a column *is*.
@@ -42,11 +48,6 @@ import enum
 import uuid
 from typing import Any, Dict, Optional
 
-from rhosocial.activerecord.backend.suggestion.definitions import (
-    DataTypeSuggestion,
-    ExtraDataTypeSuggestion,
-)
-
 from rhosocial.activerecord.backend.adapters import (
     AwareDatetime,
     BitString,
@@ -82,6 +83,8 @@ from rhosocial.activerecord.backend.impl.oracle.type_values import (
     OracleXMLType,
     SDOGeometry,
 )
+from .data_type_suggestion import OracleDataTypeSuggestionMixin
+from .specific_data_type_suggestion import OracleSpecificDataTypeSuggestionMixin
 
 #: Oracle's suggested declaration per framework-modelled Python type.
 ORACLE_DATA_TYPE_SUGGESTIONS: Dict[Any, Optional[Any]] = {
@@ -160,7 +163,7 @@ ORACLE_DATA_TYPE_SUGGESTIONS: Dict[Any, Optional[Any]] = {
 #: framework does not model. An identifier has no length of its own here, so
 #: the text forms are the carriers; ``INTERVAL DAY TO SECOND`` and ``XMLTYPE``
 #: are native and get their declaration.
-ORACLE_EXTRA_DATA_TYPE_SUGGESTIONS: Dict[Any, Optional[Any]] = {
+ORACLE_SPECIFIC_DATA_TYPE_SUGGESTIONS: Dict[Any, Optional[Any]] = {
     IntervalDayToSecond: IntervalType(),
     # ``INTERVAL YEAR TO MONTH`` has no core DataType; its literal is the
     # carrier this adapter writes.
@@ -175,27 +178,23 @@ ORACLE_EXTRA_DATA_TYPE_SUGGESTIONS: Dict[Any, Optional[Any]] = {
 }
 
 
-class OracleDataTypeSuggestionsMixin:
-    """Oracle's answer to "what declaration does a bare field get here"."""
+class OracleDataTypeSuggestionsMixin(
+    OracleDataTypeSuggestionMixin,
+    OracleSpecificDataTypeSuggestionMixin,
+):
+    """Oracle's aggregated data-type suggestion answer.
 
-    def suggest_data_types(self) -> Dict[Any, Optional[Any]]:
-        table = dict(ORACLE_DATA_TYPE_SUGGESTIONS)
-        return DataTypeSuggestion(table=table)
-
-    def suggest_extra_data_types(self) -> Dict[Any, Optional[Any]]:
-        table = dict(ORACLE_EXTRA_DATA_TYPE_SUGGESTIONS)
-        # `VECTOR` exists on 23ai and later only, and the adapter that carries
-        # the value is registered on the same condition. An unadapted dialect,
-        # or one on an older server, therefore has no adapter for it -- and a
-        # suggestion without an adapter builds a column nothing can write.
-        version = self.version_or_none
-        if version is None or tuple(version) < (23, 0, 0):
-            table.pop(OracleVector, None)
-        return ExtraDataTypeSuggestion(table=table)
+    The two answers live in ``.data_type_suggestion`` (the framework-modelled
+    types) and ``.specific_data_type_suggestion`` (Oracle's own value classes);
+    this class keeps the composed name the dialect has always used. The tables
+    stay in this module so the answers and their data keep one address.
+    """
 
 
 __all__ = [
     "ORACLE_DATA_TYPE_SUGGESTIONS",
-    "ORACLE_EXTRA_DATA_TYPE_SUGGESTIONS",
+    "ORACLE_SPECIFIC_DATA_TYPE_SUGGESTIONS",
+    "OracleDataTypeSuggestionMixin",
     "OracleDataTypeSuggestionsMixin",
+    "OracleSpecificDataTypeSuggestionMixin",
 ]

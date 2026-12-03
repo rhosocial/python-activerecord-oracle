@@ -11,12 +11,15 @@ from .column_reorder_suggestion import OracleColumnReorderSuggestionMixin
 from .column_type_suggestion import OracleColumnTypeSuggestionMixin
 from .create_table_layout_suggestion import OracleCreateTableLayoutSuggestionMixin
 from .data_adapter_suggestion import OracleDataAdapterSuggestionMixin
-from .extra_data_adapter_suggestion import OracleExtraDataAdapterSuggestionMixin
+from .data_type_suggestion import OracleDataTypeSuggestionMixin
+from .specific_column_type_suggestion import OracleSpecificColumnTypeSuggestionMixin
+from .specific_data_adapter_suggestion import OracleSpecificDataAdapterSuggestionMixin
+from .specific_data_type_suggestion import OracleSpecificDataTypeSuggestionMixin
 from .general_suggestions import OracleStringConcatenationSuggestionMixin
 from .partition_scheme_change_suggestion import OraclePartitionSchemeChangeSuggestionMixin
 from .data_type_suggestions import (
     ORACLE_DATA_TYPE_SUGGESTIONS,
-    ORACLE_EXTRA_DATA_TYPE_SUGGESTIONS,
+    ORACLE_SPECIFIC_DATA_TYPE_SUGGESTIONS,
     OracleDataTypeSuggestionsMixin,
 )
 from .generated_value_suggestion import OracleGeneratedValueSuggestionMixin
@@ -34,13 +37,16 @@ from .table_index_change_suggestion import OracleTableIndexChangeSuggestionMixin
 
 __all__ = [
     "ORACLE_DATA_TYPE_SUGGESTIONS",
-    "ORACLE_EXTRA_DATA_TYPE_SUGGESTIONS",
+    "ORACLE_SPECIFIC_DATA_TYPE_SUGGESTIONS",
     "OracleColumnReorderSuggestionMixin",
     "OracleColumnTypeSuggestionMixin",
     "OracleCreateTableLayoutSuggestionMixin",
     "OracleDataAdapterSuggestionMixin",
+    "OracleDataTypeSuggestionMixin",
     "OracleDataTypeSuggestionsMixin",
-    "OracleExtraDataAdapterSuggestionMixin",
+    "OracleSpecificColumnTypeSuggestionMixin",
+    "OracleSpecificDataAdapterSuggestionMixin",
+    "OracleSpecificDataTypeSuggestionMixin",
     "OracleGeneratedValueSuggestionMixin",
     "OraclePartitionAddSuggestionMixin",
     "OraclePartitionBuildSuggestionMixin",
