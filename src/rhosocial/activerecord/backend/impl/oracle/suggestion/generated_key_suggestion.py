@@ -168,7 +168,13 @@ class OracleGeneratedKeySuggestionMixin:
             if self._identity_available():
                 return self._identity_answer(request)
             if self._sequence_available():
-                return self._sequence_answer(request)
+                return self._refuse(
+                    request,
+                    preference,
+                    "Oracle has no IDENTITY column before 12c; create a "
+                    "SEQUENCE object and wire its NEXTVAL into the column "
+                    "default. Ask for SEQUENCE explicitly to receive the plan.",
+                )
             return self._no_action_answer(request)
 
         if preference is GeneratedKeyPreference.IDENTITY:
