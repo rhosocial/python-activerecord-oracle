@@ -18,12 +18,9 @@ from rhosocial.activerecord.backend.suggestion.definitions import (
     ReturningScope,
     ReturningValueType,
 )
-from rhosocial.activerecord.backend.suggestion.protocols import (
-    DMLReturningSuggestionSupport,
-)
 
 
-class OracleDMLReturningSuggestionMixin(DMLReturningSuggestionSupport):
+class OracleDMLReturningSuggestionMixin:
     """Suggest how an Oracle INSERT hands the new row back to the caller."""
 
     def suggest_dml_returning(self, request: DMLReturningRequest) -> DMLReturningSuggestion:
