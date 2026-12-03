@@ -4,7 +4,7 @@
 
 ## DML
 
-* [插入读回与 RETURNING INTO](returning.md)
+* [DML 读回与 RETURNING INTO](returning.md)
 
 ## 命令行
 

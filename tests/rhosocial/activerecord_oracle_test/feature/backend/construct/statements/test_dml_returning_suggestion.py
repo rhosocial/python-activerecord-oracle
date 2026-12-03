@@ -1,16 +1,19 @@
 # tests/rhosocial/activerecord_oracle_test/feature/backend/construct/statements/test_dml_returning_suggestion.py
-"""Offline contract tests for Oracle's insert-return suggestion.
+"""Offline contract tests for Oracle's DML-return suggestion.
 
 The suggestion is a policy value, so no server is needed: these tests check the
-table/view split, that Oracle's ``RETURNING INTO`` answer is chosen regardless
-of primary-key shape, and that a bulk request reports the backend's per-row
-loop as ``PER_ROW``.
+table/view split, that Oracle answers ``RETURNING INTO`` for INSERT, UPDATE and
+DELETE, that a bulk request reports the backend's per-row loop as ``PER_ROW``,
+and that the fallback follow-up recipe is operation-aware.
 """
 
 import pytest
 from rhosocial.activerecord.backend.suggestion import (
+    DMLOperation,
     DMLReturningRequest,
     DMLReturningSuggestion,
+    FollowUpKeySource,
+    FollowUpTiming,
     ObjectKind,
     PrimaryKeyShape,
     ReturningColumns,
@@ -50,14 +53,17 @@ def _table_request(primary_key, **kwargs) -> DMLReturningRequest:
     )
 
 
-def _assert_row_returning_into(suggestion: DMLReturningSuggestion) -> None:
+def _assert_row_returning_into(
+    suggestion: DMLReturningSuggestion, *, scope: ReturningScope = ReturningScope.SINGLE
+) -> None:
     assert suggestion.writable is True
     assert suggestion.mechanism is ReturningMechanism.RETURNING_INTO
     assert suggestion.result is ReturningResult.ROW
     assert suggestion.columns is ReturningColumns.ANY
     assert suggestion.value_type is ReturningValueType.ANY
-    assert suggestion.scope is ReturningScope.SINGLE
+    assert suggestion.scope is scope
     assert suggestion.consistency is ReturningConsistency.NONE
+    assert suggestion.follow_up is None
 
 
 def _assert_no_mechanism(suggestion: DMLReturningSuggestion) -> None:
@@ -68,6 +74,33 @@ def _assert_no_mechanism(suggestion: DMLReturningSuggestion) -> None:
     assert suggestion.value_type is ReturningValueType.NONE
     assert suggestion.scope is ReturningScope.NONE
     assert suggestion.consistency is ReturningConsistency.NONE
+    assert suggestion.follow_up is None
+
+
+def _assert_follow_up(
+    suggestion: DMLReturningSuggestion,
+    *,
+    key_source: FollowUpKeySource,
+    timing: FollowUpTiming,
+) -> None:
+    consistency = (
+        ReturningConsistency.SAME_TRANSACTION
+        if timing is FollowUpTiming.BEFORE_WRITE
+        else ReturningConsistency.SAME_SESSION
+    )
+    assert suggestion.writable is True
+    assert suggestion.mechanism is ReturningMechanism.FOLLOW_UP
+    assert suggestion.result is ReturningResult.ROW
+    assert suggestion.columns is ReturningColumns.ANY
+    assert suggestion.value_type is ReturningValueType.ANY
+    assert suggestion.scope is ReturningScope.SINGLE
+    assert suggestion.consistency is consistency
+    assert suggestion.follow_up is not None
+    assert suggestion.follow_up.timing is timing
+    assert suggestion.follow_up.key_source is key_source
+    assert suggestion.follow_up.columns is ReturningColumns.ANY
+    assert suggestion.follow_up.scope is ReturningScope.SINGLE
+    assert suggestion.follow_up.consistency is consistency
 
 
 class TestOracleDMLReturningContract:
@@ -86,30 +119,150 @@ class TestOracleDMLReturningContract:
         assert isinstance(suggestion, DMLReturningSuggestion)
 
 
-class TestOracleDMLReturningTable:
-    def test_single_integer_generated_pk(self, dialect):
-        suggestion = dialect.suggest_dml_returning(_table_request(INT_PK))
-        _assert_row_returning_into(suggestion)
-
-    def test_composite_pk(self, dialect):
-        suggestion = dialect.suggest_dml_returning(_table_request(COMPOSITE_PK))
-        _assert_row_returning_into(suggestion)
-
-    def test_string_pk(self, dialect):
-        suggestion = dialect.suggest_dml_returning(_table_request(STRING_PK))
-        _assert_row_returning_into(suggestion)
-
-    def test_keyless_table(self, dialect):
-        suggestion = dialect.suggest_dml_returning(_table_request(None))
+class TestOracleDMLReturningInsert:
+    @pytest.mark.parametrize("primary_key", [INT_PK, COMPOSITE_PK, STRING_PK, None])
+    def test_returning_into_regardless_of_key_shape(self, dialect, primary_key):
+        suggestion = dialect.suggest_dml_returning(
+            _table_request(primary_key, operation=DMLOperation.INSERT)
+        )
         _assert_row_returning_into(suggestion)
 
     @pytest.mark.parametrize("natural_key", [True, False])
     @pytest.mark.parametrize("caller_key", [True, False])
     def test_keys_do_not_change_the_returning_answer(self, dialect, natural_key, caller_key):
         suggestion = dialect.suggest_dml_returning(
-            _table_request(INT_PK, natural_key=natural_key, caller_key=caller_key)
+            _table_request(
+                INT_PK,
+                operation=DMLOperation.INSERT,
+                natural_key=natural_key,
+                caller_key=caller_key,
+            )
         )
         _assert_row_returning_into(suggestion)
+
+    def test_bulk_uses_returning_into_per_row(self, dialect):
+        suggestion = dialect.suggest_dml_returning(
+            _table_request(INT_PK, operation=DMLOperation.INSERT, bulk=True)
+        )
+        _assert_row_returning_into(suggestion, scope=ReturningScope.PER_ROW)
+
+    def test_bulk_ignores_keys(self, dialect):
+        suggestion = dialect.suggest_dml_returning(
+            _table_request(
+                COMPOSITE_PK,
+                operation=DMLOperation.INSERT,
+                natural_key=True,
+                caller_key=True,
+                bulk=True,
+            )
+        )
+        assert suggestion.mechanism is ReturningMechanism.RETURNING_INTO
+        assert suggestion.scope is ReturningScope.PER_ROW
+
+
+class TestOracleDMLReturningUpdate:
+    def test_returning_into_by_default(self, dialect):
+        suggestion = dialect.suggest_dml_returning(
+            _table_request(INT_PK, operation=DMLOperation.UPDATE)
+        )
+        _assert_row_returning_into(suggestion)
+
+    def test_returning_into_ignores_keys(self, dialect):
+        suggestion = dialect.suggest_dml_returning(
+            _table_request(
+                COMPOSITE_PK,
+                operation=DMLOperation.UPDATE,
+                natural_key=True,
+                caller_key=True,
+            )
+        )
+        _assert_row_returning_into(suggestion)
+
+    def test_bulk_uses_returning_into_per_row(self, dialect):
+        suggestion = dialect.suggest_dml_returning(
+            _table_request(INT_PK, operation=DMLOperation.UPDATE, bulk=True)
+        )
+        _assert_row_returning_into(suggestion, scope=ReturningScope.PER_ROW)
+
+    def test_follow_up_by_primary_key_with_caller_key(self, dialect, monkeypatch):
+        monkeypatch.setattr(dialect, "supports_returning_update", lambda: False)
+        suggestion = dialect.suggest_dml_returning(
+            _table_request(STRING_PK, operation=DMLOperation.UPDATE, caller_key=True)
+        )
+        _assert_follow_up(
+            suggestion,
+            key_source=FollowUpKeySource.PRIMARY_KEY,
+            timing=FollowUpTiming.AFTER_WRITE,
+        )
+
+    def test_follow_up_by_write_predicate_without_caller_key(self, dialect, monkeypatch):
+        monkeypatch.setattr(dialect, "supports_returning_update", lambda: False)
+        suggestion = dialect.suggest_dml_returning(
+            _table_request(COMPOSITE_PK, operation=DMLOperation.UPDATE)
+        )
+        _assert_follow_up(
+            suggestion,
+            key_source=FollowUpKeySource.WRITE_PREDICATE,
+            timing=FollowUpTiming.AFTER_WRITE,
+        )
+
+    def test_follow_up_ignores_natural_key(self, dialect, monkeypatch):
+        monkeypatch.setattr(dialect, "supports_returning_update", lambda: False)
+        suggestion = dialect.suggest_dml_returning(
+            _table_request(COMPOSITE_PK, operation=DMLOperation.UPDATE, natural_key=True)
+        )
+        _assert_follow_up(
+            suggestion,
+            key_source=FollowUpKeySource.WRITE_PREDICATE,
+            timing=FollowUpTiming.AFTER_WRITE,
+        )
+
+
+class TestOracleDMLReturningDelete:
+    def test_returning_into_by_default(self, dialect):
+        suggestion = dialect.suggest_dml_returning(
+            _table_request(INT_PK, operation=DMLOperation.DELETE)
+        )
+        _assert_row_returning_into(suggestion)
+
+    def test_bulk_uses_returning_into_per_row(self, dialect):
+        suggestion = dialect.suggest_dml_returning(
+            _table_request(INT_PK, operation=DMLOperation.DELETE, bulk=True)
+        )
+        _assert_row_returning_into(suggestion, scope=ReturningScope.PER_ROW)
+
+    def test_follow_up_reads_before_the_write_by_primary_key(self, dialect, monkeypatch):
+        monkeypatch.setattr(dialect, "supports_returning_delete", lambda: False)
+        suggestion = dialect.suggest_dml_returning(
+            _table_request(STRING_PK, operation=DMLOperation.DELETE, caller_key=True)
+        )
+        _assert_follow_up(
+            suggestion,
+            key_source=FollowUpKeySource.PRIMARY_KEY,
+            timing=FollowUpTiming.BEFORE_WRITE,
+        )
+
+    def test_follow_up_reads_before_the_write_by_predicate(self, dialect, monkeypatch):
+        monkeypatch.setattr(dialect, "supports_returning_delete", lambda: False)
+        suggestion = dialect.suggest_dml_returning(
+            _table_request(COMPOSITE_PK, operation=DMLOperation.DELETE)
+        )
+        _assert_follow_up(
+            suggestion,
+            key_source=FollowUpKeySource.WRITE_PREDICATE,
+            timing=FollowUpTiming.BEFORE_WRITE,
+        )
+
+    def test_follow_up_ignores_natural_key(self, dialect, monkeypatch):
+        monkeypatch.setattr(dialect, "supports_returning_delete", lambda: False)
+        suggestion = dialect.suggest_dml_returning(
+            _table_request(COMPOSITE_PK, operation=DMLOperation.DELETE, natural_key=True)
+        )
+        _assert_follow_up(
+            suggestion,
+            key_source=FollowUpKeySource.WRITE_PREDICATE,
+            timing=FollowUpTiming.BEFORE_WRITE,
+        )
 
 
 class TestOracleDMLReturningView:
@@ -124,69 +277,62 @@ class TestOracleDMLReturningView:
         assert suggestion.value_type is ReturningValueType.NONE
         assert suggestion.scope is ReturningScope.NONE
         assert suggestion.consistency is ReturningConsistency.NONE
+        assert suggestion.follow_up is None
 
-    def test_view_bulk_is_not_writable(self, dialect):
+    @pytest.mark.parametrize(
+        "operation", [DMLOperation.INSERT, DMLOperation.UPDATE, DMLOperation.DELETE]
+    )
+    def test_view_bulk_is_not_writable(self, dialect, operation):
         suggestion = dialect.suggest_dml_returning(
-            DMLReturningRequest(object_kind=ObjectKind.VIEW, primary_key=INT_PK, bulk=True)
+            DMLReturningRequest(
+                object_kind=ObjectKind.VIEW,
+                primary_key=INT_PK,
+                bulk=True,
+                operation=operation,
+            )
         )
         assert suggestion.writable is False
         assert suggestion.mechanism is ReturningMechanism.NONE
 
 
-class TestOracleDMLReturningBulk:
-    """Bulk is per-row: the backend loops one ``RETURNING INTO`` per record.
-
-    The driver offers no ``RETURNING INTO`` with ``executemany()``, but the
-    backend's bulk path loops one statement per row and fills each output bind.
-    The suggestion therefore reports ``PER_ROW`` rather than leaving a batch
-    without a mechanism.
-    """
-
-    def test_bulk_table_uses_returning_into_per_row(self, dialect):
-        suggestion = dialect.suggest_dml_returning(_table_request(INT_PK, bulk=True))
-        assert suggestion.writable is True
-        assert suggestion.mechanism is ReturningMechanism.RETURNING_INTO
-        assert suggestion.result is ReturningResult.ROW
-        assert suggestion.columns is ReturningColumns.ANY
-        assert suggestion.value_type is ReturningValueType.ANY
-        assert suggestion.scope is ReturningScope.PER_ROW
-        assert suggestion.consistency is ReturningConsistency.NONE
-
-    def test_bulk_ignores_keys(self, dialect):
+class TestOracleDMLReturningInsertFallback:
+    def test_follow_up_by_natural_key(self, dialect, monkeypatch):
+        monkeypatch.setattr(dialect, "supports_returning_insert", lambda: False)
         suggestion = dialect.suggest_dml_returning(
-            _table_request(COMPOSITE_PK, natural_key=True, caller_key=True, bulk=True)
+            _table_request(STRING_PK, operation=DMLOperation.INSERT, natural_key=True)
         )
-        assert suggestion.mechanism is ReturningMechanism.RETURNING_INTO
-        assert suggestion.scope is ReturningScope.PER_ROW
+        _assert_follow_up(
+            suggestion,
+            key_source=FollowUpKeySource.NATURAL_KEY,
+            timing=FollowUpTiming.AFTER_WRITE,
+        )
 
-
-class TestOracleDMLReturningFallback:
-    def test_follow_up_when_returning_unavailable_and_natural_key_present(
-        self, dialect, monkeypatch
-    ):
+    def test_caller_key_wins_over_natural_key(self, dialect, monkeypatch):
         monkeypatch.setattr(dialect, "supports_returning_insert", lambda: False)
-        suggestion = dialect.suggest_dml_returning(_table_request(STRING_PK, natural_key=True))
-        assert suggestion.writable is True
-        assert suggestion.mechanism is ReturningMechanism.FOLLOW_UP
-        assert suggestion.result is ReturningResult.ROW
-        assert suggestion.columns is ReturningColumns.ANY
-        assert suggestion.value_type is ReturningValueType.ANY
-        assert suggestion.scope is ReturningScope.SINGLE
-        assert suggestion.consistency is ReturningConsistency.SAME_TRANSACTION
-
-    def test_follow_up_when_returning_unavailable_and_caller_key_present(
-        self, dialect, monkeypatch
-    ):
-        monkeypatch.setattr(dialect, "supports_returning_insert", lambda: False)
-        suggestion = dialect.suggest_dml_returning(_table_request(STRING_PK, caller_key=True))
-        assert suggestion.mechanism is ReturningMechanism.FOLLOW_UP
+        suggestion = dialect.suggest_dml_returning(
+            _table_request(
+                STRING_PK,
+                operation=DMLOperation.INSERT,
+                natural_key=True,
+                caller_key=True,
+            )
+        )
+        _assert_follow_up(
+            suggestion,
+            key_source=FollowUpKeySource.PRIMARY_KEY,
+            timing=FollowUpTiming.AFTER_WRITE,
+        )
 
     def test_no_last_insert_id_when_no_key_exists(self, dialect, monkeypatch):
         monkeypatch.setattr(dialect, "supports_returning_insert", lambda: False)
-        suggestion = dialect.suggest_dml_returning(_table_request(INT_PK))
+        suggestion = dialect.suggest_dml_returning(
+            _table_request(INT_PK, operation=DMLOperation.INSERT)
+        )
         _assert_no_mechanism(suggestion)
 
     def test_no_follow_up_without_a_key(self, dialect, monkeypatch):
         monkeypatch.setattr(dialect, "supports_returning_insert", lambda: False)
-        suggestion = dialect.suggest_dml_returning(_table_request(None, bulk=False))
+        suggestion = dialect.suggest_dml_returning(
+            _table_request(None, operation=DMLOperation.INSERT, bulk=False)
+        )
         _assert_no_mechanism(suggestion)

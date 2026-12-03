@@ -9,7 +9,7 @@ This is the Oracle backend for [rhosocial-activerecord](https://github.com/rhoso
 - [Database Introspection](../introspection.md) — reading Oracle schema metadata.
 - [Date/Time Expressions](../datetime-expressions.md) — Oracle date/time handling.
 - [Partitioning: DDL, Suggestions and Introspection](../partition.md) — partitioned tables, lifecycle suggestions and introspection.
-- [Insert read-back and RETURNING INTO](returning.md) — how `save()` and `bulk_create` obtain the new row or key.
+- [DML read-back and RETURNING INTO](returning.md) — how INSERT, UPDATE and DELETE obtain their row, and the fallback read timing.
 - [Migrations](migration/README.md) — Oracle-specific migration concerns (the migration system itself is documented in the core chapter).
 
 ## Overview

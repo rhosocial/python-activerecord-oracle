@@ -4,7 +4,7 @@
 
 ## DML
 
-* [Insert read-back and RETURNING INTO](returning.md)
+* [DML read-back and RETURNING INTO](returning.md)
 
 ## Command Line
 
