@@ -24,22 +24,18 @@ class OracleDMLReturningSuggestionMixin:
     """Suggest how an Oracle INSERT hands the new row back to the caller."""
 
     def suggest_dml_returning(self, request: DMLReturningRequest) -> DMLReturningSuggestion:
-        """Answer ``RETURNING INTO`` for single-row inserts, ``None`` for bulk.
+        """Answer ``RETURNING INTO`` for single and per-row bulk inserts.
 
         A view is refused outright. A table insert uses the output bind Oracle's
-        grammar provides, which is a single-row mechanism -- not an array bind:
-        the driver has no ``RETURNING INTO`` for ``executemany()``, and the
-        backend's bulk path loops one statement per row. So a bulk request is
-        writable but reports no mechanism rather than promising per-row
-        backfill. With no returning path at all, Oracle's missing
-        ``last_insert_id`` leaves a follow-up read, and only a natural or
-        caller-supplied key can make that read unambiguous.
+        grammar provides. The driver has no array-bound ``RETURNING INTO`` for
+        ``executemany()``, but the backend's bulk path loops one statement per
+        row and fills each output bind, so a bulk request is answered per row.
+        With no returning path at all, Oracle's missing ``last_insert_id``
+        leaves a follow-up read, and only a natural or caller-supplied key can
+        make that read unambiguous.
         """
         if request.object_kind is ObjectKind.VIEW:
             return _NOT_WRITABLE
-
-        if request.bulk:
-            return _NO_MECHANISM
 
         if self.supports_returning_insert():
             return DMLReturningSuggestion(
@@ -48,7 +44,7 @@ class OracleDMLReturningSuggestionMixin:
                 result=ReturningResult.ROW,
                 columns=ReturningColumns.ANY,
                 value_type=ReturningValueType.ANY,
-                scope=ReturningScope.SINGLE,
+                scope=(ReturningScope.PER_ROW if request.bulk else ReturningScope.SINGLE),
                 consistency=ReturningConsistency.NONE,
             )
 

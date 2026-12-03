@@ -2,9 +2,9 @@
 """Offline contract tests for Oracle's insert-return suggestion.
 
 The suggestion is a policy value, so no server is needed: these tests check the
-table/view split, that Oracle's single-row ``RETURNING INTO`` answer is chosen
-regardless of primary-key shape, and that the bulk audit keeps the mechanism out
-of a promise the driver cannot keep.
+table/view split, that Oracle's ``RETURNING INTO`` answer is chosen regardless
+of primary-key shape, and that a bulk request reports the backend's per-row
+loop as ``PER_ROW``.
 """
 
 import pytest
@@ -134,23 +134,30 @@ class TestOracleDMLReturningView:
 
 
 class TestOracleDMLReturningBulk:
-    """Audit result: no array-bound ``RETURNING INTO``, so bulk promises nothing.
+    """Bulk is per-row: the backend loops one ``RETURNING INTO`` per record.
 
-    The driver offers no ``RETURNING INTO`` with ``executemany()``, and the
-    backend's bulk path loops one statement per row; the dialect therefore
-    reports the table writable but with no mechanism, so ActiveRecord never
-    assumes it can backfill a batch.
+    The driver offers no ``RETURNING INTO`` with ``executemany()``, but the
+    backend's bulk path loops one statement per row and fills each output bind.
+    The suggestion therefore reports ``PER_ROW`` rather than leaving a batch
+    without a mechanism.
     """
 
-    def test_bulk_table_has_no_mechanism(self, dialect):
+    def test_bulk_table_uses_returning_into_per_row(self, dialect):
         suggestion = dialect.suggest_dml_returning(_table_request(INT_PK, bulk=True))
-        _assert_no_mechanism(suggestion)
+        assert suggestion.writable is True
+        assert suggestion.mechanism is ReturningMechanism.RETURNING_INTO
+        assert suggestion.result is ReturningResult.ROW
+        assert suggestion.columns is ReturningColumns.ANY
+        assert suggestion.value_type is ReturningValueType.ANY
+        assert suggestion.scope is ReturningScope.PER_ROW
+        assert suggestion.consistency is ReturningConsistency.NONE
 
     def test_bulk_ignores_keys(self, dialect):
         suggestion = dialect.suggest_dml_returning(
             _table_request(COMPOSITE_PK, natural_key=True, caller_key=True, bulk=True)
         )
-        _assert_no_mechanism(suggestion)
+        assert suggestion.mechanism is ReturningMechanism.RETURNING_INTO
+        assert suggestion.scope is ReturningScope.PER_ROW
 
 
 class TestOracleDMLReturningFallback:
