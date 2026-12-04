@@ -10,6 +10,9 @@ from rhosocial.activerecord.testsuite.feature.rules.contracts.subject import (
     ExpressionSubject,
     Root,
 )
+from rhosocial.activerecord.testsuite.feature.rules.contracts.suggestion import (
+    SuggestionSubject,
+)
 
 IMPL = "rhosocial.activerecord.backend.impl.oracle"
 PREFIX = "Oracle"
@@ -34,3 +37,33 @@ def registry() -> object:
     """Oracle's published expression table: core's kinds plus its own."""
     module = importlib.import_module(f"{IMPL}.expression_registry")
     return module.ORACLE_EXPRESSION_REGISTRY
+
+
+SUGGESTION_BASELINE = {
+    "SUG-01": frozenset(
+        {
+            "create_table_layout_suggestion.py::state=actions",
+            "function_suggestion.py::state=actions",
+        }
+    ),
+    "SUG-08": frozenset(
+        {
+            "suggestion/column_type_suggestion.py::suggest_column_type->None",
+        }
+    ),
+}
+
+
+@pytest.fixture
+def suggestion_subject() -> SuggestionSubject:
+    """This backend's suggestion tree, described by its own package."""
+    suggestion = importlib.import_module(f"{IMPL}.suggestion")
+    backend = impl_root_of(suggestion)
+    label = IMPL.rsplit(".", 1)[-1]
+    return SuggestionSubject(label=label, roots=(Root(label, backend, IMPL),))
+
+
+@pytest.fixture
+def suggestion_baseline():
+    """This backend's pinned suggestion-shape violations."""
+    return SUGGESTION_BASELINE
