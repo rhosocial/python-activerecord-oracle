@@ -12,7 +12,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from rhosocial.activerecord.backend.suggestion import PartitionBuildSuggestion
+from rhosocial.activerecord.backend.suggestion import (
+    PartitionBuildSuggestion,
+    partition_property_reports,
+)
 
 from ....expression.bases import BaseExpression
 from ..expression.query_parts.partition import (
@@ -37,6 +40,12 @@ if TYPE_CHECKING:  # pragma: no cover
 
 __all__ = ["OraclePartitionBuildSuggestionMixin"]
 
+_REQUESTED = ("strategy", "keys", "definitions")
+_REFERENCE_REASONS = {
+    "keys": "reference partitioning takes no key columns",
+    "definitions": "reference partitions inherit their definitions from the parent",
+}
+
 
 class OraclePartitionBuildSuggestionMixin(OraclePartitionSuggestionBase):
     """Suggest the inline ``PARTITION BY`` clause for Oracle CREATE TABLE."""
@@ -49,7 +58,20 @@ class OraclePartitionBuildSuggestionMixin(OraclePartitionSuggestionBase):
         """Suggest the inline ``PARTITION BY`` clause for CREATE TABLE."""
         word = _word(strategy)
         if word not in _ALL_STRATEGIES:
-            return PartitionBuildSuggestion(False)
+            reason = f"Oracle has no partition-by {word or '<empty>'} strategy"
+            return PartitionBuildSuggestion(
+                False,
+                reason=reason,
+                property_reports=partition_property_reports(
+                    _REQUESTED,
+                    (),
+                    {
+                        "strategy": reason,
+                        "keys": "keys were not examined: the strategy is unknown",
+                        "definitions": "definitions were not examined: the strategy is unknown",
+                    },
+                ),
+            )
 
         subpartition_by = self._suggestion_subpartition_by(plan)
         if word == _REFERENCE:
@@ -59,8 +81,23 @@ class OraclePartitionBuildSuggestionMixin(OraclePartitionSuggestionBase):
                 or not isinstance(constraint, str)
                 or not constraint.strip()
             ):
-                return PartitionBuildSuggestion(False)
-            return PartitionBuildSuggestion((OracleReferencePartitionClause(self, constraint),))
+                if not self.supports_reference_partitioning():
+                    reason = "this Oracle version does not support reference partitioning"
+                else:
+                    reason = "reference partitioning requires an fk_constraint name"
+                return PartitionBuildSuggestion(
+                    False,
+                    reason=reason,
+                    property_reports=partition_property_reports(
+                        _REQUESTED, ("strategy",), _REFERENCE_REASONS
+                    ),
+                )
+            return PartitionBuildSuggestion(
+                (OracleReferencePartitionClause(self, constraint),),
+                property_reports=partition_property_reports(
+                    _REQUESTED, ("strategy",), _REFERENCE_REASONS
+                ),
+            )
 
         keys = self._suggestion_keys(plan)
         definitions = self._suggestion_definitions(plan)
@@ -74,27 +111,98 @@ class OraclePartitionBuildSuggestionMixin(OraclePartitionSuggestionBase):
                 or not isinstance(interval, BaseExpression)
                 or not definitions
             ):
-                return PartitionBuildSuggestion(False)
+                honoured = ["strategy"]
+                reasons = {}
+                if keys and len(keys) == 1:
+                    honoured.append("keys")
+                else:
+                    reasons["keys"] = "interval partitioning requires exactly one key column"
+                if definitions:
+                    honoured.append("definitions")
+                else:
+                    reasons["definitions"] = (
+                        "interval partitioning requires at least one partition definition"
+                    )
+                if not self.supports_interval_partitioning():
+                    reason = "this Oracle version does not support interval partitioning"
+                elif not isinstance(interval, BaseExpression):
+                    reason = "interval partitioning requires an INTERVAL expression"
+                elif not definitions:
+                    reason = "interval partitioning requires at least one partition definition"
+                else:
+                    reason = "interval partitioning requires exactly one key column"
+                return PartitionBuildSuggestion(
+                    False,
+                    reason=reason,
+                    property_reports=partition_property_reports(_REQUESTED, honoured, reasons),
+                )
             return PartitionBuildSuggestion(
                 (
                     OracleIntervalPartitionClause(
                         self, keys, interval=interval, partitions=definitions
                     ),
-                )
+                ),
+                property_reports=partition_property_reports(_REQUESTED, _REQUESTED),
             )
 
         if not keys or not self.supports_table_partitioning():
-            return PartitionBuildSuggestion(False)
+            honoured = ["strategy"]
+            reasons = {}
+            if keys:
+                honoured.append("keys")
+            else:
+                reasons["keys"] = "table partitioning requires at least one key column"
+            if definitions:
+                honoured.append("definitions")
+            else:
+                reasons["definitions"] = "no partition definitions were supplied"
+            if not keys:
+                reason = "table partitioning requires at least one key column"
+            else:
+                reason = "this Oracle version does not support table partitioning"
+            return PartitionBuildSuggestion(
+                False,
+                reason=reason,
+                property_reports=partition_property_reports(_REQUESTED, honoured, reasons),
+            )
 
         if word == _RANGE:
             if not definitions or not self.supports_range_table_partitioning():
-                return PartitionBuildSuggestion(False)
+                if not definitions:
+                    reason = "range partitioning requires at least one partition definition"
+                else:
+                    reason = "this Oracle version does not support range partitioning"
+                honoured = ["strategy", "keys"]
+                reasons = {}
+                if definitions:
+                    honoured.append("definitions")
+                else:
+                    reasons["definitions"] = reason
+                return PartitionBuildSuggestion(
+                    False,
+                    reason=reason,
+                    property_reports=partition_property_reports(_REQUESTED, honoured, reasons),
+                )
             clause = OraclePartitionByRange(
                 self, keys, partitions=definitions, subpartition_by=subpartition_by
             )
         elif word == "LIST":
             if not definitions or not self.supports_list_table_partitioning():
-                return PartitionBuildSuggestion(False)
+                if not definitions:
+                    reason = "list partitioning requires at least one partition definition"
+                else:
+                    reason = "this Oracle version does not support list partitioning"
+                honoured = ["strategy", "keys"]
+                reasons = {}
+                if definitions:
+                    honoured.append("definitions")
+                else:
+                    reasons["definitions"] = reason
+                return PartitionBuildSuggestion(
+                    False,
+                    reason=reason,
+                    property_reports=partition_property_reports(_REQUESTED, honoured, reasons),
+                )
             clause = OraclePartitionByList(
                 self, keys, partitions=definitions, subpartition_by=subpartition_by
             )
@@ -103,11 +211,39 @@ class OraclePartitionBuildSuggestionMixin(OraclePartitionSuggestionBase):
             if count is not None and (
                 isinstance(count, bool) or not isinstance(count, int) or count <= 0
             ):
-                return PartitionBuildSuggestion(False)
+                honoured = ["strategy", "keys"]
+                reasons = {}
+                if definitions:
+                    honoured.append("definitions")
+                else:
+                    reasons["definitions"] = "no partition definitions were supplied"
+                return PartitionBuildSuggestion(
+                    False,
+                    reason="hash partitions_count must be a positive integer",
+                    property_reports=partition_property_reports(_REQUESTED, honoured, reasons),
+                )
             if not definitions and count is None:
-                return PartitionBuildSuggestion(False)
+                return PartitionBuildSuggestion(
+                    False,
+                    reason="hash partitioning requires partition definitions or a partitions_count",
+                    property_reports=partition_property_reports(
+                        _REQUESTED,
+                        ("strategy", "keys"),
+                        {"definitions": "no partition definitions were supplied"},
+                    ),
+                )
             if not self.supports_hash_table_partitioning():
-                return PartitionBuildSuggestion(False)
+                honoured = ["strategy", "keys"]
+                reasons = {}
+                if definitions:
+                    honoured.append("definitions")
+                else:
+                    reasons["definitions"] = "no partition definitions were supplied"
+                return PartitionBuildSuggestion(
+                    False,
+                    reason="this Oracle version does not support hash partitioning",
+                    property_reports=partition_property_reports(_REQUESTED, honoured, reasons),
+                )
             clause = OraclePartitionByHash(
                 self,
                 keys,
@@ -115,4 +251,12 @@ class OraclePartitionBuildSuggestionMixin(OraclePartitionSuggestionBase):
                 partitions=definitions,
                 subpartition_by=subpartition_by,
             )
-        return PartitionBuildSuggestion((clause,))
+        if word == "HASH" and not definitions:
+            reports = partition_property_reports(
+                _REQUESTED,
+                ("strategy", "keys"),
+                {"definitions": "hash partitions were sized by partitions_count"},
+            )
+        else:
+            reports = partition_property_reports(_REQUESTED, _REQUESTED)
+        return PartitionBuildSuggestion((clause,), property_reports=reports)

@@ -10,7 +10,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from rhosocial.activerecord.backend.suggestion import PartitionTableDropSuggestion
+from rhosocial.activerecord.backend.suggestion import (
+    PartitionTableDropSuggestion,
+    partition_property_reports,
+)
 
 from ....expression import DropTableStatement
 from ._common import OraclePartitionSuggestionBase
@@ -19,6 +22,8 @@ if TYPE_CHECKING:  # pragma: no cover
     from ....expression.statements import PartitionByClause
 
 __all__ = ["OraclePartitionTableDropSuggestionMixin"]
+
+_REQUESTED = ("table",)
 
 
 class OraclePartitionTableDropSuggestionMixin(OraclePartitionSuggestionBase):
@@ -32,5 +37,13 @@ class OraclePartitionTableDropSuggestionMixin(OraclePartitionSuggestionBase):
         """Suggest dropping the whole partitioned table (not a single partition)."""
         table = self._suggestion_table(plan)
         if table is None:
-            return PartitionTableDropSuggestion(False)
-        return PartitionTableDropSuggestion((DropTableStatement(self, table),))
+            reason = "DROP TABLE requires a target table"
+            return PartitionTableDropSuggestion(
+                False,
+                reason=reason,
+                property_reports=partition_property_reports(_REQUESTED, (), {"table": reason}),
+            )
+        return PartitionTableDropSuggestion(
+            (DropTableStatement(self, table),),
+            property_reports=partition_property_reports(_REQUESTED, _REQUESTED),
+        )
