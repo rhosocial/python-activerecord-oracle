@@ -7,6 +7,10 @@ composed first on ``OracleDialect`` so no core mixin can shadow their answers.
 """
 
 from ._common import OraclePartitionSuggestionBase
+from .batch_limits_suggestion import (
+    ORACLE_IN_LIST_CEILING,
+    OracleBatchLimitsSuggestionMixin,
+)
 from .column_reorder_suggestion import OracleColumnReorderSuggestionMixin
 from .column_type_suggestion import (
     OracleColumnTypeSuggestionMixin,
@@ -42,7 +46,9 @@ from .table_index_change_suggestion import OracleTableIndexChangeSuggestionMixin
 
 __all__ = [
     "ORACLE_DATA_TYPE_SUGGESTIONS",
+    "ORACLE_IN_LIST_CEILING",
     "ORACLE_SPECIFIC_DATA_TYPE_SUGGESTIONS",
+    "OracleBatchLimitsSuggestionMixin",
     "OracleColumnReorderSuggestionMixin",
     "OracleColumnTypeSuggestionMixin",
     "OracleCreateTableLayoutSuggestionMixin",

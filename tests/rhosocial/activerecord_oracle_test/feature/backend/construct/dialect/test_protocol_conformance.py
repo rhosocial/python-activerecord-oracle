@@ -95,6 +95,7 @@ INTROSPECTION_CLAIMED_DECLINED = [
 # Both are listed here -- satisfying one without the other is a real and
 # interesting state, not an accident.
 ORACLE_PROTOCOLS = [
+    suggestion_protocols.BatchLimitsSuggestionSupport,
     suggestion_protocols.PartitionBuildSuggestionSupport,
     suggestion_protocols.PartitionTableDropSuggestionSupport,
     suggestion_protocols.PartitionTableAlterSuggestionSupport,

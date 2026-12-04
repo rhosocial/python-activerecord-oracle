@@ -125,6 +125,7 @@ from .mixins import (
     OracleExplainMixin,
 )
 from .suggestion import (
+    OracleBatchLimitsSuggestionMixin,
     OracleColumnReorderSuggestionMixin,
     OracleCreateTableLayoutSuggestionMixin,
     OracleStringConcatenationSuggestionMixin,
@@ -174,6 +175,10 @@ class OracleDialect(
     OraclePartitionTableDropSuggestionMixin,
     OracleGeneratedKeySuggestionMixin,
     OracleDMLReturningSuggestionMixin,
+    # The universal statement budget: bulk operations are sized from the
+    # pre-23ai IN-list ceiling so no operation type can overflow (see the
+    # mixin's docstring for the measured bind ceiling).
+    OracleBatchLimitsSuggestionMixin,
     # The bases below come in bundles: a backend mixin, then the core bundle
     # it stands in for. The backend's answer has to come first -- a mixin
     # placed after the class it overrides never wins -- so a new mixin goes
