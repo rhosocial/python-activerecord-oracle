@@ -4,8 +4,10 @@
 No server is needed: the dialect's own formatters render each suggestion's
 expression chain, so these tests verify both the tri-state shape and that the
 returned nodes are real Oracle statements/clauses rather than hand-built SQL.
-The final test blocks the retired maintenance modules in ``sys.modules`` to
-prove the suggestion mixin is self-contained.
+Suggestion calls now take one explicit ``PartitionRequest``; the small adapter
+below maps the legacy plan-shaped fixtures onto that request. The final test
+blocks the retired maintenance modules in ``sys.modules`` to prove the
+suggestion mixin is self-contained.
 """
 
 import dataclasses
@@ -26,6 +28,7 @@ from rhosocial.activerecord.backend.suggestion import (
     PartitionBuildSuggestion,
     PartitionDropSuggestion,
     PartitionMergeSuggestion,
+    PartitionRequest,
     PartitionRetentionSuggestion,
     PartitionSplitSuggestion,
     PartitionTableAlterSuggestion,
@@ -94,6 +97,105 @@ PROTOCOLS = (
     ("merge", PartitionMergeSuggestionSupport, PartitionMergeSuggestion),
 )
 
+# The request properties each suggestion reads. A refused answer must explain
+# itself and still account for every property the caller requested, without
+# inventing properties the caller never asked about.
+REQUESTED_PROPERTIES = {
+    "build": ("strategy", "keys", "definitions"),
+    "add": ("table", "definitions"),
+    "drop": ("table", "names"),
+    "retention": ("strategy", "cutoff", "definitions", "table"),
+    "table_drop": ("table",),
+    "table_alter": ("table", "strategy"),
+    "split": ("table", "source", "target"),
+    "merge": ("strategy",),
+}
+
+
+def _request(intent, strategy, plan=None):
+    """Build the explicit request for ``intent`` from a legacy plan fixture.
+
+    The suggestion protocols take one ``PartitionRequest`` now. This adapter
+    copies the known plan fields into the matching intent constructor and
+    narrows ``requested`` to the properties the contract assertions expect.
+    Oracle-only extras (INTERVAL's expression, REFERENCE's foreign key, a
+    split's AT boundary, a merge's two source names) ride on the request's
+    ``partitions``/``source``/``names`` fields where the generic constructor
+    has no dedicated parameter.
+    """
+    plan = plan or {}
+    requested = REQUESTED_PROPERTIES[intent]
+    if intent == "build":
+        request = PartitionRequest.for_build(
+            strategy,
+            keys=plan.get("keys", ()),
+            definitions=plan.get("definitions", ()),
+            count=plan.get("partitions_count"),
+            requested=requested,
+        )
+        if "interval" in plan:
+            request = dataclasses.replace(request, partitions=(plan["interval"],))
+        if "fk_constraint" in plan:
+            request = dataclasses.replace(request, source=plan["fk_constraint"])
+        return request
+    if intent == "add":
+        return PartitionRequest.for_add(
+            strategy,
+            table=plan.get("table"),
+            definitions=plan.get("definitions", ()),
+            requested=requested,
+        )
+    if intent == "drop":
+        return PartitionRequest.for_drop(
+            strategy,
+            table=plan.get("table"),
+            names=plan.get("names", ()),
+            requested=requested,
+        )
+    if intent == "split":
+        request = PartitionRequest.for_split(
+            strategy,
+            table=plan.get("table"),
+            source=plan.get("partition"),
+            target=plan.get("into", ()),
+            requested=requested,
+        )
+        if "at_values" in plan:
+            request = dataclasses.replace(request, partitions=tuple(plan["at_values"]))
+        return request
+    if intent == "merge":
+        request = PartitionRequest.for_merge(
+            strategy,
+            table=plan.get("table"),
+            target=plan.get("into", ()),
+            requested=requested,
+        )
+        if "names" in plan:
+            request = dataclasses.replace(request, names=tuple(plan["names"]))
+        return request
+    if intent == "retention":
+        return PartitionRequest.for_retention(
+            strategy,
+            table=plan.get("table"),
+            definitions=plan.get("definitions", ()),
+            cutoff=plan.get("cutoff"),
+            requested=requested,
+        )
+    if intent == "table_alter":
+        return PartitionRequest.for_table_alter(
+            strategy,
+            table=plan.get("table"),
+            count=plan.get("count", plan.get("partitions_count")),
+            requested=requested,
+        )
+    if intent == "table_drop":
+        return PartitionRequest.for_table_drop(
+            strategy,
+            table=plan.get("table"),
+            requested=requested,
+        )
+    raise AssertionError(f"unknown partition suggestion intent: {intent!r}")
+
 
 @pytest.fixture
 def dialect():
@@ -130,7 +232,7 @@ def test_dialect_satisfies_all_eight_protocols(dialect):
 def test_suggestion_values_are_frozen_dataclasses(dialect):
     for name, _protocol, cls in PROTOCOLS:
         suggestion = getattr(dialect, f"suggest_partition_{name}")(
-            _strategy(dialect, "RANGE"), None
+            _request(name, _strategy(dialect, "RANGE"))
         )
         assert isinstance(suggestion, cls)
         assert dataclasses.is_dataclass(suggestion)
@@ -151,60 +253,82 @@ def test_build_returns_real_partition_by_clauses(dialect):
     )
     for strategy, extra, clause_class in cases:
         plan = {"keys": [Column(dialect, "ID")], **extra}
-        suggestion = dialect.suggest_partition_build(strategy, plan)
+        suggestion = dialect.suggest_partition_build(_request("build", strategy, plan))
         assert len(suggestion.operations) == 1
         assert isinstance(suggestion.operations[0], clause_class)
         assert "PARTITION BY" in _sql(suggestion.operations)
 
     interval = dialect.suggest_partition_build(
-        _strategy(dialect, "INTERVAL"),
-        {
-            "keys": [Column(dialect, "CREATED_AT")],
-            "interval": numtoyminterval(dialect, 1, "MONTH"),
-            "definitions": [_range(dialect, "P1", 100)],
-        },
+        _request(
+            "build",
+            _strategy(dialect, "INTERVAL"),
+            {
+                "keys": [Column(dialect, "CREATED_AT")],
+                "interval": numtoyminterval(dialect, 1, "MONTH"),
+                "definitions": [_range(dialect, "P1", 100)],
+            },
+        )
     )
     assert isinstance(interval.operations[0], OracleIntervalPartitionClause)
     assert "INTERVAL (" in _sql(interval.operations)
 
     reference = dialect.suggest_partition_build(
-        _strategy(dialect, "REFERENCE"), {"fk_constraint": "FK_PARENT"}
+        _request("build", _strategy(dialect, "REFERENCE"), {"fk_constraint": "FK_PARENT"})
     )
     assert isinstance(reference.operations[0], OracleReferencePartitionClause)
     assert "PARTITION BY REFERENCE" in _sql(reference.operations)
 
 
 def test_build_declines_unknown_or_incomplete_plan(dialect):
-    assert dialect.suggest_partition_build("SPATIAL", {}).operations is False
-    assert dialect.suggest_partition_build(_strategy(dialect, "RANGE"), {}).operations is False
+    assert dialect.suggest_partition_build(_request("build", "SPATIAL")).operations is False
+    assert (
+        dialect.suggest_partition_build(_request("build", _strategy(dialect, "RANGE"))).operations
+        is False
+    )
     assert (
         dialect.suggest_partition_build(
-            _strategy(dialect, "INTERVAL"), {"keys": [Column(dialect, "C")]}
+            _request(
+                "build",
+                _strategy(dialect, "INTERVAL"),
+                {"keys": [Column(dialect, "C")]},
+            )
         ).operations
         is False
     )
-    assert dialect.suggest_partition_build(_strategy(dialect, "REFERENCE"), {}).operations is False
+    assert (
+        dialect.suggest_partition_build(
+            _request("build", _strategy(dialect, "REFERENCE"))
+        ).operations
+        is False
+    )
 
 
 def test_table_drop_is_drop_table_statement(dialect):
-    suggestion = dialect.suggest_partition_table_drop(_strategy(dialect, "RANGE"), {"table": "T"})
+    suggestion = dialect.suggest_partition_table_drop(
+        _request("table_drop", _strategy(dialect, "RANGE"), {"table": "T"})
+    )
     assert len(suggestion.operations) == 1
     assert isinstance(suggestion.operations[0], DropTableStatement)
     assert _sql(suggestion.operations).upper().startswith("DROP TABLE")
-    assert dialect.suggest_partition_table_drop(_strategy(dialect, "RANGE"), {}).operations is False
+    assert (
+        dialect.suggest_partition_table_drop(
+            _request("table_drop", _strategy(dialect, "RANGE"))
+        ).operations
+        is False
+    )
 
 
 def test_table_alter_coalesces_hash_and_declines_the_rest(dialect):
     """HASH is the one strategy Oracle can shrink in place."""
     suggestion = dialect.suggest_partition_table_alter(
-        _strategy(dialect, "HASH"), {"table": "BUCKETS"}
+        _request("table_alter", _strategy(dialect, "HASH"), {"table": "BUCKETS"})
     )
     assert len(suggestion.operations) == 1
     assert isinstance(suggestion.operations[0], OracleCoalescePartitionExpression)
     assert _sql(suggestion.operations) == 'ALTER TABLE "BUCKETS" COALESCE PARTITION'
 
     single = dialect.suggest_partition_table_alter(
-        _strategy(dialect, "HASH"), {"table": "BUCKETS", "count": 1}
+        _request("table_alter", _strategy(dialect, "HASH"), {"table": "BUCKETS", "count": 1})
     )
     assert _sql(single.operations) == 'ALTER TABLE "BUCKETS" COALESCE PARTITION'
 
@@ -213,7 +337,9 @@ def test_table_alter_coalesces_hash_and_declines_the_rest(dialect):
     for count in (2, 0, -1, 1.5, "2", True):
         assert (
             dialect.suggest_partition_table_alter(
-                _strategy(dialect, "HASH"), {"table": "BUCKETS", "count": count}
+                _request(
+                    "table_alter", _strategy(dialect, "HASH"), {"table": "BUCKETS", "count": count}
+                )
             ).operations
             is False
         )
@@ -221,34 +347,44 @@ def test_table_alter_coalesces_hash_and_declines_the_rest(dialect):
     for word in ("RANGE", "LIST", "INTERVAL", "REFERENCE"):
         assert (
             dialect.suggest_partition_table_alter(
-                _strategy(dialect, word), {"table": "BUCKETS"}
+                _request("table_alter", _strategy(dialect, word), {"table": "BUCKETS"})
             ).operations
             is False
         )
 
     old = OracleDialect(version=(10, 0, 0))
     assert (
-        old.suggest_partition_table_alter(_strategy(old, "HASH"), {"table": "BUCKETS"}).operations
+        old.suggest_partition_table_alter(
+            _request("table_alter", _strategy(old, "HASH"), {"table": "BUCKETS"})
+        ).operations
         is False
     )
 
 
 def test_add_returns_one_add_partition_per_definition(dialect):
     suggestion = dialect.suggest_partition_add(
-        _strategy(dialect, "RANGE"),
-        {"table": "T", "definitions": [_range(dialect, "P1", 100), _range(dialect, "P2", 200)]},
+        _request(
+            "add",
+            _strategy(dialect, "RANGE"),
+            {"table": "T", "definitions": [_range(dialect, "P1", 100), _range(dialect, "P2", 200)]},
+        )
     )
     assert len(suggestion.operations) == 2
     assert all(isinstance(op, OracleAddPartitionStatement) for op in suggestion.operations)
     assert "ADD PARTITION" in _sql(suggestion.operations)
     assert (
-        dialect.suggest_partition_add(_strategy(dialect, "RANGE"), {"table": "T"}).operations
+        dialect.suggest_partition_add(
+            _request("add", _strategy(dialect, "RANGE"), {"table": "T"})
+        ).operations
         is False
     )
     assert (
         dialect.suggest_partition_add(
-            _strategy(dialect, "REFERENCE"),
-            {"table": "T", "definitions": [_range(dialect, "P1", 100)]},
+            _request(
+                "add",
+                _strategy(dialect, "REFERENCE"),
+                {"table": "T", "definitions": [_range(dialect, "P1", 100)]},
+            )
         ).operations
         is False
     )
@@ -256,17 +392,19 @@ def test_add_returns_one_add_partition_per_definition(dialect):
 
 def test_drop_by_name_and_tri_state(dialect):
     suggestion = dialect.suggest_partition_drop(
-        _strategy(dialect, "RANGE"), {"table": "T", "names": ["P0", "P1"]}
+        _request("drop", _strategy(dialect, "RANGE"), {"table": "T", "names": ["P0", "P1"]})
     )
     assert all(isinstance(op, OracleDropPartitionStatement) for op in suggestion.operations)
     assert "DROP PARTITION" in _sql(suggestion.operations)
     assert (
-        dialect.suggest_partition_drop(_strategy(dialect, "RANGE"), {"table": "T"}).operations
+        dialect.suggest_partition_drop(
+            _request("drop", _strategy(dialect, "RANGE"), {"table": "T"})
+        ).operations
         is None
     )
     assert (
         dialect.suggest_partition_drop(
-            _strategy(dialect, "REFERENCE"), {"table": "T", "names": ["P0"]}
+            _request("drop", _strategy(dialect, "REFERENCE"), {"table": "T", "names": ["P0"]})
         ).operations
         is False
     )
@@ -274,37 +412,47 @@ def test_drop_by_name_and_tri_state(dialect):
 
 def test_split_returns_a_real_split_statement(dialect):
     suggestion = dialect.suggest_partition_split(
-        _strategy(dialect, "RANGE"),
-        {
-            "table": "T",
-            "partition": "P0",
-            "at_values": [OraclePartitionValue(dialect, 150)],
-            "into": [_range(dialect, "P0", 150), _range(dialect, "P1", 200)],
-        },
+        _request(
+            "split",
+            _strategy(dialect, "RANGE"),
+            {
+                "table": "T",
+                "partition": "P0",
+                "at_values": [OraclePartitionValue(dialect, 150)],
+                "into": [_range(dialect, "P0", 150), _range(dialect, "P1", 200)],
+            },
+        )
     )
     assert len(suggestion.operations) == 1
     assert isinstance(suggestion.operations[0], OracleSplitPartitionStatement)
     assert "SPLIT PARTITION" in _sql(suggestion.operations)
     assert (
-        dialect.suggest_partition_split(_strategy(dialect, "RANGE"), {"table": "T"}).operations
+        dialect.suggest_partition_split(
+            _request("split", _strategy(dialect, "RANGE"), {"table": "T"})
+        ).operations
         is False
     )
 
 
 def test_merge_returns_a_real_merge_statement(dialect):
     suggestion = dialect.suggest_partition_merge(
-        _strategy(dialect, "RANGE"),
-        {
-            "table": "T",
-            "names": ["P0", "P1"],
-            "into": [_range(dialect, "P01", 200)],
-        },
+        _request(
+            "merge",
+            _strategy(dialect, "RANGE"),
+            {
+                "table": "T",
+                "names": ["P0", "P1"],
+                "into": [_range(dialect, "P01", 200)],
+            },
+        )
     )
     assert len(suggestion.operations) == 1
     assert isinstance(suggestion.operations[0], OracleMergePartitionsStatement)
     assert "MERGE PARTITIONS" in _sql(suggestion.operations)
     assert (
-        dialect.suggest_partition_merge(_strategy(dialect, "RANGE"), {"table": "T"}).operations
+        dialect.suggest_partition_merge(
+            _request("merge", _strategy(dialect, "RANGE"), {"table": "T"})
+        ).operations
         is False
     )
 
@@ -316,20 +464,28 @@ def test_retention_drops_old_partitions_but_never_maxvalue(dialect):
         _maxvalue(dialect, "PMAX"),
     ]
     suggestion = dialect.suggest_partition_retention(
-        _strategy(dialect, "RANGE"),
-        {"table": "T", "definitions": definitions, "cutoff": date(2026, 2, 1)},
+        _request(
+            "retention",
+            _strategy(dialect, "RANGE"),
+            {"table": "T", "definitions": definitions, "cutoff": date(2026, 2, 1)},
+        )
     )
     assert all(isinstance(op, OracleDropPartitionStatement) for op in suggestion.operations)
     assert [op.partition_name for op in suggestion.operations] == ["P0", "P1"]
     assert "PMAX" not in _sql(suggestion.operations)
 
     nothing = dialect.suggest_partition_retention(
-        _strategy(dialect, "RANGE"),
-        {"table": "T", "definitions": definitions, "cutoff": date(2025, 1, 1)},
+        _request(
+            "retention",
+            _strategy(dialect, "RANGE"),
+            {"table": "T", "definitions": definitions, "cutoff": date(2025, 1, 1)},
+        )
     )
     assert nothing.operations is None
     assert (
-        dialect.suggest_partition_retention(_strategy(dialect, "LIST"), {"table": "T"}).operations
+        dialect.suggest_partition_retention(
+            _request("retention", _strategy(dialect, "LIST"), {"table": "T"})
+        ).operations
         is False
     )
 
@@ -347,10 +503,15 @@ def test_retention_compares_high_value_of_a_real_plan(dialect):
             maxvalue=True,
         ),
     )
-    suggestion = dialect.suggest_partition_retention(
+    request = _request(
+        "retention",
         _strategy(dialect, "RANGE"),
-        {"table": "EVENTS", "plan": plan, "cutoff": date(2026, 2, 1)},
+        {"table": "EVENTS", "cutoff": date(2026, 2, 1)},
     )
+    request = dataclasses.replace(
+        request, partitions=tuple(plan.iter_specs(through=date(2026, 2, 1)))
+    )
+    suggestion = dialect.suggest_partition_retention(request)
     names = [op.partition_name for op in suggestion.operations]
     assert "EVENTS_2026_01_01" in names
     assert "EVENTS_maxvalue" not in names
@@ -382,39 +543,39 @@ def test_suggestions_work_with_maintenance_modules_blocked(dialect, monkeypatch)
         module = importlib.import_module(f"{package.__name__}.{name}")
         importlib.reload(module)
     assert dialect.suggest_partition_build(
-        _strategy(dialect, "RANGE"),
-        {"keys": [Column(dialect, "ID")], "definitions": [_range(dialect, "P1", 1)]},
+        _request(
+            "build",
+            _strategy(dialect, "RANGE"),
+            {"keys": [Column(dialect, "ID")], "definitions": [_range(dialect, "P1", 1)]},
+        )
     ).operations
     assert dialect.suggest_partition_add(
-        _strategy(dialect, "RANGE"), {"table": "T", "definitions": [_range(dialect, "P1", 1)]}
+        _request(
+            "add",
+            _strategy(dialect, "RANGE"),
+            {"table": "T", "definitions": [_range(dialect, "P1", 1)]},
+        )
     ).operations
     assert dialect.suggest_partition_drop(
-        _strategy(dialect, "RANGE"), {"table": "T", "names": ["P1"]}
+        _request("drop", _strategy(dialect, "RANGE"), {"table": "T", "names": ["P1"]})
     ).operations
     assert (
         dialect.suggest_partition_retention(
-            _strategy(dialect, "RANGE"),
-            {"table": "T", "definitions": [_range(dialect, "P1", 1)], "cutoff": date(2026, 1, 1)},
+            _request(
+                "retention",
+                _strategy(dialect, "RANGE"),
+                {
+                    "table": "T",
+                    "definitions": [_range(dialect, "P1", 1)],
+                    "cutoff": date(2026, 1, 1),
+                },
+            )
         ).operations
         is not None
     )
 
 
 # --- refusal reasons and property reports ---------------------------------
-
-# The plan properties each suggestion actually reads. A refused answer must
-# explain itself and still account for every property the caller requested,
-# without inventing properties the caller never asked about.
-REQUESTED_PROPERTIES = {
-    "build": ("strategy", "keys", "definitions"),
-    "add": ("table", "definitions"),
-    "drop": ("table", "names"),
-    "retention": ("strategy", "cutoff", "definitions", "table"),
-    "table_drop": ("table",),
-    "table_alter": ("table", "strategy"),
-    "split": ("table", "source", "target"),
-    "merge": ("strategy",),
-}
 
 REFUSAL_CASES = (
     ("build", "SPATIAL", {}),
@@ -438,7 +599,8 @@ REFUSAL_CASES = (
 @pytest.mark.parametrize("intent,word,plan", REFUSAL_CASES)
 def test_refusals_explain_themselves_and_cover_requested_properties(dialect, intent, word, plan):
     strategy = _strategy(dialect, word)
-    suggestion = getattr(dialect, f"suggest_partition_{intent}")(strategy, plan)
+    request = _request(intent, strategy, plan)
+    suggestion = getattr(dialect, f"suggest_partition_{intent}")(request)
     assert suggestion.operations is False
     assert suggestion.reason.strip()
 
@@ -450,7 +612,7 @@ def test_refusals_explain_themselves_and_cover_requested_properties(dialect, int
     for report in reports:
         assert report.honoured or report.reason.strip()
 
-    outcome = partition_suggestion_outcome(dialect, intent, strategy, plan)
+    outcome = partition_suggestion_outcome(dialect, intent, request)
     assert outcome.state == "unsupported"
     assert outcome.reason == suggestion.reason
     assert outcome.property_reports == reports
@@ -491,7 +653,7 @@ def test_accepted_answers_report_every_requested_property(dialect):
         ),
     }
     for intent, (strategy, plan) in cases.items():
-        answer = getattr(dialect, f"suggest_partition_{intent}")(strategy, plan)
+        answer = getattr(dialect, f"suggest_partition_{intent}")(_request(intent, strategy, plan))
         assert answer.operations
         assert answer.reason == ""
         requested = REQUESTED_PROPERTIES[intent]
@@ -501,7 +663,9 @@ def test_accepted_answers_report_every_requested_property(dialect):
 
 
 def test_table_alter_refusal_names_the_rebuild_alternative(dialect):
-    answer = dialect.suggest_partition_table_alter(_strategy(dialect, "RANGE"), {"table": "T"})
+    answer = dialect.suggest_partition_table_alter(
+        _request("table_alter", _strategy(dialect, "RANGE"), {"table": "T"})
+    )
     assert answer.operations is False
     assert answer.reason.strip()
     assert answer.alternatives == ("rebuild",)
@@ -511,7 +675,11 @@ def test_successful_answers_never_report_unrequested_properties(dialect):
     # A hash build sized by partitions_count did not read named definitions, so
     # "definitions" is requested-but-not-honoured, while nothing else is added.
     answer = dialect.suggest_partition_build(
-        _strategy(dialect, "HASH"), {"keys": [Column(dialect, "ID")], "partitions_count": 4}
+        _request(
+            "build",
+            _strategy(dialect, "HASH"),
+            {"keys": [Column(dialect, "ID")], "partitions_count": 4},
+        )
     )
     assert answer.operations
     reports = answer.property_reports

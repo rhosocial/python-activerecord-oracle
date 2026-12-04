@@ -10,9 +10,10 @@ partitions have no time semantics and are declined.
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import TYPE_CHECKING, List
+from typing import List
 
 from rhosocial.activerecord.backend.suggestion import (
+    PartitionRequest,
     PartitionRetentionSuggestion,
     partition_property_reports,
 )
@@ -26,25 +27,17 @@ from ._common import (
     _bound_value,
     _comparable,
     _compare,
-    _get,
     _word,
 )
 
-if TYPE_CHECKING:  # pragma: no cover
-    from ....expression.statements import PartitionByClause
-
 __all__ = ["OraclePartitionRetentionSuggestionMixin"]
-
-_REQUESTED = ("strategy", "cutoff", "definitions", "table")
 
 
 class OraclePartitionRetentionSuggestionMixin(OraclePartitionSuggestionBase):
     """Suggest dropping RANGE/INTERVAL partitions older than a cutoff."""
 
     def suggest_partition_retention(
-        self,
-        strategy: "PartitionByClause",
-        plan: object,
+        self, request: PartitionRequest
     ) -> PartitionRetentionSuggestion:
         """Suggest DROP PARTITION for RANGE/INTERVAL partitions older than a cutoff.
 
@@ -53,7 +46,7 @@ class OraclePartitionRetentionSuggestionMixin(OraclePartitionSuggestionBase):
         end and is never a candidate. Sorted, bounded LIST/HASH partitions have
         no time semantics and are explicitly unsupported.
         """
-        word = _word(strategy)
+        word = _word(request.strategy)
         if word not in (_RANGE, _INTERVAL) or not self.supports_drop_partition():
             honoured = []
             reasons = {
@@ -75,15 +68,15 @@ class OraclePartitionRetentionSuggestionMixin(OraclePartitionSuggestionBase):
             return PartitionRetentionSuggestion(
                 False,
                 reason=reason,
-                property_reports=partition_property_reports(_REQUESTED, honoured, reasons),
+                property_reports=partition_property_reports(request.requested, honoured, reasons),
             )
-        cutoff = _get(plan, "cutoff")
+        cutoff = request.cutoff
         if not isinstance(cutoff, (date, datetime)):
             return PartitionRetentionSuggestion(
                 False,
                 reason="retention requires a date or datetime cutoff",
                 property_reports=partition_property_reports(
-                    _REQUESTED,
+                    request.requested,
                     ("strategy",),
                     {
                         "cutoff": "retention requires a date or datetime cutoff",
@@ -92,13 +85,13 @@ class OraclePartitionRetentionSuggestionMixin(OraclePartitionSuggestionBase):
                     },
                 ),
             )
-        table = self._suggestion_table(plan)
+        table = self._suggestion_table(request)
         if table is None:
             return PartitionRetentionSuggestion(
                 False,
                 reason="retention requires a target table",
                 property_reports=partition_property_reports(
-                    _REQUESTED,
+                    request.requested,
                     ("strategy", "cutoff"),
                     {
                         "definitions": "partition definitions were not examined",
@@ -107,7 +100,7 @@ class OraclePartitionRetentionSuggestionMixin(OraclePartitionSuggestionBase):
                 ),
             )
 
-        definitions = self._suggestion_definitions(plan)
+        definitions = self._suggestion_definitions(request)
         if definitions:
             definitions_honoured = True
             definitions_reason = ""
@@ -115,15 +108,15 @@ class OraclePartitionRetentionSuggestionMixin(OraclePartitionSuggestionBase):
         else:
             definitions_honoured = False
             definitions_reason = (
-                "no partition definitions were supplied; the plan's specs were used"
+                "no partition definitions were supplied; the request's partitions were used"
             )
-            specs = self._suggestion_specs(plan, through=cutoff)
-            if specs is None:
+            specs = request.partitions
+            if not specs:
                 return PartitionRetentionSuggestion(
                     False,
                     reason="retention could not read partition definitions from the plan",
                     property_reports=partition_property_reports(
-                        _REQUESTED,
+                        request.requested,
                         ("strategy", "cutoff", "table"),
                         {"definitions": "retention could not read partition definitions"},
                     ),
@@ -148,7 +141,7 @@ class OraclePartitionRetentionSuggestionMixin(OraclePartitionSuggestionBase):
             return PartitionRetentionSuggestion(
                 False,
                 reason="partition bound values could not be compared with the cutoff",
-                property_reports=partition_property_reports(_REQUESTED, honoured, reasons),
+                property_reports=partition_property_reports(request.requested, honoured, reasons),
             )
 
         honoured = ["strategy", "cutoff", "table"]
@@ -157,7 +150,7 @@ class OraclePartitionRetentionSuggestionMixin(OraclePartitionSuggestionBase):
             honoured.append("definitions")
         else:
             reasons["definitions"] = definitions_reason
-        reports = partition_property_reports(_REQUESTED, honoured, reasons)
+        reports = partition_property_reports(request.requested, honoured, reasons)
         if not candidates:
             return PartitionRetentionSuggestion(None, property_reports=reports)
         return PartitionRetentionSuggestion(

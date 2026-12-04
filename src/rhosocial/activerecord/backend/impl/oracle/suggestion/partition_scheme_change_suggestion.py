@@ -19,7 +19,10 @@ RU 28 / 23ai (see ``mixins/if_exists.py``), so no rebuild DDL is fabricated.
 
 from __future__ import annotations
 
-from rhosocial.activerecord.backend.suggestion import PartitionSchemeChangeSuggestion
+from rhosocial.activerecord.backend.suggestion import (
+    PartitionRequest,
+    PartitionSchemeChangeSuggestion,
+)
 
 from ._change_common import answer, projection_params
 
@@ -91,7 +94,12 @@ class OraclePartitionSchemeChangeSuggestionMixin:
                 # removes one partition. Reuse the existing table-alter
                 # suggestion so capability gating and SQL stay in one place.
                 altered = self.suggest_partition_table_alter(
-                    _HASH, {"table": point.table_name, "count": 1}
+                    PartitionRequest.for_table_alter(
+                        _HASH,
+                        table=point.table_name,
+                        count=1,
+                        requested=("table", "strategy"),
+                    )
                 )
                 return answer(point, altered.operations)
             # Any other HASH count change (grow, or shrink by more than one)

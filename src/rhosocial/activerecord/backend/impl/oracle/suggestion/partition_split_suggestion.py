@@ -1,41 +1,52 @@
 # src/rhosocial/activerecord/backend/impl/oracle/suggestion/partition_split_suggestion.py
 """Oracle's partition split suggestion.
 
-Suggests Oracle's real ``SPLIT PARTITION`` chain when the plan names a partition,
-the ``AT`` boundary values and the two replacement definitions, subject to the
-dialect's capability probe. REFERENCE partitions are declined.
+Suggests Oracle's real ``SPLIT PARTITION`` chain when the request names a
+partition, supplies the two replacement definitions, subject to the dialect's
+capability probe. The ``AT`` boundary is the first replacement's upper bound,
+unless the request carries explicit boundary values in ``partitions``.
+REFERENCE partitions are declined.
 """
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import Optional
 
 from rhosocial.activerecord.backend.suggestion import (
+    PartitionRequest,
     PartitionSplitSuggestion,
     partition_property_reports,
 )
 
 from ..expression.operators.partition_lifecycle import OracleSplitPartitionStatement
-from ._common import _REFERENCE, OraclePartitionSuggestionBase, _get, _word
-
-if TYPE_CHECKING:  # pragma: no cover
-    from ....expression.statements import PartitionByClause
+from ._common import _REFERENCE, OraclePartitionSuggestionBase, _word
 
 __all__ = ["OraclePartitionSplitSuggestionMixin"]
 
-_REQUESTED = ("table", "source", "target")
+
+def _at_values(request: PartitionRequest) -> Optional[list]:
+    """Boundary value(s) at which to split, or ``None`` when unreadable.
+
+    A request may carry explicit boundaries in ``partitions`` (the same bucket a
+    legacy plan used for its ``at_values``). Failing that, the split point is
+    the upper bound of the first replacement definition, which is exactly what
+    Oracle's ``AT (...)`` clause names.
+    """
+    if request.partitions:
+        return list(request.partitions)
+    if len(request.target) != 2:
+        return None
+    first = request.target[0]
+    bounds = getattr(first, "less_than", None) or getattr(first, "in_values", None)
+    return list(bounds) if bounds else None
 
 
 class OraclePartitionSplitSuggestionMixin(OraclePartitionSuggestionBase):
     """Suggest ``SPLIT PARTITION`` -- Oracle's split mechanism."""
 
-    def suggest_partition_split(
-        self,
-        strategy: "PartitionByClause",
-        plan: object,
-    ) -> PartitionSplitSuggestion:
+    def suggest_partition_split(self, request: PartitionRequest) -> PartitionSplitSuggestion:
         """Suggest ``SPLIT PARTITION`` -- Oracle's split mechanism."""
-        table = self._suggestion_table(plan)
+        table = self._suggestion_table(request)
         if table is None or not self.supports_split_partition():
             if table is None:
                 reason = "SPLIT PARTITION requires a target table"
@@ -51,14 +62,14 @@ class OraclePartitionSplitSuggestionMixin(OraclePartitionSuggestionBase):
             return PartitionSplitSuggestion(
                 False,
                 reason=reason,
-                property_reports=partition_property_reports(_REQUESTED, honoured, reasons),
+                property_reports=partition_property_reports(request.requested, honoured, reasons),
             )
-        if _word(strategy) == _REFERENCE:
+        if _word(request.strategy) == _REFERENCE:
             return PartitionSplitSuggestion(
                 False,
                 reason="reference partitions are managed through their parent and cannot be split",
                 property_reports=partition_property_reports(
-                    _REQUESTED,
+                    request.requested,
                     ("table",),
                     {
                         "source": "reference partitions cannot be split directly",
@@ -66,9 +77,9 @@ class OraclePartitionSplitSuggestionMixin(OraclePartitionSuggestionBase):
                     },
                 ),
             )
-        partition = _get(plan, "partition")
-        at_values = _get(plan, "at_values")
-        into = self._suggestion_definitions(plan, "into")
+        partition = request.source
+        at_values = _at_values(request)
+        into = self._suggestion_definitions(request, "target")
         if not partition or not at_values or not into or len(into) != 2:
             honoured = ["table"]
             reasons = {}
@@ -93,11 +104,9 @@ class OraclePartitionSplitSuggestionMixin(OraclePartitionSuggestionBase):
             return PartitionSplitSuggestion(
                 False,
                 reason=reason,
-                property_reports=partition_property_reports(_REQUESTED, honoured, reasons),
+                property_reports=partition_property_reports(request.requested, honoured, reasons),
             )
-        if not isinstance(at_values, (list, tuple)):
-            at_values = [at_values]
         return PartitionSplitSuggestion(
             (OracleSplitPartitionStatement(self, table, str(partition), at_values, into),),
-            property_reports=partition_property_reports(_REQUESTED, _REQUESTED),
+            property_reports=partition_property_reports(request.requested, request.requested),
         )

@@ -8,34 +8,24 @@ set answers ``None`` (nothing needs doing).
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from rhosocial.activerecord.backend.suggestion import (
     PartitionDropSuggestion,
+    PartitionRequest,
     partition_property_reports,
 )
 
 from ..expression.operators.partition_lifecycle import OracleDropPartitionStatement
-from ._common import _REFERENCE, OraclePartitionSuggestionBase, _get, _word
-
-if TYPE_CHECKING:  # pragma: no cover
-    from ....expression.statements import PartitionByClause
+from ._common import _REFERENCE, OraclePartitionSuggestionBase, _word
 
 __all__ = ["OraclePartitionDropSuggestionMixin"]
-
-_REQUESTED = ("table", "names")
 
 
 class OraclePartitionDropSuggestionMixin(OraclePartitionSuggestionBase):
     """Suggest ``DROP PARTITION`` for named Oracle partitions."""
 
-    def suggest_partition_drop(
-        self,
-        strategy: "PartitionByClause",
-        plan: object,
-    ) -> PartitionDropSuggestion:
+    def suggest_partition_drop(self, request: PartitionRequest) -> PartitionDropSuggestion:
         """Suggest ``DROP PARTITION <name>`` for one or more named partitions."""
-        table = self._suggestion_table(plan)
+        table = self._suggestion_table(request)
         if table is None or not self.supports_drop_partition():
             if table is None:
                 reason = "DROP PARTITION requires a target table"
@@ -48,27 +38,26 @@ class OraclePartitionDropSuggestionMixin(OraclePartitionSuggestionBase):
             return PartitionDropSuggestion(
                 False,
                 reason=reason,
-                property_reports=partition_property_reports(_REQUESTED, honoured, reasons),
+                property_reports=partition_property_reports(request.requested, honoured, reasons),
             )
-        if _word(strategy) == _REFERENCE:
+        if _word(request.strategy) == _REFERENCE:
             return PartitionDropSuggestion(
                 False,
                 reason="reference partitions are managed through their parent and cannot be dropped",
                 property_reports=partition_property_reports(
-                    _REQUESTED,
+                    request.requested,
                     ("table",),
                     {"names": "reference partitions cannot be dropped directly"},
                 ),
             )
-        raw = _get(plan, "names")
-        if raw is None:
-            single = _get(plan, "partition")
-            raw = [single] if single else None
+        raw = list(request.names)
+        if not raw and request.source:
+            raw = [request.source]
         if not raw:
             return PartitionDropSuggestion(
                 None,
                 property_reports=partition_property_reports(
-                    _REQUESTED,
+                    request.requested,
                     ("table",),
                     {"names": "no partition names were supplied"},
                 ),
@@ -80,7 +69,7 @@ class OraclePartitionDropSuggestionMixin(OraclePartitionSuggestionBase):
                 False,
                 reason="partition names must be an iterable of names",
                 property_reports=partition_property_reports(
-                    _REQUESTED,
+                    request.requested,
                     ("table",),
                     {"names": "partition names must be an iterable of names"},
                 ),
@@ -89,12 +78,12 @@ class OraclePartitionDropSuggestionMixin(OraclePartitionSuggestionBase):
             return PartitionDropSuggestion(
                 None,
                 property_reports=partition_property_reports(
-                    _REQUESTED,
+                    request.requested,
                     ("table",),
                     {"names": "no non-empty partition names were supplied"},
                 ),
             )
         return PartitionDropSuggestion(
             tuple(OracleDropPartitionStatement(self, table, name) for name in names),
-            property_reports=partition_property_reports(_REQUESTED, _REQUESTED),
+            property_reports=partition_property_reports(request.requested, request.requested),
         )

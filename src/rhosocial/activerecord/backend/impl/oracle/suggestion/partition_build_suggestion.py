@@ -3,17 +3,18 @@
 
 Suggests the inline ``PARTITION BY`` clause for CREATE TABLE across Oracle's
 five strategies (RANGE / LIST / HASH / INTERVAL / REFERENCE). A real clause node
-is returned when the plan supplies a usable key/definition set and the dialect's
-capability probes allow it; otherwise the explicit "unsupported" state
+is returned when the request supplies a usable key/definition set and the
+dialect's capability probes allow it; otherwise the explicit "unsupported" state
 (``False``).
 """
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import Optional
 
 from rhosocial.activerecord.backend.suggestion import (
     PartitionBuildSuggestion,
+    PartitionRequest,
     partition_property_reports,
 )
 
@@ -31,39 +32,42 @@ from ._common import (
     _RANGE,
     _REFERENCE,
     OraclePartitionSuggestionBase,
-    _get,
     _word,
 )
 
-if TYPE_CHECKING:  # pragma: no cover
-    from ....expression.statements import PartitionByClause
-
 __all__ = ["OraclePartitionBuildSuggestionMixin"]
 
-_REQUESTED = ("strategy", "keys", "definitions")
 _REFERENCE_REASONS = {
     "keys": "reference partitioning takes no key columns",
     "definitions": "reference partitions inherit their definitions from the parent",
 }
 
 
+def _interval_expression(request: PartitionRequest) -> Optional[BaseExpression]:
+    """Return the INTERVAL expression carried by the request, if any.
+
+    ``PartitionRequest`` has no dedicated interval field; an INTERVAL build
+    carries the one expression it needs as the request's extra partition entry.
+    """
+    for candidate in request.partitions:
+        if isinstance(candidate, BaseExpression):
+            return candidate
+    return None
+
+
 class OraclePartitionBuildSuggestionMixin(OraclePartitionSuggestionBase):
     """Suggest the inline ``PARTITION BY`` clause for Oracle CREATE TABLE."""
 
-    def suggest_partition_build(
-        self,
-        strategy: "PartitionByClause",
-        plan: object,
-    ) -> PartitionBuildSuggestion:
+    def suggest_partition_build(self, request: PartitionRequest) -> PartitionBuildSuggestion:
         """Suggest the inline ``PARTITION BY`` clause for CREATE TABLE."""
-        word = _word(strategy)
+        word = _word(request.strategy)
         if word not in _ALL_STRATEGIES:
             reason = f"Oracle has no partition-by {word or '<empty>'} strategy"
             return PartitionBuildSuggestion(
                 False,
                 reason=reason,
                 property_reports=partition_property_reports(
-                    _REQUESTED,
+                    request.requested,
                     (),
                     {
                         "strategy": reason,
@@ -73,9 +77,9 @@ class OraclePartitionBuildSuggestionMixin(OraclePartitionSuggestionBase):
                 ),
             )
 
-        subpartition_by = self._suggestion_subpartition_by(plan)
+        subpartition_by = self._suggestion_subpartition_by(request)
         if word == _REFERENCE:
-            constraint = _get(plan, "fk_constraint")
+            constraint = request.source
             if (
                 not self.supports_reference_partitioning()
                 or not isinstance(constraint, str)
@@ -89,21 +93,21 @@ class OraclePartitionBuildSuggestionMixin(OraclePartitionSuggestionBase):
                     False,
                     reason=reason,
                     property_reports=partition_property_reports(
-                        _REQUESTED, ("strategy",), _REFERENCE_REASONS
+                        request.requested, ("strategy",), _REFERENCE_REASONS
                     ),
                 )
             return PartitionBuildSuggestion(
                 (OracleReferencePartitionClause(self, constraint),),
                 property_reports=partition_property_reports(
-                    _REQUESTED, ("strategy",), _REFERENCE_REASONS
+                    request.requested, ("strategy",), _REFERENCE_REASONS
                 ),
             )
 
-        keys = self._suggestion_keys(plan)
-        definitions = self._suggestion_definitions(plan)
+        keys = self._suggestion_keys(request)
+        definitions = self._suggestion_definitions(request)
 
         if word == _INTERVAL:
-            interval = _get(plan, "interval")
+            interval = _interval_expression(request)
             if (
                 not self.supports_interval_partitioning()
                 or not keys
@@ -134,7 +138,9 @@ class OraclePartitionBuildSuggestionMixin(OraclePartitionSuggestionBase):
                 return PartitionBuildSuggestion(
                     False,
                     reason=reason,
-                    property_reports=partition_property_reports(_REQUESTED, honoured, reasons),
+                    property_reports=partition_property_reports(
+                        request.requested, honoured, reasons
+                    ),
                 )
             return PartitionBuildSuggestion(
                 (
@@ -142,7 +148,7 @@ class OraclePartitionBuildSuggestionMixin(OraclePartitionSuggestionBase):
                         self, keys, interval=interval, partitions=definitions
                     ),
                 ),
-                property_reports=partition_property_reports(_REQUESTED, _REQUESTED),
+                property_reports=partition_property_reports(request.requested, request.requested),
             )
 
         if not keys or not self.supports_table_partitioning():
@@ -163,7 +169,7 @@ class OraclePartitionBuildSuggestionMixin(OraclePartitionSuggestionBase):
             return PartitionBuildSuggestion(
                 False,
                 reason=reason,
-                property_reports=partition_property_reports(_REQUESTED, honoured, reasons),
+                property_reports=partition_property_reports(request.requested, honoured, reasons),
             )
 
         if word == _RANGE:
@@ -181,7 +187,9 @@ class OraclePartitionBuildSuggestionMixin(OraclePartitionSuggestionBase):
                 return PartitionBuildSuggestion(
                     False,
                     reason=reason,
-                    property_reports=partition_property_reports(_REQUESTED, honoured, reasons),
+                    property_reports=partition_property_reports(
+                        request.requested, honoured, reasons
+                    ),
                 )
             clause = OraclePartitionByRange(
                 self, keys, partitions=definitions, subpartition_by=subpartition_by
@@ -201,13 +209,15 @@ class OraclePartitionBuildSuggestionMixin(OraclePartitionSuggestionBase):
                 return PartitionBuildSuggestion(
                     False,
                     reason=reason,
-                    property_reports=partition_property_reports(_REQUESTED, honoured, reasons),
+                    property_reports=partition_property_reports(
+                        request.requested, honoured, reasons
+                    ),
                 )
             clause = OraclePartitionByList(
                 self, keys, partitions=definitions, subpartition_by=subpartition_by
             )
         else:  # HASH
-            count = _get(plan, "partitions_count")
+            count = request.count
             if count is not None and (
                 isinstance(count, bool) or not isinstance(count, int) or count <= 0
             ):
@@ -220,14 +230,16 @@ class OraclePartitionBuildSuggestionMixin(OraclePartitionSuggestionBase):
                 return PartitionBuildSuggestion(
                     False,
                     reason="hash partitions_count must be a positive integer",
-                    property_reports=partition_property_reports(_REQUESTED, honoured, reasons),
+                    property_reports=partition_property_reports(
+                        request.requested, honoured, reasons
+                    ),
                 )
             if not definitions and count is None:
                 return PartitionBuildSuggestion(
                     False,
                     reason="hash partitioning requires partition definitions or a partitions_count",
                     property_reports=partition_property_reports(
-                        _REQUESTED,
+                        request.requested,
                         ("strategy", "keys"),
                         {"definitions": "no partition definitions were supplied"},
                     ),
@@ -242,7 +254,9 @@ class OraclePartitionBuildSuggestionMixin(OraclePartitionSuggestionBase):
                 return PartitionBuildSuggestion(
                     False,
                     reason="this Oracle version does not support hash partitioning",
-                    property_reports=partition_property_reports(_REQUESTED, honoured, reasons),
+                    property_reports=partition_property_reports(
+                        request.requested, honoured, reasons
+                    ),
                 )
             clause = OraclePartitionByHash(
                 self,
@@ -253,10 +267,10 @@ class OraclePartitionBuildSuggestionMixin(OraclePartitionSuggestionBase):
             )
         if word == "HASH" and not definitions:
             reports = partition_property_reports(
-                _REQUESTED,
+                request.requested,
                 ("strategy", "keys"),
                 {"definitions": "hash partitions were sized by partitions_count"},
             )
         else:
-            reports = partition_property_reports(_REQUESTED, _REQUESTED)
+            reports = partition_property_reports(request.requested, request.requested)
         return PartitionBuildSuggestion((clause,), property_reports=reports)
