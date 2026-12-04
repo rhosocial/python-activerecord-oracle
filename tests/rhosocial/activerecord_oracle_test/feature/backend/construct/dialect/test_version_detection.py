@@ -788,6 +788,13 @@ FLIPPED_CAPABILITIES: Dict[str, Tuple[Any, str]] = {
         True,
         "DROP TRIGGER IF EXISTS: the same 19c RU 19.28 / 23ai anchors",
     ),
+    "supports_for_update": (
+        True,
+        "'SELECT ... FETCH FIRST 1 ROWS ONLY FOR UPDATE', the shape one() emits: "
+        "ORA-02014 on **21c** (21.3.0.0.0); accepted on **26ai** "
+        "(23.26.1.0.0). The row-limiting clause and FOR UPDATE may not coexist "
+        "before 23ai.",
+    ),
 }
 
 #: The rendered SQL each flipping gate produced, and now produces.

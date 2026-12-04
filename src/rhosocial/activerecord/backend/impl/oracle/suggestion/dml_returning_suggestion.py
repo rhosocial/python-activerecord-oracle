@@ -12,6 +12,18 @@ UPDATE and DELETE alike, so all three prefer it when the matching
 after the write by a key the row now has, while a DELETE must read before the
 write because the row is gone afterwards.
 
+Every follow-up shares the write's transaction (``SAME_TRANSACTION``): a read
+outside it could observe a version the write did not produce, which is not a
+read-back at all. A before-write read also takes a row lock
+(``FollowUpLock.ROW``) so another transaction cannot replace the row between the
+read and the delete. Oracle has no ``NOWAIT`` on UPDATE/DELETE, and ``FOR
+UPDATE NOWAIT`` raises ORA-00054 when the row is busy, so a locking pre-read
+uses a plain ``FOR UPDATE`` and waits instead of failing. A locked read carries
+no row limit, because Oracle rejects ``FOR UPDATE`` combined with row limiting
+(ORA-02014); the dialect reports no ``FOR UPDATE`` support before 23ai, and a
+DELETE that would need a pre-read there answers ``NONE`` rather than presenting
+an unlocked read as a stable one.
+
 The version gate is the dialect's own ``supports_returning_*``; the request
 never carries a version.
 """
@@ -24,6 +36,7 @@ from rhosocial.activerecord.backend.suggestion.definitions import (
     DMLReturningRequest,
     DMLReturningSuggestion,
     FollowUpKeySource,
+    FollowUpLock,
     FollowUpTiming,
     ObjectKind,
     ReturningColumns,
@@ -59,13 +72,10 @@ def _follow_up_plan(
     key_source: FollowUpKeySource,
     *,
     timing: FollowUpTiming,
+    lock: FollowUpLock,
 ) -> DMLReturningSuggestion:
-    """A single-row read recipe; the consistency follows the timing."""
-    consistency = (
-        ReturningConsistency.SAME_TRANSACTION
-        if timing is FollowUpTiming.BEFORE_WRITE
-        else ReturningConsistency.SAME_SESSION
-    )
+    """A single-row read recipe; the lock is decided by the caller."""
+    consistency = ReturningConsistency.SAME_TRANSACTION
     honoured = list(_REQUESTED)
     reasons = None
     if request.bulk:
@@ -80,7 +90,7 @@ def _follow_up_plan(
         value_type=ReturningValueType.ANY,
         scope=ReturningScope.SINGLE,
         consistency=consistency,
-        follow_up=follow_up_read(key_source, timing=timing, consistency=consistency),
+        follow_up=follow_up_read(key_source, timing=timing, consistency=consistency, lock=lock),
         property_reports=suggestion_property_reports(_REQUESTED, honoured, reasons),
     )
 
@@ -136,6 +146,31 @@ def _no_mechanism() -> DMLReturningSuggestion:
     )
 
 
+def _no_stable_pre_read() -> DMLReturningSuggestion:
+    """A DELETE that needs a stable pre-read on a server that cannot lock one."""
+    reason = (
+        "this Oracle release cannot take a stable row lock on the row-limiting "
+        "or composite SELECT a pre-read needs (ORA-02014), so a deleted row "
+        "cannot be read back with a guaranteed stable read"
+    )
+    return DMLReturningSuggestion(
+        writable=True,
+        mechanism=ReturningMechanism.NONE,
+        result=ReturningResult.NONE,
+        columns=ReturningColumns.NONE,
+        value_type=ReturningValueType.NONE,
+        scope=ReturningScope.NONE,
+        consistency=ReturningConsistency.NONE,
+        alternatives=(
+            "delete one row at a time and use RETURNING INTO",
+            "run on Oracle 23ai or newer where a locked follow-up read is available",
+            "delete without keep_snapshot if a frozen row is not required",
+        ),
+        reason=reason,
+        property_reports=suggestion_property_reports(_REQUESTED, _REQUESTED),
+    )
+
+
 def _insert_follow_up_key(request: DMLReturningRequest) -> Optional[FollowUpKeySource]:
     """A caller-supplied key wins over the model's declared natural key."""
     if request.caller_key:
@@ -159,13 +194,13 @@ class OracleDMLReturningSuggestionMixin:
         """Answer ``RETURNING INTO`` or a follow-up recipe per operation.
 
         A view is refused outright. A table write uses the output bind Oracle's
-        grammar provides; the driver has no array-bound ``RETURNING INTO``, and
-        a bulk DELETE is still one statement over an ``IN`` predicate, so its
-        output binds can only describe one row rather than each deleted row. A
-        bulk DELETE therefore reads the rows before the write instead of
-        claiming a per-row return it cannot fill. With no returning path, INSERT
-        and UPDATE read after the write, while DELETE reads before it, since the
-        row no longer exists afterwards.
+        grammar provides. A multi-row ``RETURNING INTO`` does not fail, but every
+        output bind comes back as one row whose columns are lists, not as one
+        row per affected row, so a bulk DELETE cannot use it to describe each
+        deleted row. A bulk DELETE therefore reads the rows before the write,
+        holding their rows with ``FOR UPDATE`` until the delete commits. With no
+        returning path, INSERT and UPDATE read after the write, while DELETE
+        reads before it, since the row no longer exists afterwards.
         """
         if request.object_kind is ObjectKind.VIEW:
             return _not_writable()
@@ -176,25 +211,49 @@ class OracleDMLReturningSuggestionMixin:
             key_source = _insert_follow_up_key(request)
             if key_source is None:
                 return _no_mechanism()
-            return _follow_up_plan(request, key_source, timing=FollowUpTiming.AFTER_WRITE)
+            return _follow_up_plan(
+                request,
+                key_source,
+                timing=FollowUpTiming.AFTER_WRITE,
+                lock=FollowUpLock.NONE,
+            )
 
         if request.operation is DMLOperation.UPDATE:
             if self.supports_returning_update():
                 return _returning_into_plan(request)
             return _follow_up_plan(
-                request, _write_follow_up_key(request), timing=FollowUpTiming.AFTER_WRITE
+                request,
+                _write_follow_up_key(request),
+                timing=FollowUpTiming.AFTER_WRITE,
+                lock=FollowUpLock.NONE,
             )
 
+        # A pre-read must hold the row until the delete commits, or another
+        # transaction can swap it in between. Core executes it without a row
+        # limit, because Oracle rejects FOR UPDATE combined with row limiting
+        # (ORA-02014); releases before 23ai report no FOR UPDATE support, so a
+        # DELETE that needs a pre-read there refuses rather than reads unlocked.
         if request.bulk:
-            # One statement over an IN predicate; RETURNING INTO's scalar
-            # output binds cannot describe every deleted row.
+            # One statement over an IN predicate. RETURNING INTO accepts the
+            # multi-row statement but folds every value into lists inside a
+            # single row; it never yields one row per deleted row.
+            if not self.supports_for_update():
+                return _no_stable_pre_read()
             return _follow_up_plan(
-                request, _write_follow_up_key(request), timing=FollowUpTiming.BEFORE_WRITE
+                request,
+                _write_follow_up_key(request),
+                timing=FollowUpTiming.BEFORE_WRITE,
+                lock=FollowUpLock.ROW,
             )
         if self.supports_returning_delete():
             return _returning_into_plan(request)
+        if not self.supports_for_update():
+            return _no_stable_pre_read()
         return _follow_up_plan(
-            request, _write_follow_up_key(request), timing=FollowUpTiming.BEFORE_WRITE
+            request,
+            _write_follow_up_key(request),
+            timing=FollowUpTiming.BEFORE_WRITE,
+            lock=FollowUpLock.ROW,
         )
 
 

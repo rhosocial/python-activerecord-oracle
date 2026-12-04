@@ -235,11 +235,16 @@ class OracleFeaturesMixin(OracleFunctionSuggestionMixin):
 
     # --- Locking ------------------------------------------------------
     def supports_for_update(self) -> bool:
-        """Oracle does support SELECT ... FOR UPDATE natively, but the
-        ActiveRecord query builder emits composite SELECT shapes (with
-        DISTINCT / GROUP BY) that Oracle rejects for FOR UPDATE
-        (ORA-02014)."""
-        return False
+        """Oracle 23ai and newer can lock a row-limiting read.
+
+        A plain single-table ``SELECT ... FOR UPDATE`` works on every supported
+        release, but the query API appends a row-limiting clause for ``one()``
+        and turns that into ``... FETCH FIRST 1 ROWS ... FOR UPDATE``. Oracle
+        18c and 21c reject this combination with ORA-02014; 23ai accepts it. The
+        dialect has one flag for the whole shape, so it reports support only
+        where the row-limiting form runs.
+        """
+        return self.version_at_least((23, 0, 0))
 
     # --- DQL: ordering / pagination -----------------------------------
     def supports_nulls_first_last(self) -> bool:

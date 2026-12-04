@@ -5,7 +5,9 @@ The suggestion is a policy value, so no server is needed: these tests check the
 table/view split, that Oracle answers ``RETURNING INTO`` for a single INSERT,
 UPDATE and DELETE, that a bulk DELETE reads before the write because one
 statement's output binds cannot describe every deleted row, and that the
-fallback follow-up recipe is operation-aware.
+fallback follow-up recipe is operation-aware. Every follow-up must share the
+write's transaction; only the DELETE pre-read takes a row lock, and a release
+that cannot lock a pre-read answers ``NONE`` instead of an unlocked read.
 """
 
 import pytest
@@ -14,6 +16,7 @@ from rhosocial.activerecord.backend.suggestion import (
     DMLReturningRequest,
     DMLReturningSuggestion,
     FollowUpKeySource,
+    FollowUpLock,
     FollowUpTiming,
     ObjectKind,
     PrimaryKeyShape,
@@ -94,11 +97,8 @@ def _assert_follow_up(
     timing: FollowUpTiming,
     bulk: bool = False,
 ) -> None:
-    consistency = (
-        ReturningConsistency.SAME_TRANSACTION
-        if timing is FollowUpTiming.BEFORE_WRITE
-        else ReturningConsistency.SAME_SESSION
-    )
+    consistency = ReturningConsistency.SAME_TRANSACTION
+    lock = FollowUpLock.ROW if timing is FollowUpTiming.BEFORE_WRITE else FollowUpLock.NONE
     assert suggestion.writable is True
     assert suggestion.mechanism is ReturningMechanism.FOLLOW_UP
     assert suggestion.result is ReturningResult.ROW
@@ -112,6 +112,7 @@ def _assert_follow_up(
     assert suggestion.follow_up.columns is ReturningColumns.ANY
     assert suggestion.follow_up.scope is ReturningScope.SINGLE
     assert suggestion.follow_up.consistency is consistency
+    assert suggestion.follow_up.lock is lock
     assert tuple(report.name for report in suggestion.property_reports) == REQUESTED
     reports = {report.name: report.honoured for report in suggestion.property_reports}
     assert reports["bulk"] is (not bulk)
@@ -283,6 +284,64 @@ class TestOracleDMLReturningDelete:
             key_source=FollowUpKeySource.WRITE_PREDICATE,
             timing=FollowUpTiming.BEFORE_WRITE,
         )
+
+
+@pytest.mark.parametrize(
+    "operation, timing, lock",
+    [
+        (DMLOperation.INSERT, FollowUpTiming.AFTER_WRITE, FollowUpLock.NONE),
+        (DMLOperation.UPDATE, FollowUpTiming.AFTER_WRITE, FollowUpLock.NONE),
+        (DMLOperation.DELETE, FollowUpTiming.BEFORE_WRITE, FollowUpLock.ROW),
+    ],
+)
+def test_a_follow_up_is_transactional_and_locks_only_the_pre_read(
+    dialect, monkeypatch, operation, timing, lock
+):
+    """Every follow-up shares the write's transaction; only a pre-read locks."""
+    monkeypatch.setattr(dialect, f"supports_returning_{operation.value}", lambda: False)
+    suggestion = dialect.suggest_dml_returning(
+        _table_request(COMPOSITE_PK, operation=operation, natural_key=True)
+    )
+    assert suggestion.mechanism is ReturningMechanism.FOLLOW_UP
+    assert suggestion.consistency is ReturningConsistency.SAME_TRANSACTION
+    assert suggestion.follow_up is not None
+    assert suggestion.follow_up.consistency is ReturningConsistency.SAME_TRANSACTION
+    assert suggestion.follow_up.timing is timing
+    assert suggestion.follow_up.lock is lock
+
+
+@pytest.mark.parametrize(
+    "version, supports",
+    [
+        ((18, 0, 0), False),
+        ((21, 0, 0), False),
+        ((23, 0, 0), True),
+        ((23, 26, 1), True),
+    ],
+)
+def test_for_update_is_gated_to_23ai(version, supports):
+    """18c/21c reject FOR UPDATE with the row-limiting read the API emits."""
+    assert OracleDialect(version=version).supports_for_update() is supports
+
+
+def test_a_pre_23_bulk_delete_refuses_a_stable_pre_read():
+    """18c/21c cannot lock the rows before a bulk delete, so they answer NONE."""
+    old_dialect = OracleDialect(version=(18, 0, 0))
+    suggestion = old_dialect.suggest_dml_returning(
+        _table_request(COMPOSITE_PK, operation=DMLOperation.DELETE, bulk=True)
+    )
+
+    assert suggestion.writable is True
+    assert suggestion.mechanism is ReturningMechanism.NONE
+    assert suggestion.result is ReturningResult.NONE
+    assert suggestion.columns is ReturningColumns.NONE
+    assert suggestion.value_type is ReturningValueType.NONE
+    assert suggestion.scope is ReturningScope.NONE
+    assert suggestion.consistency is ReturningConsistency.NONE
+    assert suggestion.follow_up is None
+    assert suggestion.reason
+    assert suggestion.alternatives
+    assert tuple(report.name for report in suggestion.property_reports) == REQUESTED
 
 
 class TestOracleDMLReturningView:

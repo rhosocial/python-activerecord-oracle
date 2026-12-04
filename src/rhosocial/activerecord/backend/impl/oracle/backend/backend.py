@@ -1406,7 +1406,10 @@ class OracleBackend(IntrospectorBackendMixin, OracleConcurrencyMixin, OracleBack
             for i, col in enumerate(returning_columns):
                 col_key = col if isinstance(col, str) else str(col)
                 value = out_vars[i].getvalue()
-                # getvalue() returns a list for batch operations, single value otherwise
+                # A multi-row statement does not fail: every output bind comes
+                # back as one list inside a single row, and a zero-row statement
+                # leaves an empty list, never the bind's initial value. A single
+                # row is a one-element list.
                 if isinstance(value, list) and len(value) == 1:
                     value = value[0]
                 # Apply column adapter if available to convert types (e.g. str -> time)
@@ -1414,10 +1417,11 @@ class OracleBackend(IntrospectorBackendMixin, OracleConcurrencyMixin, OracleBack
                     adapter, target_type = column_adapters[col_key]
                     value = adapter.from_database(value, target_type)
                 row_data[col_key] = value
-            # A RETURNING INTO output bind is filled only when the statement
-            # touched a row. When rowcount is zero the bind still holds its
-            # initial value; emitting that as a row would claim a row that was
-            # never affected.
+            # No affected row means no row to hand back. The guard uses the
+            # affected count, not the bind's contents: a zero-row statement's
+            # bind is ``[]`` and a multi-row statement's bind is a list in one
+            # row, so neither value alone says how many rows the statement
+            # touched.
             data = [row_data] if (cursor.rowcount > 0 or is_insert) else []
 
             summary_data = data if (cursor.rowcount > 0 or is_insert) else None
