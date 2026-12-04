@@ -12,14 +12,20 @@
   REFERENCE 通过外键继承父表分区、没有自己的分区键。
 - **SPLIT / MERGE 是 Oracle 独有**：`suggest_partition_split` / `suggest_partition_merge`
   返回真实的 `OracleSplitPartitionStatement` / `OracleMergePartitionsStatement`
-  （PostgreSQL / MySQL 等对这些恒为 `False`）。MERGE 需要恰好两个 `names` 与一个 `into`。
+  （PostgreSQL / MySQL 等对这些恒为 `False`）。MERGE 需要恰好两个 `names` 与一个
+  目标定义（request 的 `target`）。
 - **MAXVALUE 边界**：RANGE 用 `OraclePartitionMaxValue` 表达上限；retention 永远不淘汰
   MAXVALUE 分区（它没有有限上界）。
-- **plan 契约是 dict 或属性对象**：字段名 `table` / `keys` / `definitions` / `partition` /
-  `at_values` / `into` / `names` / `cutoff` / `interval` / `fk_constraint` 等；也接受真实的
-  `OraclePartitionPlan` / `OracleRangePolicy`（retention 的 plan 形态）。
-- **cutoff 必须是 `date`/`datetime`**：retention 不接受 ISO 字符串；INTERVAL 的 `interval`
-  是一个 `BaseExpression`，本例用 `numtoyminterval(dialect, 1, 'MONTH')` 构造的类型化函数节点传入。
+- **建议调用只接收一个 `PartitionRequest`**：用意图构造器（`for_build` / `for_add` /
+  `for_drop` / `for_split` / `for_merge` / `for_retention` / `for_table_alter` /
+  `for_table_drop`）把输入装进命名字段 `table` / `keys` / `definitions` / `names` /
+  `source` / `target` / `cutoff` / `count`。Oracle 专有输入——INTERVAL 的区间表达式、
+  REFERENCE 的外键名、SPLIT 的 `AT` 边界——分别承载在 request 的 `partitions` 与
+  `source` 上（用 `dataclasses.replace` 补字段）；真实 `OraclePartitionPlan` 的分区规格
+  经 `plan.iter_specs()` 放入 `partitions` 供 retention 比较边界。
+- **cutoff 必须是 `date`/`datetime`**：retention 不接受 ISO 字符串；INTERVAL 的区间表达式
+  是一个 `BaseExpression`（本例用 `numtoyminterval(dialect, 1, 'MONTH')` 构造的类型化函数
+  节点，承载在 request 的 `partitions` 上）。
 - **tri-state**：有真实链时返回表达式元组；无对应机制返回 `False`（如 table_alter、
   REFERENCE 的 add/drop/split/merge、未知策略）；无需操作返回 `None`（如未给名称的 drop、
   没有过期分区的 retention）。脚本对这些情形打印文字说明，而不是伪造 SQL。

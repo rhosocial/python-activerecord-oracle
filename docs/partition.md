@@ -133,15 +133,26 @@ and at most one `subpartition=` table-level strategy
 name pattern defaults to `"{parent}_{suffix}"`.
 
 The dialect answers *how* each lifecycle operation is spelled through the
-eight backend-suggestion methods. Each returns a frozen suggestion whose
-`operations` is an ordered tuple of real DDL expression nodes, `False` when
-Oracle has no mechanism for the strategy, or `None` when nothing needs doing:
+eight backend-suggestion methods. Each takes one explicit `PartitionRequest`
+(intent constructors such as `for_build` / `for_split` / `for_retention` fill
+the named fields `table` / `keys` / `definitions` / `names` / `source` /
+`target` / `cutoff` / `count`; Oracle-only inputs ride on `partitions` and
+`source`) and returns a frozen suggestion whose `operations` is an ordered
+tuple of real DDL expression nodes, `False` when Oracle has no mechanism for
+the strategy, or `None` when nothing needs doing:
+
+```python
+from rhosocial.activerecord.backend.suggestion import PartitionRequest
+
+request = PartitionRequest.for_build(strategy, keys=[...], definitions=[...])
+dialect.suggest_partition_build(request).operations
+```
 
 | Method | Oracle answer |
 |---|---|
 | `suggest_partition_build` | `PARTITION BY RANGE/LIST/HASH`, or `INTERVAL` / `REFERENCE` clause for CREATE TABLE |
 | `suggest_partition_table_drop` | `DROP TABLE` for the whole table (not one partition) |
-| `suggest_partition_table_alter` | `COALESCE PARTITION` for HASH — the only in-place shrink Oracle has, one partition per statement and with no target count; `False` for every other strategy or a count-qualified plan |
+| `suggest_partition_table_alter` | `COALESCE PARTITION` for HASH — the only in-place shrink Oracle has, one partition per statement and with no target count; `False` for every other strategy or a request that qualifies the count |
 | `suggest_partition_add` | `ALTER TABLE ... ADD PARTITION <name>` per definition; no `IF NOT EXISTS` |
 | `suggest_partition_drop` | `ALTER TABLE ... DROP PARTITION <name>` (drops its subpartitions too) |
 | `suggest_partition_split` | `ALTER TABLE ... SPLIT PARTITION ... AT (...) INTO (...)` |
