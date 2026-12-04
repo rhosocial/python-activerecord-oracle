@@ -14,7 +14,6 @@ This test ensures:
 
 import inspect
 import sys
-
 from typing import Any, Protocol
 
 if sys.version_info >= (3, 13):
@@ -27,6 +26,7 @@ from rhosocial.activerecord.backend.dialect import mixins as dialect_mixins
 from rhosocial.activerecord.backend.dialect import protocols as dialect_protocols
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.suggestion import protocols as suggestion_protocols
+
 from rhosocial.activerecord.backend.impl.oracle import dialect as oracle_dialect
 
 
@@ -178,7 +178,6 @@ ORACLE_PROTOCOLS = [
     # latter, and declares it True from 12c on.
     dialect_protocols.AutoIncrementColumnSupport,
     dialect_protocols.IdentityColumnSupport,
-    suggestion_protocols.GeneratedValueSuggestionSupport,
     dialect_protocols.ColumnAttributeSupport,
     dialect_protocols.CommentSupport,
     dialect_protocols.ConstraintSupport,

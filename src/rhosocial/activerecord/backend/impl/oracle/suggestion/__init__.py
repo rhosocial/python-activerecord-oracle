@@ -15,28 +15,27 @@ from .column_type_suggestion import (
 from .create_table_layout_suggestion import OracleCreateTableLayoutSuggestionMixin
 from .data_adapter_suggestion import OracleDataAdapterSuggestionMixin
 from .data_type_suggestion import OracleDataTypeSuggestionMixin
-from .dml_returning_suggestion import OracleDMLReturningSuggestionMixin
-from .specific_column_type_suggestion import OracleSpecificColumnTypeSuggestionMixin
-from .specific_data_adapter_suggestion import OracleSpecificDataAdapterSuggestionMixin
-from .specific_data_type_suggestion import OracleSpecificDataTypeSuggestionMixin
-from .function_suggestion import OracleFunctionSuggestionMixin
-from .general_suggestions import OracleStringConcatenationSuggestionMixin
-from .partition_scheme_change_suggestion import OraclePartitionSchemeChangeSuggestionMixin
 from .data_type_suggestions import (
     ORACLE_DATA_TYPE_SUGGESTIONS,
     ORACLE_SPECIFIC_DATA_TYPE_SUGGESTIONS,
     OracleDataTypeSuggestionsMixin,
 )
+from .dml_returning_suggestion import OracleDMLReturningSuggestionMixin
+from .function_suggestion import OracleFunctionSuggestionMixin
+from .general_suggestions import OracleStringConcatenationSuggestionMixin
 from .generated_key_suggestion import OracleGeneratedKeySuggestionMixin
-from .generated_value_suggestion import OracleGeneratedValueSuggestionMixin
 from .partition_add_suggestion import OraclePartitionAddSuggestionMixin
 from .partition_build_suggestion import OraclePartitionBuildSuggestionMixin
 from .partition_drop_suggestion import OraclePartitionDropSuggestionMixin
 from .partition_merge_suggestion import OraclePartitionMergeSuggestionMixin
 from .partition_retention_suggestion import OraclePartitionRetentionSuggestionMixin
+from .partition_scheme_change_suggestion import OraclePartitionSchemeChangeSuggestionMixin
 from .partition_split_suggestion import OraclePartitionSplitSuggestionMixin
 from .partition_table_alter_suggestion import OraclePartitionTableAlterSuggestionMixin
 from .partition_table_drop_suggestion import OraclePartitionTableDropSuggestionMixin
+from .specific_column_type_suggestion import OracleSpecificColumnTypeSuggestionMixin
+from .specific_data_adapter_suggestion import OracleSpecificDataAdapterSuggestionMixin
+from .specific_data_type_suggestion import OracleSpecificDataTypeSuggestionMixin
 from .substitute_type_suggestion import OracleSubstituteTypeSuggestionMixin
 from .table_constraint_change_suggestion import OracleTableConstraintChangeSuggestionMixin
 from .table_index_change_suggestion import OracleTableIndexChangeSuggestionMixin
@@ -57,7 +56,6 @@ __all__ = [
     "OracleSpecificDataAdapterSuggestionMixin",
     "OracleSpecificDataTypeSuggestionMixin",
     "OracleGeneratedKeySuggestionMixin",
-    "OracleGeneratedValueSuggestionMixin",
     "OraclePartitionAddSuggestionMixin",
     "OraclePartitionBuildSuggestionMixin",
     "OraclePartitionDropSuggestionMixin",

@@ -16,17 +16,30 @@ from rhosocial.activerecord.backend.suggestion.definitions.change_plan import (
     ColumnReorderSuggestion,
 )
 
-from ._change_common import answer
+from ._change_common import refuse
 
 __all__ = ["OracleColumnReorderSuggestionMixin"]
+
+# The point fields this answer reads: the target table and the live typed
+# definitions on both sides. None of them buys a column-position clause.
+_REQUESTED = ("table_name", "old_fields", "new_fields")
+_REASON = (
+    "Oracle has no clause that repositions a column: physical column order is "
+    "fixed at CREATE TABLE time, so a reorder needs a table rebuild (create the "
+    "new table in the desired order, copy the data, drop and rename)"
+)
+_ALTERNATIVES = ("rebuild the table",)
+_PROPERTY_REASONS = {
+    "table_name": "a target table does not give Oracle a column-position clause",
+    "old_fields": "the old column definitions cannot be repositioned in place",
+    "new_fields": "the new column definitions cannot be repositioned in place",
+}
 
 
 class OracleColumnReorderSuggestionMixin:
     """Decline column reorder: Oracle can only reorder by rebuilding."""
 
-    def suggest_column_reorder(
-        self, point: ColumnReorderSuggestion
-    ) -> ColumnReorderSuggestion:
+    def suggest_column_reorder(self, point: ColumnReorderSuggestion) -> ColumnReorderSuggestion:
         """Answer ``False``: a reorder needs a rebuild, which has no node here.
 
         The frozen point still carries the table name and old/new column
@@ -34,4 +47,11 @@ class OracleColumnReorderSuggestionMixin:
         "unsupported" state (``False``) tells the caller to handle this as a
         manual rebuild instead of silently skipping it as "no action".
         """
-        return answer(point, False)
+        return refuse(
+            point,
+            _REASON,
+            alternatives=_ALTERNATIVES,
+            requested=_REQUESTED,
+            honoured=(),
+            reasons=_PROPERTY_REASONS,
+        )

@@ -24,11 +24,28 @@ from rhosocial.activerecord.backend.suggestion import (
     PartitionSchemeChangeSuggestion,
 )
 
-from ._change_common import answer, projection_params
+from ._change_common import answer, projection_params, refuse
 
 __all__ = ["OraclePartitionSchemeChangeSuggestionMixin"]
 
 _HASH = "HASH"
+
+# The point fields this answer reads: the table and the live declarations on
+# both sides. Adding or removing partitioning leaves one of them absent; that
+# absence is reported rather than mistaken for a malformed declaration.
+_REQUESTED = ("table_name", "old_partition_declaration", "new_partition_declaration")
+_ALTERNATIVES = ("rebuild the table",)
+_REASON_ADD = "adding partitioning requires a table rebuild"
+_REASON_REMOVE = "removing partitioning requires a table rebuild"
+_REASON_METHOD = "changing the partitioning method requires a table rebuild"
+_REASON_HASH = (
+    "Oracle's COALESCE PARTITION shrinks a HASH table by exactly one partition; "
+    "growing, or shrinking by more than one, needs a table rebuild"
+)
+_REASON_OTHER = (
+    "RANGE, LIST, INTERVAL and REFERENCE tables have no in-place scheme change; "
+    "this needs a table rebuild"
+)
 
 
 def _method(projection: dict) -> str:
@@ -64,21 +81,48 @@ class OraclePartitionSchemeChangeSuggestionMixin:
         old_raw = point.old_partition
         new_raw = point.new_partition
         if old_raw is None and new_raw is None:
-            return answer(point, None)
+            return answer(point, None, requested=_REQUESTED)
         if old_raw == new_raw:
-            return answer(point, None)
+            return answer(point, None, requested=_REQUESTED)
 
         old = projection_params(old_raw)
         new = projection_params(new_raw)
         if old is None or new is None:
             # Adding or removing partitioning entirely requires a table rebuild.
-            return answer(point, False)
+            if old_raw is None:
+                honoured = ("table_name", "new_partition_declaration")
+                reasons = {"old_partition_declaration": _REASON_ADD}
+                reason = _REASON_ADD
+            elif new_raw is None:
+                honoured = ("table_name", "old_partition_declaration")
+                reasons = {"new_partition_declaration": _REASON_REMOVE}
+                reason = _REASON_REMOVE
+            else:
+                honoured = ("table_name",)
+                reason = "the frozen partition projection could not be decoded"
+                reasons = {
+                    "old_partition_declaration": reason,
+                    "new_partition_declaration": reason,
+                }
+            return refuse(
+                point,
+                reason,
+                alternatives=_ALTERNATIVES,
+                requested=_REQUESTED,
+                honoured=honoured,
+                reasons=reasons,
+            )
 
         old_method = _method(old)
         new_method = _method(new)
         if old_method != new_method:
             # Changing the partitioning method is a rebuild, not an in-place DDL.
-            return answer(point, False)
+            return refuse(
+                point,
+                _REASON_METHOD,
+                alternatives=_ALTERNATIVES,
+                requested=_REQUESTED,
+            )
 
         if old_method == _HASH:
             old_count = old.get("partitions_count")
@@ -101,11 +145,36 @@ class OraclePartitionSchemeChangeSuggestionMixin:
                         requested=("table", "strategy"),
                     )
                 )
-                return answer(point, altered.operations)
+                if altered.operations is False:
+                    reason = altered.reason or _REASON_HASH
+                    honoured = list(_REQUESTED)
+                    reasons = None
+                    if not (isinstance(point.table_name, str) and point.table_name.strip()):
+                        honoured.remove("table_name")
+                        reasons = {"table_name": reason}
+                    return refuse(
+                        point,
+                        reason,
+                        alternatives=altered.alternatives or _ALTERNATIVES,
+                        requested=_REQUESTED,
+                        honoured=honoured,
+                        reasons=reasons,
+                    )
+                return answer(point, altered.operations, requested=_REQUESTED)
             # Any other HASH count change (grow, or shrink by more than one)
             # cannot be a single count-less coalesce.
-            return answer(point, False)
+            return refuse(
+                point,
+                _REASON_HASH,
+                alternatives=_ALTERNATIVES,
+                requested=_REQUESTED,
+            )
 
         # RANGE / LIST / INTERVAL / REFERENCE cannot change their scheme in
         # place; the honest answer is the explicit "no mechanism" state.
-        return answer(point, False)
+        return refuse(
+            point,
+            _REASON_OTHER,
+            alternatives=_ALTERNATIVES,
+            requested=_REQUESTED,
+        )

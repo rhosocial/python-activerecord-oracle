@@ -18,6 +18,7 @@ never carries a version.
 
 from typing import Optional
 
+from rhosocial.activerecord.backend.suggestion import suggestion_property_reports
 from rhosocial.activerecord.backend.suggestion.definitions import (
     DMLOperation,
     DMLReturningRequest,
@@ -34,8 +35,12 @@ from rhosocial.activerecord.backend.suggestion.definitions import (
     follow_up_read,
 )
 
+# The six request facts every answer reports on. A caller must be able to tell
+# which of them the mechanism actually used and which it could not.
+_REQUESTED = ("object_kind", "primary_key", "natural_key", "caller_key", "bulk", "operation")
 
-def _returning_into_plan(bulk: bool) -> DMLReturningSuggestion:
+
+def _returning_into_plan(request: DMLReturningRequest) -> DMLReturningSuggestion:
     """The output-bind answer; a bulk request is filled one row at a time."""
     return DMLReturningSuggestion(
         writable=True,
@@ -43,13 +48,17 @@ def _returning_into_plan(bulk: bool) -> DMLReturningSuggestion:
         result=ReturningResult.ROW,
         columns=ReturningColumns.ANY,
         value_type=ReturningValueType.ANY,
-        scope=ReturningScope.PER_ROW if bulk else ReturningScope.SINGLE,
+        scope=ReturningScope.PER_ROW if request.bulk else ReturningScope.SINGLE,
         consistency=ReturningConsistency.NONE,
+        property_reports=suggestion_property_reports(_REQUESTED, _REQUESTED),
     )
 
 
 def _follow_up_plan(
-    key_source: FollowUpKeySource, *, timing: FollowUpTiming
+    request: DMLReturningRequest,
+    key_source: FollowUpKeySource,
+    *,
+    timing: FollowUpTiming,
 ) -> DMLReturningSuggestion:
     """A single-row read recipe; the consistency follows the timing."""
     consistency = (
@@ -57,6 +66,12 @@ def _follow_up_plan(
         if timing is FollowUpTiming.BEFORE_WRITE
         else ReturningConsistency.SAME_SESSION
     )
+    honoured = list(_REQUESTED)
+    reasons = None
+    if request.bulk:
+        # The recipe is one row; a batch is read once per row by the caller.
+        honoured.remove("bulk")
+        reasons = {"bulk": "a follow-up read answers one row at a time"}
     return DMLReturningSuggestion(
         writable=True,
         mechanism=ReturningMechanism.FOLLOW_UP,
@@ -66,6 +81,58 @@ def _follow_up_plan(
         scope=ReturningScope.SINGLE,
         consistency=consistency,
         follow_up=follow_up_read(key_source, timing=timing, consistency=consistency),
+        property_reports=suggestion_property_reports(_REQUESTED, honoured, reasons),
+    )
+
+
+def _not_writable() -> DMLReturningSuggestion:
+    """A view is refused outright; every request fact is left unexamined."""
+    reason = "a view is not assumed writable"
+    reasons = {
+        name: "the property was not examined because a view is not writable" for name in _REQUESTED
+    }
+    reasons["object_kind"] = reason
+    return DMLReturningSuggestion(
+        writable=False,
+        mechanism=ReturningMechanism.NONE,
+        result=ReturningResult.NONE,
+        columns=ReturningColumns.NONE,
+        value_type=ReturningValueType.NONE,
+        scope=ReturningScope.NONE,
+        consistency=ReturningConsistency.NONE,
+        alternatives=("insert into a writable table instead",),
+        reason=reason,
+        property_reports=suggestion_property_reports(_REQUESTED, (), reasons),
+    )
+
+
+def _no_mechanism() -> DMLReturningSuggestion:
+    """A table with no returning path and no key to follow up on."""
+    reason = (
+        "the table has no returning path and no key identifies the new row; "
+        "Oracle has no last_insert_id follow-up"
+    )
+    honoured = ("object_kind", "bulk", "operation")
+    reasons = {
+        "primary_key": "a primary key alone cannot be read back without RETURNING INTO",
+        "natural_key": "no natural key was supplied to identify the new row",
+        "caller_key": "no caller-supplied key was supplied to identify the new row",
+    }
+    return DMLReturningSuggestion(
+        writable=True,
+        mechanism=ReturningMechanism.NONE,
+        result=ReturningResult.NONE,
+        columns=ReturningColumns.NONE,
+        value_type=ReturningValueType.NONE,
+        scope=ReturningScope.NONE,
+        consistency=ReturningConsistency.NONE,
+        alternatives=(
+            "supply a caller key",
+            "declare a natural key",
+            "use RETURNING INTO on a version that supports it",
+        ),
+        reason=reason,
+        property_reports=suggestion_property_reports(_REQUESTED, honoured, reasons),
     )
 
 
@@ -99,45 +166,28 @@ class OracleDMLReturningSuggestionMixin:
         DELETE reads before it, since the row no longer exists afterwards.
         """
         if request.object_kind is ObjectKind.VIEW:
-            return _NOT_WRITABLE
+            return _not_writable()
 
         if request.operation is DMLOperation.INSERT:
             if self.supports_returning_insert():
-                return _returning_into_plan(request.bulk)
+                return _returning_into_plan(request)
             key_source = _insert_follow_up_key(request)
             if key_source is None:
-                return _NO_MECHANISM
-            return _follow_up_plan(key_source, timing=FollowUpTiming.AFTER_WRITE)
+                return _no_mechanism()
+            return _follow_up_plan(request, key_source, timing=FollowUpTiming.AFTER_WRITE)
 
         if request.operation is DMLOperation.UPDATE:
             if self.supports_returning_update():
-                return _returning_into_plan(request.bulk)
-            return _follow_up_plan(_write_follow_up_key(request), timing=FollowUpTiming.AFTER_WRITE)
+                return _returning_into_plan(request)
+            return _follow_up_plan(
+                request, _write_follow_up_key(request), timing=FollowUpTiming.AFTER_WRITE
+            )
 
         if self.supports_returning_delete():
-            return _returning_into_plan(request.bulk)
-        return _follow_up_plan(_write_follow_up_key(request), timing=FollowUpTiming.BEFORE_WRITE)
-
-
-_NOT_WRITABLE = DMLReturningSuggestion(
-    writable=False,
-    mechanism=ReturningMechanism.NONE,
-    result=ReturningResult.NONE,
-    columns=ReturningColumns.NONE,
-    value_type=ReturningValueType.NONE,
-    scope=ReturningScope.NONE,
-    consistency=ReturningConsistency.NONE,
-)
-
-_NO_MECHANISM = DMLReturningSuggestion(
-    writable=True,
-    mechanism=ReturningMechanism.NONE,
-    result=ReturningResult.NONE,
-    columns=ReturningColumns.NONE,
-    value_type=ReturningValueType.NONE,
-    scope=ReturningScope.NONE,
-    consistency=ReturningConsistency.NONE,
-)
+            return _returning_into_plan(request)
+        return _follow_up_plan(
+            request, _write_follow_up_key(request), timing=FollowUpTiming.BEFORE_WRITE
+        )
 
 
 __all__ = ["OracleDMLReturningSuggestionMixin"]

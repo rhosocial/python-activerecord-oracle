@@ -36,9 +36,26 @@ from rhosocial.activerecord.backend.expression.statements import (
 )
 from rhosocial.activerecord.backend.suggestion import TableConstraintChangeSuggestion
 
-from ._change_common import answer, projection_name, projection_params
+from ._change_common import answer, projection_name, projection_params, refuse
 
 __all__ = ["OracleTableConstraintChangeSuggestionMixin"]
+
+# The point fields this answer reads: the table and the live declarations on
+# both sides. A frozen-only point leaves the latter empty, which is itself a
+# reported limitation rather than an invented constraint.
+_REQUESTED = ("table_name", "old_constraint_declarations", "new_constraint_declarations")
+_ALTERNATIVES = ("manual constraint DDL",)
+_REASON_UNSPELLABLE = (
+    "Oracle cannot add this constraint: its branch has no Oracle spelling "
+    "(EXCLUDE above all), or a declaration trait is refused on this version"
+)
+_REASON_LEGACY = (
+    "the frozen-only point lost the constraint branch kind, so Oracle cannot "
+    "reconstruct an ADD CONSTRAINT from the projection"
+)
+_REASON_NO_TABLE = "a constraint change requires a target table"
+_REASON_NO_DROP = "this Oracle version does not support DROP CONSTRAINT"
+_REASON_UNNAMED = "an unnamed constraint cannot be dropped by name on Oracle"
 
 
 def _action_word(action: Any) -> str:
@@ -121,7 +138,9 @@ class OracleTableConstraintChangeSuggestionMixin:
         )
         if wants_deferral and not self.supports_deferrable_constraint():
             return False
-        if (declaration.enforced or declaration.not_enforced) and not self.supports_constraint_enforced():
+        if (
+            declaration.enforced or declaration.not_enforced
+        ) and not self.supports_constraint_enforced():
             return False
         if declaration.validation is not None:
             # The shared renderer only puts a validation trait on CHECK/FK, and
@@ -136,7 +155,10 @@ class OracleTableConstraintChangeSuggestionMixin:
         if isinstance(branch, TableForeignKeyConstraint):
             if branch.match_type is not None and not self.supports_fk_match():
                 return False
-            if _action_word(branch.on_update) not in ("", "NO ACTION") and not self.supports_fk_on_update():
+            if (
+                _action_word(branch.on_update) not in ("", "NO ACTION")
+                and not self.supports_fk_on_update()
+            ):
                 return False
             delete = _action_word(branch.on_delete)
             if delete not in ("", "NO ACTION"):
@@ -154,20 +176,39 @@ class OracleTableConstraintChangeSuggestionMixin:
     def _drop_chain(self, point: Any, names: List[Optional[str]]) -> Any:
         """Build one ``ALTER TABLE ... DROP CONSTRAINT`` statement per name."""
         if not self.supports_drop_constraint():
-            return answer(point, False)
+            return refuse(
+                point,
+                _REASON_NO_DROP,
+                alternatives=_ALTERNATIVES,
+                requested=_REQUESTED,
+            )
         table_name = point.table_name
         if not isinstance(table_name, str) or not table_name.strip():
-            return answer(point, False)
+            return refuse(
+                point,
+                _REASON_NO_TABLE,
+                alternatives=_ALTERNATIVES,
+                requested=_REQUESTED,
+                honoured=("old_constraint_declarations", "new_constraint_declarations"),
+                reasons={"table_name": _REASON_NO_TABLE},
+            )
         table = Table(self, table_name)
         operations = []
         for name in names:
             if not isinstance(name, str) or not name.strip():
                 # An unnamed constraint cannot be dropped by name on Oracle.
-                return answer(point, False)
+                return refuse(
+                    point,
+                    _REASON_UNNAMED,
+                    alternatives=_ALTERNATIVES,
+                    requested=_REQUESTED,
+                    honoured=("table_name", "new_constraint_declarations"),
+                    reasons={"old_constraint_declarations": _REASON_UNNAMED},
+                )
             operations.append(
                 AlterTableStatement(self, table, DropTableConstraintAction(self, name))
             )
-        return answer(point, tuple(operations))
+        return answer(point, tuple(operations), requested=_REQUESTED)
 
     def suggest_table_constraint_change(
         self, point: TableConstraintChangeSuggestion
@@ -190,17 +231,29 @@ class OracleTableConstraintChangeSuggestionMixin:
             removed = [item for item in old_decls if _declaration_key(item) not in new_keys]
             added = [item for item in new_decls if _declaration_key(item) not in old_keys]
             if not added and not removed:
-                return answer(point, None)
+                return answer(point, None, requested=_REQUESTED)
             if added and not all(self._constraint_is_spellable(item) for item in added):
-                return answer(point, False)
+                return refuse(
+                    point,
+                    _REASON_UNSPELLABLE,
+                    alternatives=_ALTERNATIVES,
+                    requested=_REQUESTED,
+                    honoured=("old_constraint_declarations",),
+                    reasons={"new_constraint_declarations": _REASON_UNSPELLABLE},
+                )
             table_name = point.table_name
             if not isinstance(table_name, str) or not table_name.strip():
-                return answer(point, False)
+                return refuse(
+                    point,
+                    _REASON_NO_TABLE,
+                    alternatives=_ALTERNATIVES,
+                    requested=_REQUESTED,
+                    honoured=("old_constraint_declarations", "new_constraint_declarations"),
+                    reasons={"table_name": _REASON_NO_TABLE},
+                )
             operations: List[Any] = []
             if removed:
-                drop_names: List[Optional[str]] = [
-                    getattr(item, "name", None) for item in removed
-                ]
+                drop_names: List[Optional[str]] = [getattr(item, "name", None) for item in removed]
                 dropped = self._drop_chain(point, drop_names)
                 if dropped.operations is False:
                     return dropped
@@ -214,7 +267,7 @@ class OracleTableConstraintChangeSuggestionMixin:
                         AddTableConstraintAction(self, declaration),
                     )
                 )
-            return answer(point, tuple(operations))
+            return answer(point, tuple(operations), requested=_REQUESTED)
 
         # Legacy frozen-only point: the branch class was erased by `_freeze`,
         # so an addition cannot be reconstructed from the projection alone.
@@ -223,9 +276,19 @@ class OracleTableConstraintChangeSuggestionMixin:
         added = [item for item in new if item not in old]
         removed = [item for item in old if item not in new]
         if not added and not removed:
-            return answer(point, None)
+            return answer(point, None, requested=_REQUESTED)
         if added:
-            return answer(point, False)
+            honoured = ["old_constraint_declarations"]
+            if isinstance(point.table_name, str) and point.table_name.strip():
+                honoured.append("table_name")
+            return refuse(
+                point,
+                _REASON_LEGACY,
+                alternatives=_ALTERNATIVES,
+                requested=_REQUESTED,
+                honoured=honoured,
+                reasons={"new_constraint_declarations": _REASON_LEGACY},
+            )
         return self._drop_chain(
             point, [projection_name(projection_params(item)) for item in removed]
         )

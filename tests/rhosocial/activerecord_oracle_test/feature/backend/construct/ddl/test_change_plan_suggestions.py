@@ -29,6 +29,19 @@ from rhosocial.activerecord.backend.expression.statements import (
     TablePrimaryKeyConstraint,
     TableUniqueConstraint,
 )
+from rhosocial.activerecord.backend.suggestion import (
+    ColumnReorderSuggestion,
+    PartitionSchemeChangeSuggestion,
+    TableConstraintChangeSuggestion,
+    TableIndexChangeSuggestion,
+)
+from rhosocial.activerecord.backend.suggestion.protocols import (
+    ColumnReorderSuggestionSupport,
+    PartitionSchemeChangeSuggestionSupport,
+    TableConstraintChangeSuggestionSupport,
+    TableIndexChangeSuggestionSupport,
+)
+
 from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
 from rhosocial.activerecord.backend.impl.oracle.expression.operators.partition_lifecycle import (
     OracleCoalescePartitionExpression,
@@ -44,18 +57,6 @@ from rhosocial.activerecord.backend.impl.oracle.suggestion import (
 )
 from rhosocial.activerecord.backend.impl.oracle.suggestion import (
     table_index_change_suggestion as _index_change_module,
-)
-from rhosocial.activerecord.backend.suggestion import (
-    ColumnReorderSuggestion,
-    PartitionSchemeChangeSuggestion,
-    TableConstraintChangeSuggestion,
-    TableIndexChangeSuggestion,
-)
-from rhosocial.activerecord.backend.suggestion.protocols import (
-    ColumnReorderSuggestionSupport,
-    PartitionSchemeChangeSuggestionSupport,
-    TableConstraintChangeSuggestionSupport,
-    TableIndexChangeSuggestionSupport,
 )
 
 
@@ -128,12 +129,39 @@ def dialect():
 
 PROTOCOLS = (
     ("suggest_column_reorder", ColumnReorderSuggestion, ColumnReorderSuggestionSupport),
-    ("suggest_table_constraint_change", TableConstraintChangeSuggestion,
-     TableConstraintChangeSuggestionSupport),
+    (
+        "suggest_table_constraint_change",
+        TableConstraintChangeSuggestion,
+        TableConstraintChangeSuggestionSupport,
+    ),
     ("suggest_table_index_change", TableIndexChangeSuggestion, TableIndexChangeSuggestionSupport),
-    ("suggest_partition_scheme_change", PartitionSchemeChangeSuggestion,
-     PartitionSchemeChangeSuggestionSupport),
+    (
+        "suggest_partition_scheme_change",
+        PartitionSchemeChangeSuggestion,
+        PartitionSchemeChangeSuggestionSupport,
+    ),
 )
+
+# The point fields each answer reports on. A refusal must cover all of them,
+# even when the property is precisely what the backend cannot honour.
+REPORTED_FIELDS = {
+    "suggest_column_reorder": ("table_name", "old_fields", "new_fields"),
+    "suggest_table_constraint_change": (
+        "table_name",
+        "old_constraint_declarations",
+        "new_constraint_declarations",
+    ),
+    "suggest_table_index_change": (
+        "table_name",
+        "old_index_declarations",
+        "new_index_declarations",
+    ),
+    "suggest_partition_scheme_change": (
+        "table_name",
+        "old_partition_declaration",
+        "new_partition_declaration",
+    ),
+}
 
 
 def test_dialect_satisfies_all_four_protocols(dialect):
@@ -334,11 +362,14 @@ def test_index_if_not_exists_gate_follows_two_anchors():
         .operations
         is False
     )
-    assert _sql(
-        OracleDialect(version=(19, 0, 0), version_full=(19, 28, 0, 0, 0))
-        .suggest_table_index_change(point)
-        .operations
-    ) == 'CREATE INDEX IF NOT EXISTS "IDX_CREATED" ON "EVENTS" ("CREATED_AT")'
+    assert (
+        _sql(
+            OracleDialect(version=(19, 0, 0), version_full=(19, 28, 0, 0, 0))
+            .suggest_table_index_change(point)
+            .operations
+        )
+        == 'CREATE INDEX IF NOT EXISTS "IDX_CREATED" ON "EVENTS" ("CREATED_AT")'
+    )
 
 
 def test_index_drop_if_exists_gate_follows_two_anchors():
@@ -357,11 +388,14 @@ def test_index_drop_if_exists_gate_follows_two_anchors():
         .operations
         is False
     )
-    assert _sql(
-        OracleDialect(version=(19, 0, 0), version_full=(19, 28, 0, 0, 0))
-        .suggest_table_index_change(point)
-        .operations
-    ) == 'DROP INDEX IF EXISTS "IDX_CREATED"'
+    assert (
+        _sql(
+            OracleDialect(version=(19, 0, 0), version_full=(19, 28, 0, 0, 0))
+            .suggest_table_index_change(point)
+            .operations
+        )
+        == 'DROP INDEX IF EXISTS "IDX_CREATED"'
+    )
 
 
 def test_index_empty_table_and_bad_projection_are_false(dialect):
@@ -530,8 +564,10 @@ def test_enriched_unspellable_traits_are_false(dialect):
         validation=ConstraintValidation.NOVALIDATE,
     )
     enforced = TableConstraint(
-        dialect, branch=TableUniqueConstraint(dialect, ["created_at"]),
-        name="uq_created", enforced=True,
+        dialect,
+        branch=TableUniqueConstraint(dialect, ["created_at"]),
+        name="uq_created",
+        enforced=True,
     )
     fk_match = ForeignKeyConstraint(
         dialect,
@@ -558,9 +594,10 @@ def test_enriched_unspellable_traits_are_false(dialect):
         on_delete=ReferentialAction.RESTRICT,
     )
     for declaration in (not_valid, enforced, fk_match, fk_on_update, fk_restrict):
-        assert dialect.suggest_table_constraint_change(
-            _enriched_add(dialect, declaration)
-        ).operations is False
+        assert (
+            dialect.suggest_table_constraint_change(_enriched_add(dialect, declaration)).operations
+            is False
+        )
 
 
 def test_enriched_fk_with_supported_cascade_is_spellable(dialect):
@@ -666,3 +703,87 @@ def test_enriched_partition_hash_shrink_stays_count_less_coalesce(dialect):
     assert len(answer.operations) == 1
     assert isinstance(answer.operations[0], OracleCoalescePartitionExpression)
     assert _sql(answer.operations) == 'ALTER TABLE "EVENTS" COALESCE PARTITION'
+
+
+# --- refusal reports ------------------------------------------------------
+
+
+def test_every_refusal_carries_a_reason_alternatives_and_full_report(dialect):
+    cases = (
+        (
+            "suggest_column_reorder",
+            ColumnReorderSuggestion(
+                table_name="events", old_order=("id",), new_order=("created_at",)
+            ),
+        ),
+        (
+            "suggest_table_constraint_change",
+            TableConstraintChangeSuggestion(
+                table_name="events", new_constraints=(_constraint("uq_new"),)
+            ),
+        ),
+        (
+            "suggest_table_index_change",
+            TableIndexChangeSuggestion(
+                table_name="events", new_indexes=(_index("idx_created", type="BTREE"),)
+            ),
+        ),
+        (
+            "suggest_partition_scheme_change",
+            PartitionSchemeChangeSuggestion(
+                table_name="events",
+                old_partition=_partition("HASH", count=4),
+                new_partition=_partition("HASH", count=5),
+            ),
+        ),
+    )
+    for method, point in cases:
+        answer = getattr(dialect, method)(point)
+        assert answer.operations is False
+        assert answer.reason
+        assert answer.alternatives
+        assert tuple(report.name for report in answer.property_reports) == REPORTED_FIELDS[method]
+
+
+def test_a_refusal_names_the_property_it_could_not_honour(dialect):
+    declaration = TableConstraint(
+        dialect, branch=TableExcludeConstraint(dialect, ["created_at"]), name="ex_created"
+    )
+    answer = dialect.suggest_table_constraint_change(_enriched_add(dialect, declaration))
+    assert answer.operations is False
+    assert answer.reason and "EXCLUDE" in answer.reason
+    reports = {report.name: report for report in answer.property_reports}
+    assert reports["new_constraint_declarations"].honoured is False
+    assert reports["new_constraint_declarations"].reason == answer.reason
+
+
+def test_an_action_answer_reports_every_property_as_honoured(dialect):
+    point = TableIndexChangeSuggestion(
+        table_name="events", new_indexes=(_index("idx_created", columns=("created_at",)),)
+    )
+    answer = dialect.suggest_table_index_change(point)
+    assert answer.state == "actions"
+    assert tuple(report.name for report in answer.property_reports) == (
+        REPORTED_FIELDS["suggest_table_index_change"]
+    )
+    assert all(report.honoured for report in answer.property_reports)
+
+
+def test_adding_or_removing_partitioning_reports_the_absent_side(dialect):
+    added = PartitionSchemeChangeSuggestion(
+        table_name="events", old_partition=None, new_partition=_partition("HASH", count=4)
+    )
+    answer = dialect.suggest_partition_scheme_change(added)
+    assert answer.operations is False
+    reports = {report.name: report for report in answer.property_reports}
+    assert reports["old_partition_declaration"].honoured is False
+    assert reports["old_partition_declaration"].reason == answer.reason
+
+    removed = PartitionSchemeChangeSuggestion(
+        table_name="events", old_partition=_partition("HASH", count=4), new_partition=None
+    )
+    answer = dialect.suggest_partition_scheme_change(removed)
+    assert answer.operations is False
+    reports = {report.name: report for report in answer.property_reports}
+    assert reports["new_partition_declaration"].honoured is False
+    assert reports["new_partition_declaration"].reason == answer.reason

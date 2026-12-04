@@ -40,6 +40,8 @@ def dialect():
     return OracleDialect(version=(23, 0, 0))
 
 
+REQUESTED = ("object_kind", "primary_key", "natural_key", "caller_key", "bulk", "operation")
+
 INT_PK = PrimaryKeyShape(columns=("id",), integer=True, database_generated=True)
 COMPOSITE_PK = PrimaryKeyShape(columns=("a", "b"), integer=False, database_generated=False)
 STRING_PK = PrimaryKeyShape(columns=("code",), integer=False, database_generated=False)
@@ -64,6 +66,8 @@ def _assert_row_returning_into(
     assert suggestion.scope is scope
     assert suggestion.consistency is ReturningConsistency.NONE
     assert suggestion.follow_up is None
+    assert tuple(report.name for report in suggestion.property_reports) == REQUESTED
+    assert all(report.honoured for report in suggestion.property_reports)
 
 
 def _assert_no_mechanism(suggestion: DMLReturningSuggestion) -> None:
@@ -75,6 +79,11 @@ def _assert_no_mechanism(suggestion: DMLReturningSuggestion) -> None:
     assert suggestion.scope is ReturningScope.NONE
     assert suggestion.consistency is ReturningConsistency.NONE
     assert suggestion.follow_up is None
+    # No mechanism is an explained state, not a silent absence.
+    assert suggestion.reason
+    assert suggestion.alternatives
+    assert tuple(report.name for report in suggestion.property_reports) == REQUESTED
+    assert not all(report.honoured for report in suggestion.property_reports)
 
 
 def _assert_follow_up(
@@ -101,6 +110,8 @@ def _assert_follow_up(
     assert suggestion.follow_up.columns is ReturningColumns.ANY
     assert suggestion.follow_up.scope is ReturningScope.SINGLE
     assert suggestion.follow_up.consistency is consistency
+    assert tuple(report.name for report in suggestion.property_reports) == REQUESTED
+    assert all(report.honoured for report in suggestion.property_reports)
 
 
 class TestOracleDMLReturningContract:
@@ -278,6 +289,9 @@ class TestOracleDMLReturningView:
         assert suggestion.scope is ReturningScope.NONE
         assert suggestion.consistency is ReturningConsistency.NONE
         assert suggestion.follow_up is None
+        assert suggestion.reason
+        assert suggestion.alternatives
+        assert tuple(report.name for report in suggestion.property_reports) == REQUESTED
 
     @pytest.mark.parametrize(
         "operation", [DMLOperation.INSERT, DMLOperation.UPDATE, DMLOperation.DELETE]
@@ -336,3 +350,13 @@ class TestOracleDMLReturningInsertFallback:
             _table_request(None, operation=DMLOperation.INSERT, bulk=False)
         )
         _assert_no_mechanism(suggestion)
+
+    def test_bulk_follow_up_reports_the_single_row_scope(self, dialect, monkeypatch):
+        monkeypatch.setattr(dialect, "supports_returning_insert", lambda: False)
+        suggestion = dialect.suggest_dml_returning(
+            _table_request(STRING_PK, operation=DMLOperation.INSERT, natural_key=True, bulk=True)
+        )
+        assert suggestion.mechanism is ReturningMechanism.FOLLOW_UP
+        reports = {report.name: report for report in suggestion.property_reports}
+        assert reports["bulk"].honoured is False
+        assert reports["bulk"].reason
