@@ -159,11 +159,13 @@ class OracleDMLReturningSuggestionMixin:
         """Answer ``RETURNING INTO`` or a follow-up recipe per operation.
 
         A view is refused outright. A table write uses the output bind Oracle's
-        grammar provides; the driver has no array-bound ``RETURNING INTO`` for
-        ``executemany()``, but the backend's bulk path loops one statement per
-        row and fills each output bind, so a bulk request is answered per row.
-        With no returning path, INSERT and UPDATE read after the write, while
-        DELETE reads before it, since the row no longer exists afterwards.
+        grammar provides; the driver has no array-bound ``RETURNING INTO``, and
+        a bulk DELETE is still one statement over an ``IN`` predicate, so its
+        output binds can only describe one row rather than each deleted row. A
+        bulk DELETE therefore reads the rows before the write instead of
+        claiming a per-row return it cannot fill. With no returning path, INSERT
+        and UPDATE read after the write, while DELETE reads before it, since the
+        row no longer exists afterwards.
         """
         if request.object_kind is ObjectKind.VIEW:
             return _not_writable()
@@ -183,6 +185,12 @@ class OracleDMLReturningSuggestionMixin:
                 request, _write_follow_up_key(request), timing=FollowUpTiming.AFTER_WRITE
             )
 
+        if request.bulk:
+            # One statement over an IN predicate; RETURNING INTO's scalar
+            # output binds cannot describe every deleted row.
+            return _follow_up_plan(
+                request, _write_follow_up_key(request), timing=FollowUpTiming.BEFORE_WRITE
+            )
         if self.supports_returning_delete():
             return _returning_into_plan(request)
         return _follow_up_plan(

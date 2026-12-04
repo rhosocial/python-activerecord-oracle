@@ -1307,7 +1307,11 @@ class AsyncOracleBackend(OracleBackendMixin, IntrospectorBackendMixin, AsyncStor
                     adapter, target_type = column_adapters[col_key]
                     value = adapter.from_database(value, target_type)
                 row_data[col_key] = value
-            data = [row_data]
+            # A RETURNING INTO output bind is filled only when the statement
+            # touched a row. When rowcount is zero the bind still holds its
+            # initial value; emitting that as a row would claim a row that was
+            # never affected.
+            data = [row_data] if (cursor.rowcount > 0 or is_insert) else []
 
             summary_data = data if (cursor.rowcount > 0 or is_insert) else None
             stmt_type = options.stmt_type if options is not None else StatementType.DML

@@ -2,9 +2,10 @@
 """Offline contract tests for Oracle's DML-return suggestion.
 
 The suggestion is a policy value, so no server is needed: these tests check the
-table/view split, that Oracle answers ``RETURNING INTO`` for INSERT, UPDATE and
-DELETE, that a bulk request reports the backend's per-row loop as ``PER_ROW``,
-and that the fallback follow-up recipe is operation-aware.
+table/view split, that Oracle answers ``RETURNING INTO`` for a single INSERT,
+UPDATE and DELETE, that a bulk DELETE reads before the write because one
+statement's output binds cannot describe every deleted row, and that the
+fallback follow-up recipe is operation-aware.
 """
 
 import pytest
@@ -91,6 +92,7 @@ def _assert_follow_up(
     *,
     key_source: FollowUpKeySource,
     timing: FollowUpTiming,
+    bulk: bool = False,
 ) -> None:
     consistency = (
         ReturningConsistency.SAME_TRANSACTION
@@ -111,7 +113,9 @@ def _assert_follow_up(
     assert suggestion.follow_up.scope is ReturningScope.SINGLE
     assert suggestion.follow_up.consistency is consistency
     assert tuple(report.name for report in suggestion.property_reports) == REQUESTED
-    assert all(report.honoured for report in suggestion.property_reports)
+    reports = {report.name: report.honoured for report in suggestion.property_reports}
+    assert reports["bulk"] is (not bulk)
+    assert all(reports[name] for name in REQUESTED if name != "bulk")
 
 
 class TestOracleDMLReturningContract:
@@ -236,11 +240,16 @@ class TestOracleDMLReturningDelete:
         )
         _assert_row_returning_into(suggestion)
 
-    def test_bulk_uses_returning_into_per_row(self, dialect):
+    def test_bulk_delete_reads_before_the_write(self, dialect):
         suggestion = dialect.suggest_dml_returning(
             _table_request(INT_PK, operation=DMLOperation.DELETE, bulk=True)
         )
-        _assert_row_returning_into(suggestion, scope=ReturningScope.PER_ROW)
+        _assert_follow_up(
+            suggestion,
+            key_source=FollowUpKeySource.WRITE_PREDICATE,
+            timing=FollowUpTiming.BEFORE_WRITE,
+            bulk=True,
+        )
 
     def test_follow_up_reads_before_the_write_by_primary_key(self, dialect, monkeypatch):
         monkeypatch.setattr(dialect, "supports_returning_delete", lambda: False)
