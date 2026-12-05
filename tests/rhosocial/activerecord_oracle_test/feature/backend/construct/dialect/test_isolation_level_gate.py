@@ -51,12 +51,22 @@ def _manager() -> OracleTransactionManager:
     return OracleTransactionManager(backend, backend.logger)
 
 
-def test_level_probe_matches_the_server_set() -> None:
-    """Every IsolationLevel is answered, and only the two Oracle accepts."""
-    levels = _dialect().supported_isolation_levels()
-    assert set(levels) == _SUPPORTED
-    for level in IsolationLevel:
-        assert (level in levels) is (level in _SUPPORTED)
+def test_level_switches_match_the_server_set() -> None:
+    """The five switches answer exactly what SET TRANSACTION accepts."""
+    dialect = _dialect()
+    assert dialect.supports_isolation_level_read_uncommitted() is False
+    assert dialect.supports_isolation_level_read_committed() is True
+    assert dialect.supports_isolation_level_repeatable_read() is False
+    assert dialect.supports_isolation_level_serializable() is True
+    assert dialect.supports_isolation_level_snapshot() is False
+
+
+def test_suggestion_lists_only_the_server_set() -> None:
+    """The derived collection carries the two Oracle accepts, in order."""
+    assert _dialect().suggest_isolation_levels().levels == (
+        IsolationLevel.READ_COMMITTED,
+        IsolationLevel.SERIALIZABLE,
+    )
 
 
 @pytest.mark.parametrize("level", sorted(_SUPPORTED, key=lambda item: item.name))

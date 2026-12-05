@@ -420,32 +420,24 @@ class TestTransactionControl:
         assert dialect.supports_isolation_level_in_begin() is False
 
     def test_isolation_level_switches(self):
-        """One no-argument switch per IsolationLevel; Oracle accepts two."""
-        from rhosocial.activerecord.backend.transaction import IsolationLevel
+        """Five no-argument switches: Oracle accepts READ COMMITTED and SERIALIZABLE."""
         from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
         dialect = OracleDialect(version=(19, 0, 0))
-        assert dialect.supports_isolation_level_read_committed() is True
-        assert dialect.supports_isolation_level_serializable() is True
         assert dialect.supports_isolation_level_read_uncommitted() is False
+        assert dialect.supports_isolation_level_read_committed() is True
         assert dialect.supports_isolation_level_repeatable_read() is False
-        assert set(dialect.supported_isolation_levels()) == {
-            IsolationLevel.READ_COMMITTED,
-            IsolationLevel.SERIALIZABLE,
-        }
+        assert dialect.supports_isolation_level_serializable() is True
+        assert dialect.supports_isolation_level_snapshot() is False
 
-    def test_isolation_level_probe(self):
-        """The level set is exactly what SET TRANSACTION accepts."""
+    def test_isolation_level_suggestion(self):
+        """The derived set is exactly what SET TRANSACTION accepts."""
         from rhosocial.activerecord.backend.transaction import IsolationLevel
         from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
         dialect = OracleDialect(version=(19, 0, 0))
-        supported = {
+        assert dialect.suggest_isolation_levels().levels == (
             IsolationLevel.READ_COMMITTED,
             IsolationLevel.SERIALIZABLE,
-        }
-        levels = dialect.supported_isolation_levels()
-        assert set(levels) == supported
-        for level in IsolationLevel:
-            assert (level in levels) is (level in supported)
+        )
 
     def test_format_commit(self):
         """Test COMMIT formatting."""

@@ -13,6 +13,8 @@ class OracleTransactionMixin:
     #: No group-level master gate: each member probe answers its own question.
     __capability_gate__ = False
 
+    #: Measured on 18c/21c/26ai: only these two are accepted by
+    #: ``SET TRANSACTION ISOLATION LEVEL``; the rest raise ORA-02179.
     _ISOLATION_LEVELS: Dict[IsolationLevel, str] = {
         IsolationLevel.READ_COMMITTED: "READ COMMITTED",
         IsolationLevel.SERIALIZABLE: "SERIALIZABLE",
@@ -22,29 +24,30 @@ class OracleTransactionMixin:
     def get_isolation_level_string(cls, level: IsolationLevel) -> str:
         return cls._ISOLATION_LEVELS.get(level, "READ COMMITTED")
 
-    def supported_isolation_levels(self) -> Tuple[IsolationLevel, ...]:
-        """The isolation levels Oracle can request for a transaction.
-
-        Measured on 18c/21c/26ai: ``SET TRANSACTION ISOLATION LEVEL`` accepts
-        only ``SERIALIZABLE`` and ``READ COMMITTED``.  ``READ UNCOMMITTED``,
-        ``REPEATABLE READ`` and ``SNAPSHOT`` are rejected by the server with
-        ORA-02179 (``valid options: ISOLATION LEVEL { SERIALIZABLE | READ
-        COMMITTED }``), so they must be refused before a transaction starts
-        instead of being silently downgraded to read committed.
-        """
-        return tuple(self._ISOLATION_LEVELS)
-
     def supports_isolation_level_read_uncommitted(self) -> bool:
-        return IsolationLevel.READ_UNCOMMITTED in self.supported_isolation_levels()
+        """Oracle has no READ UNCOMMITTED level.
 
-    def supports_isolation_level_read_committed(self) -> bool:
-        return IsolationLevel.READ_COMMITTED in self.supported_isolation_levels()
+        Measured on 18c/21c/26ai: ``SET TRANSACTION ISOLATION LEVEL READ
+        UNCOMMITTED`` is rejected with ORA-02179 (``valid options: ISOLATION
+        LEVEL { SERIALIZABLE | READ COMMITTED }``), so the level is refused
+        before a transaction starts instead of being silently downgraded to
+        read committed.
+        """
+        return False
 
     def supports_isolation_level_repeatable_read(self) -> bool:
-        return IsolationLevel.REPEATABLE_READ in self.supported_isolation_levels()
+        """Oracle has no REPEATABLE READ level.
 
-    def supports_isolation_level_serializable(self) -> bool:
-        return IsolationLevel.SERIALIZABLE in self.supported_isolation_levels()
+        Measured on 18c/21c/26ai: ``SET TRANSACTION ISOLATION LEVEL REPEATABLE
+        READ`` is rejected with ORA-02179 (``valid options: ISOLATION LEVEL
+        { SERIALIZABLE | READ COMMITTED }``), so the level is refused before a
+        transaction starts instead of being silently downgraded to read
+        committed.
+        """
+        return False
+
+    # READ COMMITTED and SERIALIZABLE inherit their True answers, and SNAPSHOT
+    # inherits False, from the generic transaction control mixin.
 
     def supports_transaction_mode(self) -> bool:
         return True
