@@ -427,7 +427,19 @@ class TestTransactionControl:
         assert dialect.supports_isolation_level_serializable() is True
         assert dialect.supports_isolation_level_read_uncommitted() is False
         assert dialect.supports_isolation_level_repeatable_read() is False
-        assert not hasattr(dialect, "supports_isolation_level")
+        assert hasattr(dialect, "supports_isolation_level")
+
+    def test_isolation_level_probe(self):
+        """The level probe answers exactly what SET TRANSACTION accepts."""
+        from rhosocial.activerecord.backend.transaction import IsolationLevel
+        from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
+        dialect = OracleDialect(version=(19, 0, 0))
+        supported = {
+            IsolationLevel.READ_COMMITTED,
+            IsolationLevel.SERIALIZABLE,
+        }
+        for level in IsolationLevel:
+            assert dialect.supports_isolation_level(level) is (level in supported)
 
     def test_format_commit(self):
         """Test COMMIT formatting."""

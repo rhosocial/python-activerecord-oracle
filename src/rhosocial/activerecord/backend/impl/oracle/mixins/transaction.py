@@ -22,17 +22,29 @@ class OracleTransactionMixin:
     def get_isolation_level_string(cls, level: IsolationLevel) -> str:
         return cls._ISOLATION_LEVELS.get(level, "READ COMMITTED")
 
+    def supports_isolation_level(self, level: IsolationLevel) -> bool:
+        """Whether Oracle can request *level* for a transaction.
+
+        Measured on 18c/21c/26ai: ``SET TRANSACTION ISOLATION LEVEL`` accepts
+        only ``SERIALIZABLE`` and ``READ COMMITTED``.  ``READ UNCOMMITTED``,
+        ``REPEATABLE READ`` and ``SNAPSHOT`` are rejected by the server with
+        ORA-02179 (``valid options: ISOLATION LEVEL { SERIALIZABLE | READ
+        COMMITTED }``), so they must be refused before a transaction starts
+        instead of being silently downgraded to read committed.
+        """
+        return level in self._ISOLATION_LEVELS
+
     def supports_isolation_level_read_uncommitted(self) -> bool:
-        return IsolationLevel.READ_UNCOMMITTED in self._ISOLATION_LEVELS
+        return self.supports_isolation_level(IsolationLevel.READ_UNCOMMITTED)
 
     def supports_isolation_level_read_committed(self) -> bool:
-        return IsolationLevel.READ_COMMITTED in self._ISOLATION_LEVELS
+        return self.supports_isolation_level(IsolationLevel.READ_COMMITTED)
 
     def supports_isolation_level_repeatable_read(self) -> bool:
-        return IsolationLevel.REPEATABLE_READ in self._ISOLATION_LEVELS
+        return self.supports_isolation_level(IsolationLevel.REPEATABLE_READ)
 
     def supports_isolation_level_serializable(self) -> bool:
-        return IsolationLevel.SERIALIZABLE in self._ISOLATION_LEVELS
+        return self.supports_isolation_level(IsolationLevel.SERIALIZABLE)
 
     def supports_transaction_mode(self) -> bool:
         return True
