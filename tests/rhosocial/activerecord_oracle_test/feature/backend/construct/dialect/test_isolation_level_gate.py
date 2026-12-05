@@ -51,10 +51,12 @@ def _manager() -> OracleTransactionManager:
     return OracleTransactionManager(backend, backend.logger)
 
 
-@pytest.mark.parametrize("level", list(IsolationLevel))
-def test_level_probe_matches_the_server_set(level: IsolationLevel) -> None:
+def test_level_probe_matches_the_server_set() -> None:
     """Every IsolationLevel is answered, and only the two Oracle accepts."""
-    assert _dialect().supports_isolation_level(level) is (level in _SUPPORTED)
+    levels = _dialect().supported_isolation_levels()
+    assert set(levels) == _SUPPORTED
+    for level in IsolationLevel:
+        assert (level in levels) is (level in _SUPPORTED)
 
 
 @pytest.mark.parametrize("level", sorted(_SUPPORTED, key=lambda item: item.name))

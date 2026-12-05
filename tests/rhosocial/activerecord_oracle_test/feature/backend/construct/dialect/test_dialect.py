@@ -421,16 +421,20 @@ class TestTransactionControl:
 
     def test_isolation_level_switches(self):
         """One no-argument switch per IsolationLevel; Oracle accepts two."""
+        from rhosocial.activerecord.backend.transaction import IsolationLevel
         from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
         dialect = OracleDialect(version=(19, 0, 0))
         assert dialect.supports_isolation_level_read_committed() is True
         assert dialect.supports_isolation_level_serializable() is True
         assert dialect.supports_isolation_level_read_uncommitted() is False
         assert dialect.supports_isolation_level_repeatable_read() is False
-        assert hasattr(dialect, "supports_isolation_level")
+        assert set(dialect.supported_isolation_levels()) == {
+            IsolationLevel.READ_COMMITTED,
+            IsolationLevel.SERIALIZABLE,
+        }
 
     def test_isolation_level_probe(self):
-        """The level probe answers exactly what SET TRANSACTION accepts."""
+        """The level set is exactly what SET TRANSACTION accepts."""
         from rhosocial.activerecord.backend.transaction import IsolationLevel
         from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
         dialect = OracleDialect(version=(19, 0, 0))
@@ -438,8 +442,10 @@ class TestTransactionControl:
             IsolationLevel.READ_COMMITTED,
             IsolationLevel.SERIALIZABLE,
         }
+        levels = dialect.supported_isolation_levels()
+        assert set(levels) == supported
         for level in IsolationLevel:
-            assert dialect.supports_isolation_level(level) is (level in supported)
+            assert (level in levels) is (level in supported)
 
     def test_format_commit(self):
         """Test COMMIT formatting."""

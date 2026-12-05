@@ -7,7 +7,7 @@ the capability contract.  Regenerate via scripts/p7_generate_protocols.py
 when mixins gain new public rendering methods.
 """
 
-from typing import Protocol, TYPE_CHECKING
+from typing import Protocol, TYPE_CHECKING, Tuple
 
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.transaction import IsolationLevel
@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 class OracleTransactionSupport(Protocol):
     """Auto-generated capability protocol (P7)."""
 
-    def supports_isolation_level(self, level: "IsolationLevel") -> bool:
+    def supported_isolation_levels(self) -> Tuple["IsolationLevel", ...]:
         ...  # pragma: no cover
     def supports_isolation_level_read_uncommitted(self) -> bool:
         ...  # pragma: no cover
