@@ -6,26 +6,26 @@ Oracle 通过 `<语句> RETURNING <列> INTO <绑定变量>` 交还写入的行�
 
 `RETURNING INTO` 对 INSERT、UPDATE、DELETE 都是即时的，因此只要对应的
 `supports_returning_insert/update/delete` 探测为真，方言的 `suggest_dml_returning`
-就回答 `RETURNING_INTO`，与主键形状无关：
+就回答 `IMMEDIATE`（`result=ROW`、`columns=ANY`），与主键形状无关：
 
 - 单行 `save()` / `update()` / `delete()` 的 `scope=SINGLE`；
 - `bulk_create` 的 `scope=PER_ROW`，因为后端逐行循环执行并为每一行填充绑定。这是
   后端执行方式的属性，不是一条多行语句。
 
 Oracle 没有 `last_insert_id` 回退。没有 `RETURNING INTO` 时回答 `FOLLOW_UP`，其
-`follow_up` 字段携带可执行的 `FollowUpReadPlan`（时机、键来源、列范围、行范围、事务
-要求与锁）：
+`follow_up` 字段携带可执行的 `FollowUpReadPlan`（时机、键来源与锁）：
 
-| 操作 | 可用键 | `key_source` | `timing` | `consistency` | `lock` |
-|---|---|---|---|---|---|
-| INSERT | 调用方键 | `PRIMARY_KEY` | `AFTER_WRITE` | `SAME_TRANSACTION` | `NONE` |
-| INSERT | 声明的自然键 | `NATURAL_KEY` | `AFTER_WRITE` | `SAME_TRANSACTION` | `NONE` |
-| UPDATE | 调用方键 | `PRIMARY_KEY` | `AFTER_WRITE` | `SAME_TRANSACTION` | `NONE` |
-| UPDATE | 无调用方键 | `WRITE_PREDICATE` | `AFTER_WRITE` | `SAME_TRANSACTION` | `NONE` |
-| DELETE | 调用方键 | `PRIMARY_KEY` | `BEFORE_WRITE` | `SAME_TRANSACTION` | `ROW` |
-| DELETE | 无调用方键 | `WRITE_PREDICATE` | `BEFORE_WRITE` | `SAME_TRANSACTION` | `ROW` |
+| 操作 | 可用键 | `key_source` | `timing` | `lock` |
+|---|---|---|---|---|
+| INSERT | 调用方键 | `PRIMARY_KEY` | `AFTER_WRITE` | `NONE` |
+| INSERT | 声明的自然键 | `NATURAL_KEY` | `AFTER_WRITE` | `NONE` |
+| UPDATE | 调用方键 | `PRIMARY_KEY` | `AFTER_WRITE` | `NONE` |
+| UPDATE | 无调用方键 | `WRITE_PREDICATE` | `AFTER_WRITE` | `NONE` |
+| DELETE | 调用方键 | `PRIMARY_KEY` | `BEFORE_WRITE` | `ROW` |
+| DELETE | 无调用方键 | `WRITE_PREDICATE` | `BEFORE_WRITE` | `ROW` |
 
-回查一律在写入的同一事务中执行，因此能读到写入产生的那一版。INSERT 与 UPDATE 在写入
+回查一律在写入的同一事务中执行，因此能读到写入产生的那一版。`FOLLOW_UP` 本身就表达了
+这一要求，计划里不再有单独的 consistency 字段与之冲突。INSERT 与 UPDATE 在写入
 之后回查，此时写入自身会持有该行直到提交。DELETE 必须在写入之前回查，因为写入之后行已
 不存在；预读会加行锁，避免其它事务在读与删之间替换该行。Oracle 的 UPDATE/DELETE 没有
 `NOWAIT`，且 `FOR UPDATE NOWAIT` 遇到忙碌行会报 ORA-00054，因此预读选择等待而非失败。

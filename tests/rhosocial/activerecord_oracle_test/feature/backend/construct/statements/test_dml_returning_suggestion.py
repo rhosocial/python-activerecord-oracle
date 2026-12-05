@@ -12,6 +12,7 @@ that cannot lock a pre-read answers ``NONE`` instead of an unlocked read.
 
 import pytest
 from rhosocial.activerecord.backend.suggestion import (
+    BatchKeyLayout,
     DMLOperation,
     DMLReturningRequest,
     DMLReturningSuggestion,
@@ -21,11 +22,9 @@ from rhosocial.activerecord.backend.suggestion import (
     ObjectKind,
     PrimaryKeyShape,
     ReturningColumns,
-    ReturningConsistency,
     ReturningMechanism,
     ReturningResult,
     ReturningScope,
-    ReturningValueType,
 )
 from rhosocial.activerecord.backend.suggestion.protocols import (
     DMLReturningSuggestionSupport,
@@ -63,12 +62,12 @@ def _assert_row_returning_into(
     suggestion: DMLReturningSuggestion, *, scope: ReturningScope = ReturningScope.SINGLE
 ) -> None:
     assert suggestion.writable is True
-    assert suggestion.mechanism is ReturningMechanism.RETURNING_INTO
+    assert suggestion.mechanism is ReturningMechanism.IMMEDIATE
+    assert suggestion.mechanism.is_immediate is True
     assert suggestion.result is ReturningResult.ROW
     assert suggestion.columns is ReturningColumns.ANY
-    assert suggestion.value_type is ReturningValueType.ANY
     assert suggestion.scope is scope
-    assert suggestion.consistency is ReturningConsistency.NONE
+    assert suggestion.batch_keys is BatchKeyLayout.NONE
     assert suggestion.follow_up is None
     assert tuple(report.name for report in suggestion.property_reports) == REQUESTED
     assert all(report.honoured for report in suggestion.property_reports)
@@ -79,9 +78,8 @@ def _assert_no_mechanism(suggestion: DMLReturningSuggestion) -> None:
     assert suggestion.mechanism is ReturningMechanism.NONE
     assert suggestion.result is ReturningResult.NONE
     assert suggestion.columns is ReturningColumns.NONE
-    assert suggestion.value_type is ReturningValueType.NONE
     assert suggestion.scope is ReturningScope.NONE
-    assert suggestion.consistency is ReturningConsistency.NONE
+    assert suggestion.batch_keys is BatchKeyLayout.NONE
     assert suggestion.follow_up is None
     # No mechanism is an explained state, not a silent absence.
     assert suggestion.reason
@@ -97,21 +95,20 @@ def _assert_follow_up(
     timing: FollowUpTiming,
     bulk: bool = False,
 ) -> None:
-    consistency = ReturningConsistency.SAME_TRANSACTION
     lock = FollowUpLock.ROW if timing is FollowUpTiming.BEFORE_WRITE else FollowUpLock.NONE
     assert suggestion.writable is True
     assert suggestion.mechanism is ReturningMechanism.FOLLOW_UP
+    assert suggestion.mechanism.is_immediate is False
     assert suggestion.result is ReturningResult.ROW
     assert suggestion.columns is ReturningColumns.ANY
-    assert suggestion.value_type is ReturningValueType.ANY
     assert suggestion.scope is ReturningScope.SINGLE
-    assert suggestion.consistency is consistency
+    # A follow-up is one row; it never invents keys for the rest of a batch.
+    assert suggestion.batch_keys is BatchKeyLayout.NONE
     assert suggestion.follow_up is not None
     assert suggestion.follow_up.timing is timing
     assert suggestion.follow_up.key_source is key_source
-    assert suggestion.follow_up.columns is ReturningColumns.ANY
-    assert suggestion.follow_up.scope is ReturningScope.SINGLE
-    assert suggestion.follow_up.consistency is consistency
+    # FOLLOW_UP means the read runs in the write's transaction; the plan no
+    # longer carries a separate consistency field that could disagree with it.
     assert suggestion.follow_up.lock is lock
     assert tuple(report.name for report in suggestion.property_reports) == REQUESTED
     reports = {report.name: report.honoured for report in suggestion.property_reports}
@@ -172,7 +169,7 @@ class TestOracleDMLReturningInsert:
                 bulk=True,
             )
         )
-        assert suggestion.mechanism is ReturningMechanism.RETURNING_INTO
+        assert suggestion.mechanism is ReturningMechanism.IMMEDIATE
         assert suggestion.scope is ReturningScope.PER_ROW
 
 
@@ -302,10 +299,10 @@ def test_a_follow_up_is_transactional_and_locks_only_the_pre_read(
     suggestion = dialect.suggest_dml_returning(
         _table_request(COMPOSITE_PK, operation=operation, natural_key=True)
     )
+    # FOLLOW_UP is the transaction requirement: the read runs in the write's
+    # transaction, so there is no consistency field to assert or disagree with.
     assert suggestion.mechanism is ReturningMechanism.FOLLOW_UP
-    assert suggestion.consistency is ReturningConsistency.SAME_TRANSACTION
     assert suggestion.follow_up is not None
-    assert suggestion.follow_up.consistency is ReturningConsistency.SAME_TRANSACTION
     assert suggestion.follow_up.timing is timing
     assert suggestion.follow_up.lock is lock
 
@@ -335,9 +332,8 @@ def test_a_pre_23_bulk_delete_refuses_a_stable_pre_read():
     assert suggestion.mechanism is ReturningMechanism.NONE
     assert suggestion.result is ReturningResult.NONE
     assert suggestion.columns is ReturningColumns.NONE
-    assert suggestion.value_type is ReturningValueType.NONE
     assert suggestion.scope is ReturningScope.NONE
-    assert suggestion.consistency is ReturningConsistency.NONE
+    assert suggestion.batch_keys is BatchKeyLayout.NONE
     assert suggestion.follow_up is None
     assert suggestion.reason
     assert suggestion.alternatives
@@ -353,9 +349,8 @@ class TestOracleDMLReturningView:
         assert suggestion.mechanism is ReturningMechanism.NONE
         assert suggestion.result is ReturningResult.NONE
         assert suggestion.columns is ReturningColumns.NONE
-        assert suggestion.value_type is ReturningValueType.NONE
         assert suggestion.scope is ReturningScope.NONE
-        assert suggestion.consistency is ReturningConsistency.NONE
+        assert suggestion.batch_keys is BatchKeyLayout.NONE
         assert suggestion.follow_up is None
         assert suggestion.reason
         assert suggestion.alternatives

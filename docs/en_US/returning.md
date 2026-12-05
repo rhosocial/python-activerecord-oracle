@@ -6,9 +6,9 @@ Oracle returns a written row through `<statement> RETURNING <columns> INTO
 affected values arrive through those binds rather than through a result set.
 
 `RETURNING INTO` is immediate for INSERT, UPDATE and DELETE, so the dialect's
-`suggest_dml_returning` answers `RETURNING_INTO` whenever the matching
-`supports_returning_insert/update/delete` probe is true, for every primary-key
-shape:
+`suggest_dml_returning` answers `IMMEDIATE` (`result=ROW`, `columns=ANY`)
+whenever the matching `supports_returning_insert/update/delete` probe is true,
+for every primary-key shape:
 
 - a single-row `save()` / `update()` / `delete()` gets `scope=SINGLE`;
 - `bulk_create` gets `scope=PER_ROW`, because the backend runs the loop one row
@@ -17,19 +17,20 @@ shape:
 
 Oracle has no `last_insert_id` fallback. Without `RETURNING INTO`, the answer is
 `FOLLOW_UP`, whose `follow_up` field carries an executable `FollowUpReadPlan`
-(timing, key source, column scope, row scope, transaction requirement and lock):
+(timing, key source and lock):
 
-| Operation | Key available | `key_source` | `timing` | `consistency` | `lock` |
-|---|---|---|---|---|---|
-| INSERT | caller-supplied key | `PRIMARY_KEY` | `AFTER_WRITE` | `SAME_TRANSACTION` | `NONE` |
-| INSERT | declared natural key | `NATURAL_KEY` | `AFTER_WRITE` | `SAME_TRANSACTION` | `NONE` |
-| UPDATE | caller-supplied key | `PRIMARY_KEY` | `AFTER_WRITE` | `SAME_TRANSACTION` | `NONE` |
-| UPDATE | no caller key | `WRITE_PREDICATE` | `AFTER_WRITE` | `SAME_TRANSACTION` | `NONE` |
-| DELETE | caller-supplied key | `PRIMARY_KEY` | `BEFORE_WRITE` | `SAME_TRANSACTION` | `ROW` |
-| DELETE | no caller key | `WRITE_PREDICATE` | `BEFORE_WRITE` | `SAME_TRANSACTION` | `ROW` |
+| Operation | Key available | `key_source` | `timing` | `lock` |
+|---|---|---|---|---|
+| INSERT | caller-supplied key | `PRIMARY_KEY` | `AFTER_WRITE` | `NONE` |
+| INSERT | declared natural key | `NATURAL_KEY` | `AFTER_WRITE` | `NONE` |
+| UPDATE | caller-supplied key | `PRIMARY_KEY` | `AFTER_WRITE` | `NONE` |
+| UPDATE | no caller key | `WRITE_PREDICATE` | `AFTER_WRITE` | `NONE` |
+| DELETE | caller-supplied key | `PRIMARY_KEY` | `BEFORE_WRITE` | `ROW` |
+| DELETE | no caller key | `WRITE_PREDICATE` | `BEFORE_WRITE` | `ROW` |
 
 A follow-up read always runs in the write's transaction, so it observes the
-version the write produced. INSERT and UPDATE read after the write, where the
+version the write produced. `FOLLOW_UP` states that requirement; the plan has no
+separate consistency field that could disagree with it. INSERT and UPDATE read after the write, where the
 write already holds the row until commit. DELETE must read before it, because
 the row is gone afterwards, and takes a row lock so no other transaction can
 replace the row between the read and the delete. Oracle has no `NOWAIT` on

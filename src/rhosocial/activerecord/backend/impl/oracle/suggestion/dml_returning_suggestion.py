@@ -12,9 +12,9 @@ UPDATE and DELETE alike, so all three prefer it when the matching
 after the write by a key the row now has, while a DELETE must read before the
 write because the row is gone afterwards.
 
-Every follow-up shares the write's transaction (``SAME_TRANSACTION``): a read
-outside it could observe a version the write did not produce, which is not a
-read-back at all. A before-write read also takes a row lock
+Every follow-up shares the write's transaction, which ``FOLLOW_UP`` itself
+requires: a read outside it could observe a version the write did not produce,
+which is not a read-back at all. A before-write read also takes a row lock
 (``FollowUpLock.ROW``) so another transaction cannot replace the row between the
 read and the delete. Oracle has no ``NOWAIT`` on UPDATE/DELETE, and ``FOR
 UPDATE NOWAIT`` raises ORA-00054 when the row is busy, so a locking pre-read
@@ -40,11 +40,9 @@ from rhosocial.activerecord.backend.suggestion.definitions import (
     FollowUpTiming,
     ObjectKind,
     ReturningColumns,
-    ReturningConsistency,
     ReturningMechanism,
     ReturningResult,
     ReturningScope,
-    ReturningValueType,
     follow_up_read,
 )
 
@@ -57,12 +55,10 @@ def _returning_into_plan(request: DMLReturningRequest) -> DMLReturningSuggestion
     """The output-bind answer; a bulk request is filled one row at a time."""
     return DMLReturningSuggestion(
         writable=True,
-        mechanism=ReturningMechanism.RETURNING_INTO,
+        mechanism=ReturningMechanism.IMMEDIATE,
         result=ReturningResult.ROW,
         columns=ReturningColumns.ANY,
-        value_type=ReturningValueType.ANY,
         scope=ReturningScope.PER_ROW if request.bulk else ReturningScope.SINGLE,
-        consistency=ReturningConsistency.NONE,
         property_reports=suggestion_property_reports(_REQUESTED, _REQUESTED),
     )
 
@@ -75,7 +71,6 @@ def _follow_up_plan(
     lock: FollowUpLock,
 ) -> DMLReturningSuggestion:
     """A single-row read recipe; the lock is decided by the caller."""
-    consistency = ReturningConsistency.SAME_TRANSACTION
     honoured = list(_REQUESTED)
     reasons = None
     if request.bulk:
@@ -87,10 +82,8 @@ def _follow_up_plan(
         mechanism=ReturningMechanism.FOLLOW_UP,
         result=ReturningResult.ROW,
         columns=ReturningColumns.ANY,
-        value_type=ReturningValueType.ANY,
         scope=ReturningScope.SINGLE,
-        consistency=consistency,
-        follow_up=follow_up_read(key_source, timing=timing, consistency=consistency, lock=lock),
+        follow_up=follow_up_read(key_source, timing=timing, lock=lock),
         property_reports=suggestion_property_reports(_REQUESTED, honoured, reasons),
     )
 
@@ -107,9 +100,7 @@ def _not_writable() -> DMLReturningSuggestion:
         mechanism=ReturningMechanism.NONE,
         result=ReturningResult.NONE,
         columns=ReturningColumns.NONE,
-        value_type=ReturningValueType.NONE,
         scope=ReturningScope.NONE,
-        consistency=ReturningConsistency.NONE,
         alternatives=("insert into a writable table instead",),
         reason=reason,
         property_reports=suggestion_property_reports(_REQUESTED, (), reasons),
@@ -133,9 +124,7 @@ def _no_mechanism() -> DMLReturningSuggestion:
         mechanism=ReturningMechanism.NONE,
         result=ReturningResult.NONE,
         columns=ReturningColumns.NONE,
-        value_type=ReturningValueType.NONE,
         scope=ReturningScope.NONE,
-        consistency=ReturningConsistency.NONE,
         alternatives=(
             "supply a caller key",
             "declare a natural key",
@@ -158,9 +147,7 @@ def _no_stable_pre_read() -> DMLReturningSuggestion:
         mechanism=ReturningMechanism.NONE,
         result=ReturningResult.NONE,
         columns=ReturningColumns.NONE,
-        value_type=ReturningValueType.NONE,
         scope=ReturningScope.NONE,
-        consistency=ReturningConsistency.NONE,
         alternatives=(
             "delete one row at a time and use RETURNING INTO",
             "run on Oracle 23ai or newer where a locked follow-up read is available",
