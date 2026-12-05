@@ -13,6 +13,7 @@ fabricating SQL the server would reject.
 from __future__ import annotations
 
 from rhosocial.activerecord.backend.suggestion.definitions.change_plan import (
+    ChangePointFallback,
     ColumnReorderSuggestion,
 )
 
@@ -28,7 +29,9 @@ _REASON = (
     "fixed at CREATE TABLE time, so a reorder needs a table rebuild (create the "
     "new table in the desired order, copy the data, drop and rename)"
 )
-_ALTERNATIVES = ("rebuild the table",)
+# The refusal names the mechanism kind; what "rebuild" means here is spelled
+# out in _REASON ("a reorder needs a table rebuild ..."), so no prose is lost.
+_ALTERNATIVES = (ChangePointFallback.REBUILD,)
 _PROPERTY_REASONS = {
     "table_name": "a target table does not give Oracle a column-position clause",
     "old_fields": "the old column definitions cannot be repositioned in place",

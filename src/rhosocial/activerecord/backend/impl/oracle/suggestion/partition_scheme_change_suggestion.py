@@ -20,11 +20,13 @@ RU 28 / 23ai (see ``mixins/if_exists.py``), so no rebuild DDL is fabricated.
 from __future__ import annotations
 
 from rhosocial.activerecord.backend.suggestion import (
-    PartitionFallback,
     PartitionProperty,
     PartitionRequest,
-    PartitionStrategy,
     PartitionSchemeChangeSuggestion,
+    PartitionStrategy,
+)
+from rhosocial.activerecord.backend.suggestion.definitions.change_plan import (
+    ChangePointFallback,
 )
 
 from ._change_common import answer, projection_params, refuse
@@ -37,9 +39,11 @@ _HASH = PartitionStrategy.HASH
 # both sides. Adding or removing partitioning leaves one of them absent; that
 # absence is reported rather than mistaken for a malformed declaration.
 _REQUESTED = ("table_name", "old_partition_declaration", "new_partition_declaration")
-# The refusal names the mechanism kind; what "rebuild" means here is spelled
-# out in each reason ("... requires a table rebuild"), so no prose is lost.
-_ALTERNATIVES = (PartitionFallback.REBUILD,)
+# The refusal names the change-point mechanism kind; what "rebuild" means here
+# is spelled out in each reason ("... a table rebuild"), so no prose is lost.
+# This point is one of the four change points, so it names the change-point
+# family's own vocabulary, not the partition lifecycle's.
+_ALTERNATIVES = (ChangePointFallback.REBUILD,)
 _REASON_ADD = "adding partitioning requires a table rebuild"
 _REASON_REMOVE = "removing partitioning requires a table rebuild"
 _REASON_METHOD = "changing the partitioning method requires a table rebuild"

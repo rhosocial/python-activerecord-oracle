@@ -30,6 +30,7 @@ from rhosocial.activerecord.backend.expression.statements import (
     TableUniqueConstraint,
 )
 from rhosocial.activerecord.backend.suggestion import (
+    ChangePointFallback,
     ColumnReorderSuggestion,
     PartitionSchemeChangeSuggestion,
     TableConstraintChangeSuggestion,
@@ -743,6 +744,61 @@ def test_every_refusal_carries_a_reason_alternatives_and_full_report(dialect):
         assert answer.reason
         assert answer.alternatives
         assert tuple(report.name for report in answer.property_reports) == REPORTED_FIELDS[method]
+        # A refusal names closed vocabulary members, never free strings, and
+        # every member it names is a member of the change-point family.
+        assert answer.alternatives == REFUSAL_ALTERNATIVES[method]
+        assert all(
+            isinstance(alternative, ChangePointFallback) for alternative in answer.alternatives
+        )
+
+
+# The mechanism kind each refusal points at, and the prose that says what the
+# caller does instead: the words that used to ride in the alternatives string.
+REFUSAL_ALTERNATIVES = {
+    "suggest_column_reorder": (ChangePointFallback.REBUILD,),
+    "suggest_table_constraint_change": (ChangePointFallback.SUPPLY_DECLARATION,),
+    "suggest_table_index_change": (ChangePointFallback.SEPARATE_STATEMENT,),
+    "suggest_partition_scheme_change": (ChangePointFallback.REBUILD,),
+}
+REFUSAL_PROSE = {
+    "suggest_column_reorder": "a reorder needs a table rebuild",
+    "suggest_table_constraint_change": "supply the live TableConstraint declaration",
+    "suggest_table_index_change": "use manual index DDL instead",
+    "suggest_partition_scheme_change": "needs a table rebuild",
+}
+
+
+def test_refusal_reasons_keep_the_words_the_alternatives_used_to_carry(dialect):
+    for method, point in (
+        (
+            "suggest_column_reorder",
+            ColumnReorderSuggestion(
+                table_name="events", old_order=("id",), new_order=("created_at",)
+            ),
+        ),
+        (
+            "suggest_table_constraint_change",
+            TableConstraintChangeSuggestion(
+                table_name="events", new_constraints=(_constraint("uq_new"),)
+            ),
+        ),
+        (
+            "suggest_table_index_change",
+            TableIndexChangeSuggestion(
+                table_name="events", new_indexes=(_index("idx_created", type="BTREE"),)
+            ),
+        ),
+        (
+            "suggest_partition_scheme_change",
+            PartitionSchemeChangeSuggestion(
+                table_name="events",
+                old_partition=_partition("HASH", count=4),
+                new_partition=_partition("HASH", count=5),
+            ),
+        ),
+    ):
+        answer = getattr(dialect, method)(point)
+        assert REFUSAL_PROSE[method] in answer.reason
 
 
 def test_a_refusal_names_the_property_it_could_not_honour(dialect):

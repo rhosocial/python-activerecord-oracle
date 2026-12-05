@@ -14,6 +14,7 @@ import pytest
 from rhosocial.activerecord.backend.suggestion import (
     BatchKeyLayout,
     DMLOperation,
+    DMLReturningFallback,
     DMLReturningRequest,
     DMLReturningSuggestion,
     FollowUpKeySource,
@@ -86,6 +87,19 @@ def _assert_no_mechanism(suggestion: DMLReturningSuggestion) -> None:
     assert suggestion.alternatives
     assert tuple(report.name for report in suggestion.property_reports) == REQUESTED
     assert not all(report.honoured for report in suggestion.property_reports)
+    # The closed vocabulary names the mechanism kinds, not the prose: both key
+    # spellings are the one SUPPLY_KEY kind, and the newer server is the other.
+    assert suggestion.alternatives == (
+        DMLReturningFallback.SUPPLY_KEY,
+        DMLReturningFallback.NEWER_VERSION,
+    )
+    assert all(
+        isinstance(alternative, DMLReturningFallback) for alternative in suggestion.alternatives
+    )
+    # The words that used to ride in the alternatives string stay in the reason.
+    assert "supply a caller key" in suggestion.reason
+    assert "declare a natural key" in suggestion.reason
+    assert "use RETURNING INTO on a version that supports it" in suggestion.reason
 
 
 def _assert_follow_up(
@@ -338,6 +352,24 @@ def test_a_pre_23_bulk_delete_refuses_a_stable_pre_read():
     assert suggestion.reason
     assert suggestion.alternatives
     assert tuple(report.name for report in suggestion.property_reports) == REQUESTED
+    # Row-at-a-time RETURNING INTO, or a newer server with a locked pre-read.
+    assert suggestion.alternatives == (
+        DMLReturningFallback.ROW_AT_A_TIME,
+        DMLReturningFallback.NEWER_VERSION,
+    )
+    assert all(
+        isinstance(alternative, DMLReturningFallback) for alternative in suggestion.alternatives
+    )
+    assert "delete one row at a time and use RETURNING INTO" in suggestion.reason
+    assert (
+        "run on Oracle 23ai or newer where a locked follow-up read is available"
+        in suggestion.reason
+    )
+    # Dropping keep_snapshot is caller policy, not a mechanism: it stays a
+    # sentence in the reason instead of a member of the closed vocabulary.
+    assert "delete without keep_snapshot if a frozen row is not required" in (
+        suggestion.reason.lower()
+    )
 
 
 class TestOracleDMLReturningView:
@@ -355,6 +387,13 @@ class TestOracleDMLReturningView:
         assert suggestion.reason
         assert suggestion.alternatives
         assert tuple(report.name for report in suggestion.property_reports) == REQUESTED
+        # The one route out is a writable object; the words that say so -- the
+        # base table instead of the view -- stay in the reason.
+        assert suggestion.alternatives == (DMLReturningFallback.WRITABLE_OBJECT,)
+        assert all(
+            isinstance(alternative, DMLReturningFallback) for alternative in suggestion.alternatives
+        )
+        assert "insert into a writable table instead" in suggestion.reason
 
     @pytest.mark.parametrize(
         "operation", [DMLOperation.INSERT, DMLOperation.UPDATE, DMLOperation.DELETE]

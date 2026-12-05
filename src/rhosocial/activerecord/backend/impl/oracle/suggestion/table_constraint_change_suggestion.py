@@ -35,6 +35,9 @@ from rhosocial.activerecord.backend.expression.statements import (
     TableUniqueConstraint,
 )
 from rhosocial.activerecord.backend.suggestion import TableConstraintChangeSuggestion
+from rhosocial.activerecord.backend.suggestion.definitions.change_plan import (
+    ChangePointFallback,
+)
 
 from ._change_common import answer, projection_name, projection_params, refuse
 
@@ -44,18 +47,32 @@ __all__ = ["OracleTableConstraintChangeSuggestionMixin"]
 # both sides. A frozen-only point leaves the latter empty, which is itself a
 # reported limitation rather than an invented constraint.
 _REQUESTED = ("table_name", "old_constraint_declarations", "new_constraint_declarations")
-_ALTERNATIVES = ("manual constraint DDL",)
+# The mechanism kinds a refusal can point at (rule S16): a missing named fact
+# is supplied by the caller, a lost declaration is supplied as the live
+# ``TableConstraint``, and a clause this node set cannot spell is taken as its
+# own statement. Each reason carries the words that say which one it is.
+_SUPPLY_FIELD = (ChangePointFallback.SUPPLY_FIELD,)
+_SUPPLY_DECLARATION = (ChangePointFallback.SUPPLY_DECLARATION,)
+_MANUAL_DDL = (ChangePointFallback.SEPARATE_STATEMENT,)
 _REASON_UNSPELLABLE = (
     "Oracle cannot add this constraint: its branch has no Oracle spelling "
-    "(EXCLUDE above all), or a declaration trait is refused on this version"
+    "(EXCLUDE above all), or a declaration trait is refused on this version; "
+    "use manual constraint DDL instead"
 )
 _REASON_LEGACY = (
     "the frozen-only point lost the constraint branch kind, so Oracle cannot "
-    "reconstruct an ADD CONSTRAINT from the projection"
+    "reconstruct an ADD CONSTRAINT from the projection; supply the live "
+    "TableConstraint declaration instead"
 )
-_REASON_NO_TABLE = "a constraint change requires a target table"
-_REASON_NO_DROP = "this Oracle version does not support DROP CONSTRAINT"
-_REASON_UNNAMED = "an unnamed constraint cannot be dropped by name on Oracle"
+_REASON_NO_TABLE = (
+    "a constraint change requires a target table; supply the table the constraint belongs to"
+)
+_REASON_NO_DROP = (
+    "this Oracle version does not support DROP CONSTRAINT; use manual constraint DDL instead"
+)
+_REASON_UNNAMED = (
+    "an unnamed constraint cannot be dropped by name on Oracle; supply the constraint name"
+)
 
 
 def _action_word(action: Any) -> str:
@@ -179,7 +196,7 @@ class OracleTableConstraintChangeSuggestionMixin:
             return refuse(
                 point,
                 _REASON_NO_DROP,
-                alternatives=_ALTERNATIVES,
+                alternatives=_MANUAL_DDL,
                 requested=_REQUESTED,
             )
         table_name = point.table_name
@@ -187,7 +204,7 @@ class OracleTableConstraintChangeSuggestionMixin:
             return refuse(
                 point,
                 _REASON_NO_TABLE,
-                alternatives=_ALTERNATIVES,
+                alternatives=_SUPPLY_FIELD,
                 requested=_REQUESTED,
                 honoured=("old_constraint_declarations", "new_constraint_declarations"),
                 reasons={"table_name": _REASON_NO_TABLE},
@@ -200,7 +217,7 @@ class OracleTableConstraintChangeSuggestionMixin:
                 return refuse(
                     point,
                     _REASON_UNNAMED,
-                    alternatives=_ALTERNATIVES,
+                    alternatives=_SUPPLY_FIELD,
                     requested=_REQUESTED,
                     honoured=("table_name", "new_constraint_declarations"),
                     reasons={"old_constraint_declarations": _REASON_UNNAMED},
@@ -236,7 +253,7 @@ class OracleTableConstraintChangeSuggestionMixin:
                 return refuse(
                     point,
                     _REASON_UNSPELLABLE,
-                    alternatives=_ALTERNATIVES,
+                    alternatives=_MANUAL_DDL,
                     requested=_REQUESTED,
                     honoured=("old_constraint_declarations",),
                     reasons={"new_constraint_declarations": _REASON_UNSPELLABLE},
@@ -246,7 +263,7 @@ class OracleTableConstraintChangeSuggestionMixin:
                 return refuse(
                     point,
                     _REASON_NO_TABLE,
-                    alternatives=_ALTERNATIVES,
+                    alternatives=_SUPPLY_FIELD,
                     requested=_REQUESTED,
                     honoured=("old_constraint_declarations", "new_constraint_declarations"),
                     reasons={"table_name": _REASON_NO_TABLE},
@@ -284,7 +301,7 @@ class OracleTableConstraintChangeSuggestionMixin:
             return refuse(
                 point,
                 _REASON_LEGACY,
-                alternatives=_ALTERNATIVES,
+                alternatives=_SUPPLY_DECLARATION,
                 requested=_REQUESTED,
                 honoured=honoured,
                 reasons={"new_constraint_declarations": _REASON_LEGACY},

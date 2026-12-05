@@ -20,6 +20,7 @@ from rhosocial.activerecord.backend.expression.statements import (
     DropIndexStatement,
 )
 from rhosocial.activerecord.backend.suggestion.definitions.change_plan import (
+    ChangePointFallback,
     TableIndexChangeSuggestion,
 )
 
@@ -31,20 +32,37 @@ __all__ = ["OracleTableIndexChangeSuggestionMixin"]
 # both sides. Index answers still decode the frozen projections, so a live
 # declaration that cannot be decoded is reported instead of guessed.
 _REQUESTED = ("table_name", "old_index_declarations", "new_index_declarations")
-_ALTERNATIVES = ("manual index DDL",)
-_REASON_NO_TABLE = "an index change requires a target table"
-_REASON_NO_STATEMENTS = "this Oracle version does not support CREATE INDEX and DROP INDEX"
-_REASON_NO_NAME = "an index must be named to be created or dropped"
-_REASON_IF_EXISTS = "DROP INDEX IF EXISTS needs 19c RU 28 or 23ai on this server"
-_REASON_IF_NOT_EXISTS = "CREATE INDEX IF NOT EXISTS needs 19c RU 28 or 23ai on this server"
-_REASON_CONCURRENT = "Oracle has no CONCURRENT option in this CREATE/DROP INDEX node set"
+# The mechanism kinds a refusal can point at (rule S16): a missing named fact
+# is supplied by the caller, and a clause this node set cannot spell is taken
+# as its own statement. Each reason carries the words that say which one it is.
+_SUPPLY_FIELD = (ChangePointFallback.SUPPLY_FIELD,)
+_MANUAL_DDL = (ChangePointFallback.SEPARATE_STATEMENT,)
+_REASON_NO_TABLE = "an index change requires a target table; supply the table the index belongs to"
+_REASON_NO_STATEMENTS = (
+    "this Oracle version does not support CREATE INDEX and DROP INDEX; "
+    "use manual index DDL instead"
+)
+_REASON_NO_NAME = "an index must be named to be created or dropped; supply the index name"
+_REASON_IF_EXISTS = (
+    "DROP INDEX IF EXISTS needs 19c RU 28 or 23ai on this server; " "use manual index DDL instead"
+)
+_REASON_IF_NOT_EXISTS = (
+    "CREATE INDEX IF NOT EXISTS needs 19c RU 28 or 23ai on this server; "
+    "use manual index DDL instead"
+)
+_REASON_CONCURRENT = (
+    "Oracle has no CONCURRENT option in this CREATE/DROP INDEX node set; "
+    "use manual index DDL instead"
+)
 _REASON_COLUMNS = (
-    "an index on a functional or expression column cannot be rebuilt from the " "frozen projection"
+    "an index on a functional or expression column cannot be rebuilt from the "
+    "frozen projection; use manual index DDL instead"
 )
 _REASON_OPTIONS = (
     "Oracle's CREATE INDEX grammar here has no USING <type>, INCLUDE, partial "
-    "WHERE or TABLESPACE clause"
+    "WHERE or TABLESPACE clause; use manual index DDL instead"
 )
+_REASON_UNIQUE = "this Oracle version does not support unique indexes; use manual index DDL instead"
 
 
 class OracleTableIndexChangeSuggestionMixin:
@@ -71,7 +89,7 @@ class OracleTableIndexChangeSuggestionMixin:
             return refuse(
                 point,
                 _REASON_NO_TABLE,
-                alternatives=_ALTERNATIVES,
+                alternatives=_SUPPLY_FIELD,
                 requested=_REQUESTED,
                 honoured=("old_index_declarations", "new_index_declarations"),
                 reasons={"table_name": _REASON_NO_TABLE},
@@ -80,7 +98,7 @@ class OracleTableIndexChangeSuggestionMixin:
             return refuse(
                 point,
                 _REASON_NO_STATEMENTS,
-                alternatives=_ALTERNATIVES,
+                alternatives=_MANUAL_DDL,
                 requested=_REQUESTED,
             )
         table = Table(self, table_name)
@@ -92,7 +110,7 @@ class OracleTableIndexChangeSuggestionMixin:
                 return refuse(
                     point,
                     _REASON_NO_NAME,
-                    alternatives=_ALTERNATIVES,
+                    alternatives=_SUPPLY_FIELD,
                     requested=_REQUESTED,
                     honoured=("table_name", "new_index_declarations"),
                     reasons={"old_index_declarations": _REASON_NO_NAME},
@@ -105,7 +123,7 @@ class OracleTableIndexChangeSuggestionMixin:
                 return refuse(
                     point,
                     _REASON_IF_EXISTS,
-                    alternatives=_ALTERNATIVES,
+                    alternatives=_MANUAL_DDL,
                     requested=_REQUESTED,
                     honoured=("table_name", "new_index_declarations"),
                     reasons={"old_index_declarations": _REASON_IF_EXISTS},
@@ -114,7 +132,7 @@ class OracleTableIndexChangeSuggestionMixin:
                 return refuse(
                     point,
                     _REASON_CONCURRENT,
-                    alternatives=_ALTERNATIVES,
+                    alternatives=_MANUAL_DDL,
                     requested=_REQUESTED,
                     honoured=("table_name", "new_index_declarations"),
                     reasons={"old_index_declarations": _REASON_CONCURRENT},
@@ -129,7 +147,7 @@ class OracleTableIndexChangeSuggestionMixin:
                 return refuse(
                     point,
                     _REASON_NO_NAME,
-                    alternatives=_ALTERNATIVES,
+                    alternatives=_SUPPLY_FIELD,
                     requested=_REQUESTED,
                     honoured=("table_name", "old_index_declarations"),
                     reasons={"new_index_declarations": _REASON_NO_NAME},
@@ -145,7 +163,7 @@ class OracleTableIndexChangeSuggestionMixin:
                 return refuse(
                     point,
                     _REASON_COLUMNS,
-                    alternatives=_ALTERNATIVES,
+                    alternatives=_MANUAL_DDL,
                     requested=_REQUESTED,
                     honoured=("table_name", "old_index_declarations"),
                     reasons={"new_index_declarations": _REASON_COLUMNS},
@@ -157,7 +175,7 @@ class OracleTableIndexChangeSuggestionMixin:
                 return refuse(
                     point,
                     _REASON_OPTIONS,
-                    alternatives=_ALTERNATIVES,
+                    alternatives=_MANUAL_DDL,
                     requested=_REQUESTED,
                     honoured=("table_name", "old_index_declarations"),
                     reasons={"new_index_declarations": _REASON_OPTIONS},
@@ -166,7 +184,7 @@ class OracleTableIndexChangeSuggestionMixin:
                 return refuse(
                     point,
                     _REASON_OPTIONS,
-                    alternatives=_ALTERNATIVES,
+                    alternatives=_MANUAL_DDL,
                     requested=_REQUESTED,
                     honoured=("table_name", "old_index_declarations"),
                     reasons={"new_index_declarations": _REASON_OPTIONS},
@@ -175,7 +193,7 @@ class OracleTableIndexChangeSuggestionMixin:
                 return refuse(
                     point,
                     _REASON_OPTIONS,
-                    alternatives=_ALTERNATIVES,
+                    alternatives=_MANUAL_DDL,
                     requested=_REQUESTED,
                     honoured=("table_name", "old_index_declarations"),
                     reasons={"new_index_declarations": _REASON_OPTIONS},
@@ -184,7 +202,7 @@ class OracleTableIndexChangeSuggestionMixin:
                 return refuse(
                     point,
                     _REASON_OPTIONS,
-                    alternatives=_ALTERNATIVES,
+                    alternatives=_MANUAL_DDL,
                     requested=_REQUESTED,
                     honoured=("table_name", "old_index_declarations"),
                     reasons={"new_index_declarations": _REASON_OPTIONS},
@@ -193,7 +211,7 @@ class OracleTableIndexChangeSuggestionMixin:
                 return refuse(
                     point,
                     _REASON_CONCURRENT,
-                    alternatives=_ALTERNATIVES,
+                    alternatives=_MANUAL_DDL,
                     requested=_REQUESTED,
                     honoured=("table_name", "old_index_declarations"),
                     reasons={"new_index_declarations": _REASON_CONCURRENT},
@@ -202,22 +220,18 @@ class OracleTableIndexChangeSuggestionMixin:
             if unique and not self.supports_unique_index():
                 return refuse(
                     point,
-                    "this Oracle version does not support unique indexes",
-                    alternatives=_ALTERNATIVES,
+                    _REASON_UNIQUE,
+                    alternatives=_MANUAL_DDL,
                     requested=_REQUESTED,
                     honoured=("table_name", "old_index_declarations"),
-                    reasons={
-                        "new_index_declarations": (
-                            "this Oracle version does not support unique indexes"
-                        )
-                    },
+                    reasons={"new_index_declarations": _REASON_UNIQUE},
                 )
             if_not_exists = bool(params.get("if_not_exists"))
             if if_not_exists and not self.supports_index_if_not_exists():
                 return refuse(
                     point,
                     _REASON_IF_NOT_EXISTS,
-                    alternatives=_ALTERNATIVES,
+                    alternatives=_MANUAL_DDL,
                     requested=_REQUESTED,
                     honoured=("table_name", "old_index_declarations"),
                     reasons={"new_index_declarations": _REASON_IF_NOT_EXISTS},

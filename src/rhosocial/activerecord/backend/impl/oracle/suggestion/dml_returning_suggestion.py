@@ -33,6 +33,7 @@ from typing import Optional
 from rhosocial.activerecord.backend.suggestion import suggestion_property_reports
 from rhosocial.activerecord.backend.suggestion.definitions import (
     DMLOperation,
+    DMLReturningFallback,
     DMLReturningRequest,
     DMLReturningSuggestion,
     FollowUpKeySource,
@@ -90,7 +91,7 @@ def _follow_up_plan(
 
 def _not_writable() -> DMLReturningSuggestion:
     """A view is refused outright; every request fact is left unexamined."""
-    reason = "a view is not assumed writable"
+    reason = "a view is not assumed writable; insert into a writable table instead"
     reasons = {
         name: "the property was not examined because a view is not writable" for name in _REQUESTED
     }
@@ -101,7 +102,7 @@ def _not_writable() -> DMLReturningSuggestion:
         result=ReturningResult.NONE,
         columns=ReturningColumns.NONE,
         scope=ReturningScope.NONE,
-        alternatives=("insert into a writable table instead",),
+        alternatives=(DMLReturningFallback.WRITABLE_OBJECT,),
         reason=reason,
         property_reports=suggestion_property_reports(_REQUESTED, (), reasons),
     )
@@ -111,7 +112,8 @@ def _no_mechanism() -> DMLReturningSuggestion:
     """A table with no returning path and no key to follow up on."""
     reason = (
         "the table has no returning path and no key identifies the new row; "
-        "Oracle has no last_insert_id follow-up"
+        "Oracle has no last_insert_id follow-up: supply a caller key, declare a "
+        "natural key, or use RETURNING INTO on a version that supports it"
     )
     honoured = ("object_kind", "bulk", "operation")
     reasons = {
@@ -125,11 +127,9 @@ def _no_mechanism() -> DMLReturningSuggestion:
         result=ReturningResult.NONE,
         columns=ReturningColumns.NONE,
         scope=ReturningScope.NONE,
-        alternatives=(
-            "supply a caller key",
-            "declare a natural key",
-            "use RETURNING INTO on a version that supports it",
-        ),
+        # Both key spellings are the one SUPPLY_KEY kind; the reason names each
+        # way to supply it.
+        alternatives=(DMLReturningFallback.SUPPLY_KEY, DMLReturningFallback.NEWER_VERSION),
         reason=reason,
         property_reports=suggestion_property_reports(_REQUESTED, honoured, reasons),
     )
@@ -140,7 +140,10 @@ def _no_stable_pre_read() -> DMLReturningSuggestion:
     reason = (
         "this Oracle release cannot take a stable row lock on the row-limiting "
         "or composite SELECT a pre-read needs (ORA-02014), so a deleted row "
-        "cannot be read back with a guaranteed stable read"
+        "cannot be read back with a guaranteed stable read: delete one row at a "
+        "time and use RETURNING INTO, or run on Oracle 23ai or newer where a "
+        "locked follow-up read is available; delete without keep_snapshot if a "
+        "frozen row is not required (caller policy, not a mechanism kind)"
     )
     return DMLReturningSuggestion(
         writable=True,
@@ -149,9 +152,8 @@ def _no_stable_pre_read() -> DMLReturningSuggestion:
         columns=ReturningColumns.NONE,
         scope=ReturningScope.NONE,
         alternatives=(
-            "delete one row at a time and use RETURNING INTO",
-            "run on Oracle 23ai or newer where a locked follow-up read is available",
-            "delete without keep_snapshot if a frozen row is not required",
+            DMLReturningFallback.ROW_AT_A_TIME,
+            DMLReturningFallback.NEWER_VERSION,
         ),
         reason=reason,
         property_reports=suggestion_property_reports(_REQUESTED, _REQUESTED),
