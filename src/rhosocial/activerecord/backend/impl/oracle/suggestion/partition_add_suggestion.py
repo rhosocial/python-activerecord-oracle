@@ -8,8 +8,11 @@ and are never added, so that strategy is declined.
 
 from __future__ import annotations
 
+from typing import Dict
+
 from rhosocial.activerecord.backend.suggestion import (
     PartitionAddSuggestion,
+    PartitionProperty,
     PartitionRequest,
     partition_property_reports,
 )
@@ -18,6 +21,9 @@ from ..expression.operators.partition_lifecycle import OracleAddPartitionStateme
 from ._common import _REFERENCE, OraclePartitionSuggestionBase, _word
 
 __all__ = ["OraclePartitionAddSuggestionMixin"]
+
+_TABLE = PartitionProperty.TABLE
+_DEFINITIONS = PartitionProperty.DEFINITIONS
 
 
 class OraclePartitionAddSuggestionMixin(OraclePartitionSuggestionBase):
@@ -31,10 +37,10 @@ class OraclePartitionAddSuggestionMixin(OraclePartitionSuggestionBase):
                 reason = "ADD PARTITION requires a target table"
             else:
                 reason = "this Oracle version does not support adding partitions"
-            honoured = ["table"] if table is not None else []
-            reasons = {"definitions": "partition definitions were not examined"}
+            honoured = [_TABLE] if table is not None else []
+            reasons: Dict[str, str] = {_DEFINITIONS: "partition definitions were not examined"}
             if table is None:
-                reasons["table"] = reason
+                reasons[_TABLE] = reason
             return PartitionAddSuggestion(
                 False,
                 reason=reason,
@@ -47,8 +53,8 @@ class OraclePartitionAddSuggestionMixin(OraclePartitionSuggestionBase):
                 reason="reference partitions inherit from the parent and are not added",
                 property_reports=partition_property_reports(
                     request.requested,
-                    ("table",),
-                    {"definitions": "reference partitions inherit from the parent"},
+                    (_TABLE,),
+                    {_DEFINITIONS: "reference partitions inherit from the parent"},
                 ),
             )
         definitions = self._suggestion_definitions(request)
@@ -58,8 +64,8 @@ class OraclePartitionAddSuggestionMixin(OraclePartitionSuggestionBase):
                 reason="ADD PARTITION requires at least one partition definition",
                 property_reports=partition_property_reports(
                     request.requested,
-                    ("table",),
-                    {"definitions": "no partition definitions were supplied"},
+                    (_TABLE,),
+                    {_DEFINITIONS: "no partition definitions were supplied"},
                 ),
             )
         return PartitionAddSuggestion(

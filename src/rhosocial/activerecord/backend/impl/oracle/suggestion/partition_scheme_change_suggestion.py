@@ -20,7 +20,10 @@ RU 28 / 23ai (see ``mixins/if_exists.py``), so no rebuild DDL is fabricated.
 from __future__ import annotations
 
 from rhosocial.activerecord.backend.suggestion import (
+    PartitionFallback,
+    PartitionProperty,
     PartitionRequest,
+    PartitionStrategy,
     PartitionSchemeChangeSuggestion,
 )
 
@@ -28,13 +31,15 @@ from ._change_common import answer, projection_params, refuse
 
 __all__ = ["OraclePartitionSchemeChangeSuggestionMixin"]
 
-_HASH = "HASH"
+_HASH = PartitionStrategy.HASH
 
 # The point fields this answer reads: the table and the live declarations on
 # both sides. Adding or removing partitioning leaves one of them absent; that
 # absence is reported rather than mistaken for a malformed declaration.
 _REQUESTED = ("table_name", "old_partition_declaration", "new_partition_declaration")
-_ALTERNATIVES = ("rebuild the table",)
+# The refusal names the mechanism kind; what "rebuild" means here is spelled
+# out in each reason ("... requires a table rebuild"), so no prose is lost.
+_ALTERNATIVES = (PartitionFallback.REBUILD,)
 _REASON_ADD = "adding partitioning requires a table rebuild"
 _REASON_REMOVE = "removing partitioning requires a table rebuild"
 _REASON_METHOD = "changing the partitioning method requires a table rebuild"
@@ -142,7 +147,7 @@ class OraclePartitionSchemeChangeSuggestionMixin:
                         _HASH,
                         table=point.table_name,
                         count=1,
-                        requested=("table", "strategy"),
+                        requested=(PartitionProperty.TABLE, PartitionProperty.STRATEGY),
                     )
                 )
                 if altered.operations is False:

@@ -9,8 +9,13 @@ rather than silently reduced to a single coalesce.
 
 from __future__ import annotations
 
+from typing import Dict
+
 from rhosocial.activerecord.backend.suggestion import (
+    PartitionFallback,
+    PartitionProperty,
     PartitionRequest,
+    PartitionStrategy,
     PartitionTableAlterSuggestion,
     partition_property_reports,
 )
@@ -20,7 +25,9 @@ from ._common import OraclePartitionSuggestionBase, _word
 
 __all__ = ["OraclePartitionTableAlterSuggestionMixin"]
 
-_REBUILD = ("rebuild",)
+_REBUILD = (PartitionFallback.REBUILD,)
+_STRATEGY = PartitionProperty.STRATEGY
+_TABLE = PartitionProperty.TABLE
 
 
 class OraclePartitionTableAlterSuggestionMixin(OraclePartitionSuggestionBase):
@@ -43,20 +50,20 @@ class OraclePartitionTableAlterSuggestionMixin(OraclePartitionSuggestionBase):
         state.
         """
         word = _word(request.strategy)
-        if word != "HASH" or not self.supports_coalesce_partition():
-            if word == "HASH":
+        if word != PartitionStrategy.HASH or not self.supports_coalesce_partition():
+            if word == PartitionStrategy.HASH:
                 reason = "this Oracle version does not support COALESCE PARTITION"
-                honoured = ["strategy"]
-                reasons = {"table": "the target table was not examined"}
+                honoured = [_STRATEGY]
+                reasons: Dict[str, str] = {_TABLE: "the target table was not examined"}
             else:
                 reason = (
                     f"{word or '<empty>'} tables have no in-place shrink; "
                     "Oracle only coalesces HASH partitions"
                 )
                 honoured = []
-                reasons = {
-                    "strategy": reason,
-                    "table": "the target table was not examined",
+                reasons: Dict[str, str] = {
+                    _STRATEGY: reason,
+                    _TABLE: "the target table was not examined",
                 }
             return PartitionTableAlterSuggestion(
                 False,
@@ -71,8 +78,8 @@ class OraclePartitionTableAlterSuggestionMixin(OraclePartitionSuggestionBase):
                 reason="COALESCE PARTITION requires a target table",
                 property_reports=partition_property_reports(
                     request.requested,
-                    ("strategy",),
-                    {"table": "COALESCE PARTITION requires a target table"},
+                    (_STRATEGY,),
+                    {_TABLE: "COALESCE PARTITION requires a target table"},
                 ),
             )
         count = request.count

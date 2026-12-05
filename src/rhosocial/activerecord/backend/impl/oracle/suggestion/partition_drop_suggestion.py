@@ -8,8 +8,11 @@ set answers ``None`` (nothing needs doing).
 
 from __future__ import annotations
 
+from typing import Dict
+
 from rhosocial.activerecord.backend.suggestion import (
     PartitionDropSuggestion,
+    PartitionProperty,
     PartitionRequest,
     partition_property_reports,
 )
@@ -18,6 +21,9 @@ from ..expression.operators.partition_lifecycle import OracleDropPartitionStatem
 from ._common import _REFERENCE, OraclePartitionSuggestionBase, _word
 
 __all__ = ["OraclePartitionDropSuggestionMixin"]
+
+_TABLE = PartitionProperty.TABLE
+_NAMES = PartitionProperty.NAMES
 
 
 class OraclePartitionDropSuggestionMixin(OraclePartitionSuggestionBase):
@@ -31,10 +37,10 @@ class OraclePartitionDropSuggestionMixin(OraclePartitionSuggestionBase):
                 reason = "DROP PARTITION requires a target table"
             else:
                 reason = "this Oracle version does not support dropping partitions"
-            honoured = ["table"] if table is not None else []
-            reasons = {"names": "partition names were not examined"}
+            honoured = [_TABLE] if table is not None else []
+            reasons: Dict[str, str] = {_NAMES: "partition names were not examined"}
             if table is None:
-                reasons["table"] = reason
+                reasons[_TABLE] = reason
             return PartitionDropSuggestion(
                 False,
                 reason=reason,
@@ -46,8 +52,8 @@ class OraclePartitionDropSuggestionMixin(OraclePartitionSuggestionBase):
                 reason="reference partitions are managed through their parent and cannot be dropped",
                 property_reports=partition_property_reports(
                     request.requested,
-                    ("table",),
-                    {"names": "reference partitions cannot be dropped directly"},
+                    (_TABLE,),
+                    {_NAMES: "reference partitions cannot be dropped directly"},
                 ),
             )
         raw = list(request.names)
@@ -58,8 +64,8 @@ class OraclePartitionDropSuggestionMixin(OraclePartitionSuggestionBase):
                 None,
                 property_reports=partition_property_reports(
                     request.requested,
-                    ("table",),
-                    {"names": "no partition names were supplied"},
+                    (_TABLE,),
+                    {_NAMES: "no partition names were supplied"},
                 ),
             )
         try:
@@ -70,8 +76,8 @@ class OraclePartitionDropSuggestionMixin(OraclePartitionSuggestionBase):
                 reason="partition names must be an iterable of names",
                 property_reports=partition_property_reports(
                     request.requested,
-                    ("table",),
-                    {"names": "partition names must be an iterable of names"},
+                    (_TABLE,),
+                    {_NAMES: "partition names must be an iterable of names"},
                 ),
             )
         if not names:
@@ -79,8 +85,8 @@ class OraclePartitionDropSuggestionMixin(OraclePartitionSuggestionBase):
                 None,
                 property_reports=partition_property_reports(
                     request.requested,
-                    ("table",),
-                    {"names": "no non-empty partition names were supplied"},
+                    (_TABLE,),
+                    {_NAMES: "no non-empty partition names were supplied"},
                 ),
             )
         return PartitionDropSuggestion(

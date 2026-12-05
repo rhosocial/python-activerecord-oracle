@@ -14,6 +14,7 @@ import dataclasses
 import importlib
 import sys
 from datetime import date
+from types import SimpleNamespace
 
 import pytest
 from rhosocial.activerecord.backend.expression import Column, DropTableStatement
@@ -27,10 +28,14 @@ from rhosocial.activerecord.backend.suggestion import (
     PartitionAddSuggestion,
     PartitionBuildSuggestion,
     PartitionDropSuggestion,
+    PartitionFallback,
     PartitionMergeSuggestion,
+    PartitionProperty,
     PartitionRequest,
     PartitionRetentionSuggestion,
     PartitionSplitSuggestion,
+    PartitionStrategy,
+    PartitionSubpartition,
     PartitionTableAlterSuggestion,
     PartitionTableDropSuggestion,
 )
@@ -62,6 +67,8 @@ from rhosocial.activerecord.backend.impl.oracle.expression.query_parts.partition
     OraclePartitionMaxValue,
     OraclePartitionValue,
     OracleReferencePartitionClause,
+    OracleSubpartitionClause,
+    OracleSubpartitionStrategy,
 )
 from rhosocial.activerecord.backend.impl.oracle.functions import numtoyminterval
 from rhosocial.activerecord.backend.impl.oracle.partition import (
@@ -75,14 +82,19 @@ def _strategy(dialect, word):
 
     Core has dedicated clause nodes for RANGE / LIST / HASH, which is what
     the suggestion protocol is annotated with. INTERVAL and REFERENCE are
-    Oracle-only words with no core clause, so their plain word is passed
-    (the suggestion runtime still accepts a word alongside a clause).
+    Oracle-only words with no core clause, so their vocabulary member is
+    passed (the suggestion runtime normalises either carrier to one word).
+    A word outside the vocabulary -- ``SPATIAL`` -- stays a bare string: it
+    is the case that must be declined, and the vocabulary has no member for
+    it.
     """
     keys = [Column(dialect, "ID")]
     return {
         "RANGE": PartitionByRangeClause(dialect, keys),
         "LIST": PartitionByListClause(dialect, keys),
         "HASH": PartitionByHashClause(dialect, keys),
+        "INTERVAL": PartitionStrategy.INTERVAL,
+        "REFERENCE": PartitionStrategy.REFERENCE,
     }.get(word, word)
 
 
@@ -101,14 +113,23 @@ PROTOCOLS = (
 # itself and still account for every property the caller requested, without
 # inventing properties the caller never asked about.
 REQUESTED_PROPERTIES = {
-    "build": ("strategy", "keys", "definitions"),
-    "add": ("table", "definitions"),
-    "drop": ("table", "names"),
-    "retention": ("strategy", "cutoff", "definitions", "table"),
-    "table_drop": ("table",),
-    "table_alter": ("table", "strategy"),
-    "split": ("table", "source", "target"),
-    "merge": ("strategy",),
+    "build": (
+        PartitionProperty.STRATEGY,
+        PartitionProperty.KEYS,
+        PartitionProperty.DEFINITIONS,
+    ),
+    "add": (PartitionProperty.TABLE, PartitionProperty.DEFINITIONS),
+    "drop": (PartitionProperty.TABLE, PartitionProperty.NAMES),
+    "retention": (
+        PartitionProperty.STRATEGY,
+        PartitionProperty.CUTOFF,
+        PartitionProperty.DEFINITIONS,
+        PartitionProperty.TABLE,
+    ),
+    "table_drop": (PartitionProperty.TABLE,),
+    "table_alter": (PartitionProperty.TABLE, PartitionProperty.STRATEGY),
+    "split": (PartitionProperty.TABLE, PartitionProperty.SOURCE, PartitionProperty.TARGET),
+    "merge": (PartitionProperty.STRATEGY,),
 }
 
 
@@ -118,10 +139,10 @@ def _request(intent, strategy, plan=None):
     The suggestion protocols take one ``PartitionRequest`` now. This adapter
     copies the known plan fields into the matching intent constructor and
     narrows ``requested`` to the properties the contract assertions expect.
-    Oracle-only extras (INTERVAL's expression, REFERENCE's foreign key, a
-    split's AT boundary, a merge's two source names) ride on the request's
-    ``partitions``/``source``/``names`` fields where the generic constructor
-    has no dedicated parameter.
+    Oracle-only extras ride on the request's typed fields where the
+    constructor exposes one (``subpartition``, ``interval``, ``source``); a
+    split's AT boundary and a merge's source names keep using ``partitions``
+    and ``names``, the buckets the constructors give them.
     """
     plan = plan or {}
     requested = REQUESTED_PROPERTIES[intent]
@@ -131,12 +152,11 @@ def _request(intent, strategy, plan=None):
             keys=plan.get("keys", ()),
             definitions=plan.get("definitions", ()),
             count=plan.get("partitions_count"),
+            subpartition=plan.get("subpartition"),
+            interval=plan.get("interval"),
+            source=plan.get("fk_constraint"),
             requested=requested,
         )
-        if "interval" in plan:
-            request = dataclasses.replace(request, partitions=(plan["interval"],))
-        if "fk_constraint" in plan:
-            request = dataclasses.replace(request, source=plan["fk_constraint"])
         return request
     if intent == "add":
         return PartitionRequest.for_add(
@@ -272,11 +292,154 @@ def test_build_returns_real_partition_by_clauses(dialect):
     assert isinstance(interval.operations[0], OracleIntervalPartitionClause)
     assert "INTERVAL (" in _sql(interval.operations)
 
+    # The typed ``interval`` field is what makes that work; a legacy caller
+    # that still carries the expression in ``partitions`` gets the same clause.
+    legacy_interval = dataclasses.replace(
+        _request(
+            "build",
+            _strategy(dialect, "INTERVAL"),
+            {
+                "keys": [Column(dialect, "CREATED_AT")],
+                "definitions": [_range(dialect, "P1", 100)],
+            },
+        ),
+        partitions=(numtoyminterval(dialect, 1, "MONTH"),),
+    )
+    assert "INTERVAL (" in _sql(dialect.suggest_partition_build(legacy_interval).operations)
+
+    # A typed interval that is not an expression is declined, not ignored.
+    assert (
+        dialect.suggest_partition_build(
+            _request(
+                "build",
+                _strategy(dialect, "INTERVAL"),
+                {
+                    "keys": [Column(dialect, "CREATED_AT")],
+                    "interval": "1 MONTH",
+                    "definitions": [_range(dialect, "P1", 100)],
+                },
+            )
+        ).operations
+        is False
+    )
+
     reference = dialect.suggest_partition_build(
         _request("build", _strategy(dialect, "REFERENCE"), {"fk_constraint": "FK_PARENT"})
     )
     assert isinstance(reference.operations[0], OracleReferencePartitionClause)
     assert "PARTITION BY REFERENCE" in _sql(reference.operations)
+
+    # ``for_build`` exposes the constraint name as its ``source`` field, so
+    # no caller needs to rewrite the request after construction.
+    assert (
+        dialect.suggest_partition_build(
+            PartitionRequest.for_build(
+                PartitionStrategy.REFERENCE,
+                source="FK_PARENT",
+                requested=REQUESTED_PROPERTIES["build"],
+            )
+        )
+        .operations[0]
+        .fk_constraint
+        == "FK_PARENT"
+    )
+
+
+def test_build_renders_the_typed_subpartition_declaration(dialect):
+    """The request's typed ``subpartition`` becomes the SUBPARTITION BY clause.
+
+    Column names are turned into ``Column`` nodes, the count renders
+    ``SUBPARTITIONS n``, and the composite clause is the same node a caller
+    would build by hand.
+    """
+    suggestion = dialect.suggest_partition_build(
+        _request(
+            "build",
+            _strategy(dialect, "RANGE"),
+            {
+                "keys": [Column(dialect, "CREATED_AT")],
+                "definitions": [_range(dialect, "P1", date(2026, 2, 1))],
+                "subpartition": PartitionSubpartition(
+                    strategy=PartitionStrategy.HASH,
+                    keys=("ID",),
+                    count=2,
+                ),
+            },
+        )
+    )
+    assert suggestion.operations
+    sql = _sql(suggestion.operations)
+    assert 'PARTITION BY RANGE ("CREATED_AT")' in sql
+    assert 'SUBPARTITION BY HASH ("ID") SUBPARTITIONS 2' in sql
+
+
+def test_build_accepts_a_ready_legacy_subpartition_clause(dialect):
+    """The legacy route still passes a built ``OracleSubpartitionClause``.
+
+    A caller that still carries a ready clause under the plan's
+    ``subpartition_by`` key -- rather than the request's typed field -- gets
+    it back unchanged, so old plan shapes render the same SUBPARTITION BY.
+    """
+    clause = OracleSubpartitionClause(
+        dialect,
+        OracleSubpartitionStrategy.LIST,
+        keys=[Column(dialect, "REGION")],
+    )
+    plan = SimpleNamespace(
+        strategy=_strategy(dialect, "RANGE"),
+        requested=REQUESTED_PROPERTIES["build"],
+        keys=[Column(dialect, "CREATED_AT")],
+        definitions=[_range(dialect, "P1", date(2026, 2, 1))],
+        subpartition=None,
+        subpartition_by=clause,
+        partitions=(),
+        count=None,
+        source=None,
+        interval=None,
+    )
+    suggestion = dialect.suggest_partition_build(plan)
+    assert suggestion.operations
+    assert 'SUBPARTITION BY LIST ("REGION")' in _sql(suggestion.operations)
+
+
+def test_build_subpartition_strategy_oracle_cannot_spell_is_dropped(dialect):
+    """A subpartition strategy Oracle has no SUBPARTITION BY for is dropped.
+
+    The parent clause still renders: the request declared no subpartitioning
+    this engine can express, which is the documented meaning of a declined
+    conversion.
+    """
+    suggestion = dialect.suggest_partition_build(
+        _request(
+            "build",
+            _strategy(dialect, "RANGE"),
+            {
+                "keys": [Column(dialect, "CREATED_AT")],
+                "definitions": [_range(dialect, "P1", 1)],
+                "subpartition": PartitionSubpartition(
+                    strategy=PartitionStrategy.INTERVAL, keys=("ID",)
+                ),
+            },
+        )
+    )
+    assert suggestion.operations
+    assert "SUBPARTITION" not in _sql(suggestion.operations)
+
+
+def test_build_carries_a_composite_key(dialect):
+    """A multi-column key request renders ``PARTITION BY RANGE ("A", "B")``."""
+    suggestion = dialect.suggest_partition_build(
+        _request(
+            "build",
+            _strategy(dialect, "RANGE"),
+            {
+                "keys": [Column(dialect, "TENANT_ID"), Column(dialect, "CREATED_AT")],
+                "definitions": [_range(dialect, "P1", date(2026, 2, 1))],
+            },
+        )
+    )
+    assert suggestion.operations
+    assert 'PARTITION BY RANGE ("TENANT_ID", "CREATED_AT")' in _sql(suggestion.operations)
 
 
 def test_build_declines_unknown_or_incomplete_plan(dialect):
@@ -668,7 +831,7 @@ def test_table_alter_refusal_names_the_rebuild_alternative(dialect):
     )
     assert answer.operations is False
     assert answer.reason.strip()
-    assert answer.alternatives == ("rebuild",)
+    assert answer.alternatives == (PartitionFallback.REBUILD,)
 
 
 def test_successful_answers_never_report_unrequested_properties(dialect):

@@ -9,6 +9,7 @@ explicit "unsupported" state (``False``).
 from __future__ import annotations
 
 from rhosocial.activerecord.backend.suggestion import (
+    PartitionProperty,
     PartitionRequest,
     PartitionTableDropSuggestion,
     partition_property_reports,
@@ -18,6 +19,8 @@ from ....expression import DropTableStatement
 from ._common import OraclePartitionSuggestionBase
 
 __all__ = ["OraclePartitionTableDropSuggestionMixin"]
+
+_TABLE = PartitionProperty.TABLE
 
 
 class OraclePartitionTableDropSuggestionMixin(OraclePartitionSuggestionBase):
@@ -34,7 +37,7 @@ class OraclePartitionTableDropSuggestionMixin(OraclePartitionSuggestionBase):
                 False,
                 reason=reason,
                 property_reports=partition_property_reports(
-                    request.requested, (), {"table": reason}
+                    request.requested, (), {_TABLE: reason}
                 ),
             )
         return PartitionTableDropSuggestion(

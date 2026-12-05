@@ -25,6 +25,7 @@ from rhosocial.activerecord.backend.expression.statements import (
 from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
 from rhosocial.activerecord.backend.impl.oracle.expression.query_parts.partition import (
     OraclePartitionByHash,
+    OraclePartitionByList,
     OraclePartitionByRange,
     OraclePartitionMaxValue,
     OraclePartitionValue,
@@ -207,6 +208,85 @@ class TestCompositeRangeList:
         assert "SUBPARTITION TEMPLATE" in sql
         assert "SUBPARTITION \"SP_E\" VALUES ('EAST')" in sql
         assert params == ()
+
+
+class TestCompositeKeys:
+    """A partition key may name several columns; the renderer lists them all."""
+
+    def test_range_lists_every_key_column(self):
+        d = _dialect()
+        clause = OraclePartitionByRange(
+            d,
+            [Column(d, "TENANT_ID"), Column(d, "CREATED_AT")],
+            partitions=[
+                PartitionDefinitionExpression(
+                    d,
+                    name="P1",
+                    less_than=[OraclePartitionValue(d, "2026-01-01")],
+                ),
+            ],
+        )
+        sql, params = clause.to_sql()
+        assert 'PARTITION BY RANGE ("TENANT_ID", "CREATED_AT")' in sql
+        assert params == ()
+
+    def test_list_lists_every_key_column(self):
+        d = _dialect()
+        clause = OraclePartitionByList(
+            d,
+            [Column(d, "REGION"), Column(d, "STATUS")],
+            partitions=[
+                PartitionDefinitionExpression(
+                    d,
+                    name="P_EAST",
+                    in_values=[OraclePartitionValue(d, "EAST")],
+                ),
+            ],
+        )
+        sql, _ = clause.to_sql()
+        assert 'PARTITION BY LIST ("REGION", "STATUS")' in sql
+
+    def test_hash_lists_every_key_column(self):
+        d = _dialect()
+        clause = OraclePartitionByHash(
+            d, [Column(d, "TENANT_ID"), Column(d, "ID")], partitions_count=4
+        )
+        sql, _ = clause.to_sql()
+        assert 'PARTITION BY HASH ("TENANT_ID", "ID") PARTITIONS 4' in sql
+
+    def test_subpartition_lists_every_key_column(self):
+        d = _dialect()
+        clause = OracleSubpartitionClause(
+            d,
+            OracleSubpartitionStrategy.HASH,
+            keys=[Column(d, "TENANT_ID"), Column(d, "ID")],
+            count=2,
+        )
+        sql, _ = clause.to_sql()
+        assert 'SUBPARTITION BY HASH ("TENANT_ID", "ID") SUBPARTITIONS 2' in sql
+
+    def test_composite_key_and_composite_partitioning_render_together(self):
+        d = _dialect()
+        clause = OraclePartitionByRange(
+            d,
+            [Column(d, "TENANT_ID"), Column(d, "CREATED_AT")],
+            subpartition_by=OracleSubpartitionClause(
+                d,
+                OracleSubpartitionStrategy.HASH,
+                keys=[Column(d, "TENANT_ID")],
+                count=2,
+            ),
+            partitions=[
+                PartitionDefinitionExpression(
+                    d,
+                    name="P1",
+                    less_than=[OraclePartitionValue(d, date(2026, 2, 1))],
+                ),
+            ],
+        )
+        sql, _ = clause.to_sql()
+        assert 'PARTITION BY RANGE ("TENANT_ID", "CREATED_AT")' in sql
+        assert 'SUBPARTITION BY HASH ("TENANT_ID") SUBPARTITIONS 2' in sql
 
 
 class TestSubpartitionDefinitionExpressionValidation:

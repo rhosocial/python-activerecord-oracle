@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from rhosocial.activerecord.backend.suggestion import (
     PartitionMergeSuggestion,
+    PartitionProperty,
     PartitionRequest,
     partition_property_reports,
 )
@@ -18,6 +19,8 @@ from ..expression.operators.partition_lifecycle import OracleMergePartitionsStat
 from ._common import _REFERENCE, OraclePartitionSuggestionBase, _word
 
 __all__ = ["OraclePartitionMergeSuggestionMixin"]
+
+_STRATEGY = PartitionProperty.STRATEGY
 
 
 class OraclePartitionMergeSuggestionMixin(OraclePartitionSuggestionBase):
@@ -35,7 +38,7 @@ class OraclePartitionMergeSuggestionMixin(OraclePartitionSuggestionBase):
                 False,
                 reason=reason,
                 property_reports=partition_property_reports(
-                    request.requested, (), {"strategy": "the partition strategy was not examined"}
+                    request.requested, (), {_STRATEGY: "the partition strategy was not examined"}
                 ),
             )
         if _word(request.strategy) == _REFERENCE:
@@ -45,7 +48,7 @@ class OraclePartitionMergeSuggestionMixin(OraclePartitionSuggestionBase):
                 property_reports=partition_property_reports(
                     request.requested,
                     (),
-                    {"strategy": "MERGE PARTITIONS is unavailable for reference partitions"},
+                    {_STRATEGY: "MERGE PARTITIONS is unavailable for reference partitions"},
                 ),
             )
         names = list(request.names)

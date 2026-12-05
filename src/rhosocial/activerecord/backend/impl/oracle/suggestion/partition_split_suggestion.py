@@ -10,9 +10,10 @@ REFERENCE partitions are declined.
 
 from __future__ import annotations
 
-from typing import Optional
+from typing import Dict, Optional
 
 from rhosocial.activerecord.backend.suggestion import (
+    PartitionProperty,
     PartitionRequest,
     PartitionSplitSuggestion,
     partition_property_reports,
@@ -22,6 +23,10 @@ from ..expression.operators.partition_lifecycle import OracleSplitPartitionState
 from ._common import _REFERENCE, OraclePartitionSuggestionBase, _word
 
 __all__ = ["OraclePartitionSplitSuggestionMixin"]
+
+_TABLE = PartitionProperty.TABLE
+_SOURCE = PartitionProperty.SOURCE
+_TARGET = PartitionProperty.TARGET
 
 
 def _at_values(request: PartitionRequest) -> Optional[list]:
@@ -52,13 +57,13 @@ class OraclePartitionSplitSuggestionMixin(OraclePartitionSuggestionBase):
                 reason = "SPLIT PARTITION requires a target table"
             else:
                 reason = "this Oracle version does not support splitting partitions"
-            honoured = ["table"] if table is not None else []
-            reasons = {
-                "source": "the source partition was not examined",
-                "target": "the target definitions were not examined",
+            honoured = [_TABLE] if table is not None else []
+            reasons: Dict[str, str] = {
+                _SOURCE: "the source partition was not examined",
+                _TARGET: "the target definitions were not examined",
             }
             if table is None:
-                reasons["table"] = reason
+                reasons[_TABLE] = reason
             return PartitionSplitSuggestion(
                 False,
                 reason=reason,
@@ -70,10 +75,10 @@ class OraclePartitionSplitSuggestionMixin(OraclePartitionSuggestionBase):
                 reason="reference partitions are managed through their parent and cannot be split",
                 property_reports=partition_property_reports(
                     request.requested,
-                    ("table",),
+                    (_TABLE,),
                     {
-                        "source": "reference partitions cannot be split directly",
-                        "target": "reference partitions cannot be split directly",
+                        _SOURCE: "reference partitions cannot be split directly",
+                        _TARGET: "reference partitions cannot be split directly",
                     },
                 ),
             )
@@ -81,18 +86,18 @@ class OraclePartitionSplitSuggestionMixin(OraclePartitionSuggestionBase):
         at_values = _at_values(request)
         into = self._suggestion_definitions(request, "target")
         if not partition or not at_values or not into or len(into) != 2:
-            honoured = ["table"]
-            reasons = {}
+            honoured = [_TABLE]
+            reasons: Dict[str, str] = {}
             if partition:
-                honoured.append("source")
+                honoured.append(_SOURCE)
             else:
-                reasons["source"] = "SPLIT PARTITION requires a source partition name"
+                reasons[_SOURCE] = "SPLIT PARTITION requires a source partition name"
             if into and len(into) == 2:
-                honoured.append("target")
+                honoured.append(_TARGET)
             elif into:
-                reasons["target"] = "SPLIT PARTITION requires exactly two target definitions"
+                reasons[_TARGET] = "SPLIT PARTITION requires exactly two target definitions"
             else:
-                reasons["target"] = "SPLIT PARTITION requires two target definitions"
+                reasons[_TARGET] = "SPLIT PARTITION requires two target definitions"
             if not partition:
                 reason = "SPLIT PARTITION requires a source partition name"
             elif not at_values:

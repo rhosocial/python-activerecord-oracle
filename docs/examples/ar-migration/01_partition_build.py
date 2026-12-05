@@ -8,7 +8,6 @@
 
 from __future__ import annotations
 
-import dataclasses
 from datetime import date
 
 from rhosocial.activerecord.backend.expression import Column
@@ -55,20 +54,17 @@ def _list(dialect, name, *values):
 def main():
     dialect = OracleDialect(version=(23, 1, 0))
 
-    # INTERVAL 的区间表达式与 REFERENCE 的外键名没有专用字段，
-    # 分别承载在 request 的 ``partitions`` 与 ``source`` 上。
-    interval_request = dataclasses.replace(
-        PartitionRequest.for_build(
-            _strategy(dialect, "INTERVAL"),
-            keys=[Column(dialect, "CREATED_AT")],
-            definitions=[_range(dialect, "P_INITIAL", date(2026, 1, 1))],
-        ),
-        partitions=(numtoyminterval(dialect, 1, "MONTH"),),
+    # INTERVAL 的分区表达式与 REFERENCE 的外钥名称都有专属字段：
+    # `interval` 与 `source`，无需构造后再改写 request。
+    # REFERENCE 没有自己的分区键列，只需要 strategy 一项。
+    interval_request = PartitionRequest.for_build(
+        _strategy(dialect, 'INTERVAL'),
+        keys=[Column(dialect, 'CREATED_AT')],
+        definitions=[_range(dialect, 'P_INITIAL', date(2026, 1, 1))],
+        interval=numtoyminterval(dialect, 1, 'MONTH'),
     )
-    reference_request = dataclasses.replace(
-        # REFERENCE 没有自己的分区键，只声明 strategy 一项。
-        PartitionRequest.for_build(_strategy(dialect, "REFERENCE"), requested=("strategy",)),
-        source="FK_PARENT",
+    reference_request = PartitionRequest.for_build(
+        _strategy(dialect, 'REFERENCE'), source='FK_PARENT', requested=('strategy',)
     )
 
     scenarios = [

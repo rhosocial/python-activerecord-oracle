@@ -136,10 +136,9 @@ The dialect answers *how* each lifecycle operation is spelled through the
 eight backend-suggestion methods. Each takes one explicit `PartitionRequest`
 (intent constructors such as `for_build` / `for_split` / `for_retention` fill
 the named fields `table` / `keys` / `definitions` / `names` / `source` /
-`target` / `cutoff` / `count`; Oracle-only inputs ride on `partitions` and
-`source`) and returns a frozen suggestion whose `operations` is an ordered
-tuple of real DDL expression nodes, `False` when Oracle has no mechanism for
-the strategy, or `None` when nothing needs doing:
+`target` / `cutoff` / `count`) and returns a frozen suggestion whose
+`operations` is an ordered tuple of real DDL expression nodes, `False` when
+Oracle has no mechanism for the strategy, or `None` when nothing needs doing:
 
 ```python
 from rhosocial.activerecord.backend.suggestion import PartitionRequest
@@ -147,6 +146,16 @@ from rhosocial.activerecord.backend.suggestion import PartitionRequest
 request = PartitionRequest.for_build(strategy, keys=[...], definitions=[...])
 dialect.suggest_partition_build(request).operations
 ```
+
+Oracle's extra inputs are typed request fields, not duck-typed plan keys:
+`subpartition` is a `PartitionSubpartition` (`strategy` / `keys` / `count` /
+`definitions`, converted into the backend's `OracleSubpartitionClause`),
+`interval` carries the one `BaseExpression` `PARTITION BY RANGE ... INTERVAL`
+needs, and `for_build`'s `source` names the foreign-key constraint a
+`PARTITION BY REFERENCE` partitions by. A refusal names a
+`PartitionFallback` mechanism (for example `PartitionFallback.REBUILD`) in
+`alternatives` and spells out what it means in `reason`; every requested
+property is reported as honoured or explained in `property_reports`.
 
 | Method | Oracle answer |
 |---|---|
