@@ -1,46 +1,23 @@
 # src/rhosocial/activerecord/backend/impl/oracle/suggestion/partition_table_drop_suggestion.py
-"""Oracle's partition table-drop suggestion.
-
-Suggests dropping the whole partitioned table (not a single partition) with a
-real ``DropTableStatement`` when the request names a table; otherwise the
-explicit "unsupported" state (``False``).
-"""
+"""Oracle's whole-partitioned-table drop suggestion."""
 
 from __future__ import annotations
 
-from rhosocial.activerecord.backend.suggestion import (
-    PartitionProperty,
-    PartitionRequest,
-    PartitionTableDropSuggestion,
-    partition_property_reports,
-)
-
-from ....expression import DropTableStatement
-from ._common import OraclePartitionSuggestionBase
+from ....suggestion import PartitionOperation, PartitionTableDropSuggestion, SuggestionAnswerStatus
 
 __all__ = ["OraclePartitionTableDropSuggestionMixin"]
 
-_TABLE = PartitionProperty.TABLE
 
+class OraclePartitionTableDropSuggestionMixin:
+    """Adapt this backend's DROP TABLE answer to the partition operation value."""
 
-class OraclePartitionTableDropSuggestionMixin(OraclePartitionSuggestionBase):
-    """Suggest dropping the whole partitioned table on Oracle."""
-
-    def suggest_partition_table_drop(
-        self, request: PartitionRequest
-    ) -> PartitionTableDropSuggestion:
-        """Suggest dropping the whole partitioned table (not a single partition)."""
-        table = self._suggestion_table(request)
-        if table is None:
-            reason = "DROP TABLE requires a target table"
-            return PartitionTableDropSuggestion(
-                False,
-                reason=reason,
-                property_reports=partition_property_reports(
-                    request.requested, (), {_TABLE: reason}
-                ),
-            )
+    def suggest_partition_table_drop(self, request) -> PartitionTableDropSuggestion:
+        answer = self.suggest_drop_table(request)
+        refused = answer.status is SuggestionAnswerStatus.REFUSED
         return PartitionTableDropSuggestion(
-            (DropTableStatement(self, table),),
-            property_reports=partition_property_reports(request.requested, request.requested),
+            status=answer.status,
+            state=answer.state,
+            operations=answer.statements,
+            alternatives=(PartitionOperation.TABLE_DROP,) if refused else (),
+            property_reports=answer.property_reports,
         )

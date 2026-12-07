@@ -34,6 +34,7 @@ from .materialized_view import OracleMaterializedViewMixin
 from .optimizer_hint import OracleOptimizerHintMixin
 from .pagination import OraclePaginationMixin
 from .partition import OraclePartitionMixin
+from .partition_maintenance import OraclePartitionMaintenanceMixin
 from .pivot import OraclePivotMixin
 from .namespace import OracleNamespaceMixin
 from .routine import OracleRoutineMixin
@@ -82,6 +83,7 @@ __all__ = [
     "OracleOptimizerHintMixin",
     "OraclePaginationMixin",
     "OraclePartitionMixin",
+    "OraclePartitionMaintenanceMixin",
     "OraclePivotMixin",
     "OracleNamespaceMixin",
     "OracleRoutineMixin",

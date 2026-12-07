@@ -1,12 +1,17 @@
 # src/rhosocial/activerecord/backend/impl/oracle/suggestion/_common.py
 """Shared helpers and the common base for Oracle's partition suggestion mixins.
 
-The eight ``suggest_partition_*`` mixins are split one-per-file, but they all
-read the same ``PartitionRequest`` and build their expression chains from the
-same nodes. The boundary-comparison helpers and the ``_suggestion_*`` request
-readers live here so there is a single source for how Oracle interprets a
-suggestion request; each mixin keeps only its own ``suggest_partition_<x>()``
-method and the imports that method needs.
+Every per-operation mixin reads the same request shape and builds its chain
+from the same Oracle expression nodes. The boundary-comparison helpers and the
+``_suggestion_*`` request readers live here so there is one source for how
+Oracle interprets a request; each operation module keeps its own decision
+logic and value class.
+
+The three ``_valued`` / ``_no_action`` / ``_refused`` builders are this
+backend's private constructors for the core suggestion values. A refusal is an
+``absent`` value with a non-empty tuple of alternative operations; the reason
+a property was not honoured belongs on that property's report, never on the
+value itself.
 """
 
 from __future__ import annotations
@@ -16,14 +21,19 @@ from datetime import date, datetime, time
 from decimal import Decimal
 from typing import Any, List, Optional
 
-from rhosocial.activerecord.backend.suggestion import PartitionStrategy
+from rhosocial.activerecord.backend.suggestion import (
+    PartitionStrategy,
+    SuggestionAnswerStatus,
+    SuggestionValueState,
+    partition_property_reports,
+)
 
 from ....expression import Column
 from ....expression.bases import BaseExpression
 from ....expression.objects import Table
 from ....expression.statements import (
-    PartitionDefinitionExpression,
     SubpartitionDefinitionExpression,
+    PartitionDefinitionExpression,
 )
 from ..expression.query_parts.partition import (
     OraclePartitionMaxValue,
@@ -31,7 +41,12 @@ from ..expression.query_parts.partition import (
     normalize_subpartition_strategy,
 )
 
-__all__ = ["OraclePartitionSuggestionBase"]
+__all__ = [
+    "OraclePartitionSuggestionBase",
+    "_no_action",
+    "_refused",
+    "_valued",
+]
 
 # Sentinel for Oracle's MAXVALUE: it is a terminator, never a retention
 # candidate. Kept local so no maintenance helper is needed.
@@ -139,8 +154,61 @@ def _bound_value(candidate: Any) -> Any:
     return candidate
 
 
+def _valued(
+    request: Any,
+    suggestion_class: Any,
+    operations: Any,
+    honoured: Any = (),
+    reasons: Any = None,
+) -> Any:
+    """Build one operation's satisfied, valued answer."""
+    return suggestion_class(
+        status=SuggestionAnswerStatus.SATISFIED,
+        state=SuggestionValueState.VALUED,
+        operations=tuple(operations),
+        property_reports=partition_property_reports(request.requested, honoured, reasons),
+    )
+
+
+def _no_action(request: Any, suggestion_class: Any, honoured: Any = (), reasons: Any = None) -> Any:
+    """Build a satisfied answer for which no statement is necessary."""
+    return suggestion_class(
+        status=SuggestionAnswerStatus.SATISFIED,
+        state=SuggestionValueState.ABSENT,
+        property_reports=partition_property_reports(request.requested, honoured, reasons),
+    )
+
+
+def _refused(
+    request: Any,
+    suggestion_class: Any,
+    alternatives: Any = None,
+    honoured: Any = (),
+    reasons: Any = None,
+) -> Any:
+    """Build an absent refusal whose alternatives are partition operations.
+
+    Omitting ``alternatives`` means "ask for this operation again with the
+    missing or corrected input". Callers use an explicit tuple when Oracle
+    offers a different operation for the same intent.
+    """
+    if alternatives is None:
+        alternatives = (request.operation,)
+    report_reasons = {
+        name: "Oracle cannot honour this property for the requested operation"
+        for name in request.requested
+    }
+    report_reasons.update(reasons or {})
+    return suggestion_class(
+        status=SuggestionAnswerStatus.REFUSED,
+        state=SuggestionValueState.ABSENT,
+        alternatives=tuple(alternatives),
+        property_reports=partition_property_reports(request.requested, honoured, report_reasons),
+    )
+
+
 class OraclePartitionSuggestionBase:
-    """Plan readers shared by all eight Oracle partition suggestion mixins."""
+    """Plan readers shared by Oracle's per-operation suggestion mixins."""
 
     def _suggestion_table(self, plan: Any) -> Optional[Table]:
         target = _get(plan, "table")
@@ -258,3 +326,6 @@ class OraclePartitionSuggestionBase:
             )
         except (TypeError, ValueError):
             return None
+
+
+__all__.append("PartitionOperation")

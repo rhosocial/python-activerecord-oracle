@@ -56,25 +56,9 @@ class OraclePartitionSupport(PartitionSupport, Protocol):
         """Whether REFERENCE partitioning (11g+) is supported."""
         ...  # pragma: no cover
 
-    def supports_split_partition(self) -> bool:
-        """Whether SPLIT PARTITION is supported."""
-        ...  # pragma: no cover
-
-    def supports_merge_partition(self) -> bool:
-        """Whether MERGE PARTITIONS is supported."""
-        ...  # pragma: no cover
-
-    def supports_exchange_partition(self) -> bool:
-        """Whether EXCHANGE PARTITION is supported."""
-        ...  # pragma: no cover
-
-    def supports_move_partition(self) -> bool:
-        """Whether MOVE PARTITION is supported."""
-        ...  # pragma: no cover
-
-    def supports_coalesce_partition(self) -> bool:
-        """Whether the count-less COALESCE PARTITION (hash tables) is supported."""
-        ...  # pragma: no cover
+    # Maintenance switches (ADD/DROP/SPLIT/MERGE/EXCHANGE/MOVE/COALESCE/...)
+    # are inherited from the generic PartitionMaintenanceSupport through
+    # PartitionSupport; Oracle's own answers live on the dialect mixins.
 
     # ------------------------------------------------------------------
     # Generic partition clause formatter (overrides PartitionSupport)

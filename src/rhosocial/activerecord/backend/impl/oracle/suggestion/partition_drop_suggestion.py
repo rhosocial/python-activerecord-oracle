@@ -1,95 +1,52 @@
 # src/rhosocial/activerecord/backend/impl/oracle/suggestion/partition_drop_suggestion.py
-"""Oracle's partition drop suggestion.
-
-Suggests ``DROP PARTITION`` for one or more named partitions, subject to the
-dialect's capability probe. REFERENCE partitions are declined; an empty name
-set answers ``None`` (nothing needs doing).
-"""
+"""Oracle's partition drop suggestion."""
 
 from __future__ import annotations
 
-from typing import Dict
-
-from rhosocial.activerecord.backend.suggestion import (
-    PartitionDropSuggestion,
-    PartitionProperty,
-    PartitionRequest,
-    partition_property_reports,
-)
-
+from ....suggestion import PartitionDropSuggestion, PartitionOperation, PartitionProperty, PartitionRequest
 from ..expression.operators.partition_lifecycle import OracleDropPartitionStatement
-from ._common import _REFERENCE, OraclePartitionSuggestionBase, _word
+from ._common import OraclePartitionSuggestionBase, _no_action, _refused, _valued, _word
 
 __all__ = ["OraclePartitionDropSuggestionMixin"]
-
-_TABLE = PartitionProperty.TABLE
-_NAMES = PartitionProperty.NAMES
 
 
 class OraclePartitionDropSuggestionMixin(OraclePartitionSuggestionBase):
     """Suggest ``DROP PARTITION`` for named Oracle partitions."""
 
     def suggest_partition_drop(self, request: PartitionRequest) -> PartitionDropSuggestion:
-        """Suggest ``DROP PARTITION <name>`` for one or more named partitions."""
         table = self._suggestion_table(request)
+        honoured = (PartitionProperty.TABLE,) if table is not None else ()
         if table is None or not self.supports_drop_partition():
-            if table is None:
-                reason = "DROP PARTITION requires a target table"
-            else:
-                reason = "this Oracle version does not support dropping partitions"
-            honoured = [_TABLE] if table is not None else []
-            reasons: Dict[str, str] = {_NAMES: "partition names were not examined"}
-            if table is None:
-                reasons[_TABLE] = reason
-            return PartitionDropSuggestion(
-                False,
-                reason=reason,
-                property_reports=partition_property_reports(request.requested, honoured, reasons),
+            return _refused(
+                request,
+                PartitionDropSuggestion,
+                honoured=honoured,
+                reasons={PartitionProperty.TABLE: "DROP PARTITION requires a supported target table"},
             )
-        if _word(request.strategy) == _REFERENCE:
-            return PartitionDropSuggestion(
-                False,
-                reason="reference partitions are managed through their parent and cannot be dropped",
-                property_reports=partition_property_reports(
-                    request.requested,
-                    (_TABLE,),
-                    {_NAMES: "reference partitions cannot be dropped directly"},
-                ),
+        if _word(request.strategy) == "REFERENCE":
+            return _refused(
+                request,
+                PartitionDropSuggestion,
+                alternatives=(PartitionOperation.BUILD,),
+                honoured=honoured,
+                reasons={PartitionProperty.NAMES: "reference partitions are managed by their parent"},
             )
-        raw = list(request.names)
-        if not raw and request.source:
-            raw = [request.source]
-        if not raw:
-            return PartitionDropSuggestion(
-                None,
-                property_reports=partition_property_reports(
-                    request.requested,
-                    (_TABLE,),
-                    {_NAMES: "no partition names were supplied"},
-                ),
-            )
-        try:
-            names = [str(name) for name in raw if str(name).strip()]
-        except TypeError:
-            return PartitionDropSuggestion(
-                False,
-                reason="partition names must be an iterable of names",
-                property_reports=partition_property_reports(
-                    request.requested,
-                    (_TABLE,),
-                    {_NAMES: "partition names must be an iterable of names"},
-                ),
-            )
+        names = list(request.names)
+        if not names and request.source:
+            names = [request.source]
         if not names:
-            return PartitionDropSuggestion(
-                None,
-                property_reports=partition_property_reports(
-                    request.requested,
-                    (_TABLE,),
-                    {_NAMES: "no non-empty partition names were supplied"},
-                ),
+            return _no_action(
+                request,
+                PartitionDropSuggestion,
+                honoured=honoured,
+                reasons={PartitionProperty.NAMES: "no partition names were supplied"},
             )
-        return PartitionDropSuggestion(
-            tuple(OracleDropPartitionStatement(self, table, name) for name in names),
-            property_reports=partition_property_reports(request.requested, request.requested),
+        operations = tuple(
+            OracleDropPartitionStatement(self, table, str(name)) for name in names
+        )
+        return _valued(
+            request,
+            PartitionDropSuggestion,
+            operations,
+            honoured=honoured + (PartitionProperty.NAMES,),
         )
