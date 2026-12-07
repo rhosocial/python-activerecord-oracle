@@ -28,7 +28,9 @@ from rhosocial.activerecord.backend.suggestion import (
 from rhosocial.activerecord.backend.suggestion.definitions.change_plan import (
     ChangePointFallback,
 )
+from rhosocial.activerecord.backend.expression.objects import Table
 
+from ..expression.operators.partition_lifecycle import OracleCoalescePartitionExpression
 from ._change_common import answer, projection_params, refuse
 
 __all__ = ["OraclePartitionSchemeChangeSuggestionMixin"]
@@ -144,32 +146,29 @@ class OraclePartitionSchemeChangeSuggestionMixin:
                 and new_count == old_count - 1
             ):
                 # COALESCE PARTITION is count-less and HASH-only: one statement
-                # removes one partition. Reuse the existing table-alter
-                # suggestion so capability gating and SQL stay in one place.
-                altered = self.suggest_partition_table_alter(
-                    PartitionRequest.for_table_alter(
-                        _HASH,
-                        table=point.table_name,
-                        count=1,
-                        requested=(PartitionProperty.TABLE, PartitionProperty.STRATEGY),
-                    )
-                )
-                if altered.operations is False:
-                    reason = altered.reason or _REASON_HASH
-                    honoured = list(_REQUESTED)
-                    reasons = None
-                    if not (isinstance(point.table_name, str) and point.table_name.strip()):
-                        honoured.remove("table_name")
-                        reasons = {"table_name": reason}
+                # removes one partition, and the coalesce suggestion is the one
+                # place that owns its capability gate.
+                if not (isinstance(point.table_name, str) and point.table_name.strip()):
                     return refuse(
                         point,
-                        reason,
-                        alternatives=altered.alternatives or _ALTERNATIVES,
+                        "COALESCE PARTITION requires a table name",
+                        alternatives=_ALTERNATIVES,
                         requested=_REQUESTED,
-                        honoured=honoured,
-                        reasons=reasons,
+                        honoured=(),
+                        reasons={"table_name": "COALESCE PARTITION requires a table name"},
                     )
-                return answer(point, altered.operations, requested=_REQUESTED)
+                if not self.supports_coalesce_partition():
+                    return refuse(
+                        point,
+                        "this Oracle version does not support COALESCE PARTITION",
+                        alternatives=_ALTERNATIVES,
+                        requested=_REQUESTED,
+                    )
+                return answer(
+                    point,
+                    (OracleCoalescePartitionExpression(self, Table(self, point.table_name)),),
+                    requested=_REQUESTED,
+                )
             # Any other HASH count change (grow, or shrink by more than one)
             # cannot be a single count-less coalesce.
             return refuse(
