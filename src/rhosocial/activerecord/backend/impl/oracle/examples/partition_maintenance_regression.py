@@ -177,7 +177,7 @@ def _steps(dialect, table: Table, names: Sequence[str]) -> List[Step]:
         "merge": PartitionRequest.for_merge(
             STRATEGY,
             table=table,
-            names=(first, last),
+            names=("P2026_02A", "P2026_02B"),
             target=(_definition(dialect, "p2026_m", date(2026, 3, 1)),),
         ),
         "coalesce": PartitionRequest.for_coalesce(STRATEGY, table=table, count=1),
@@ -198,7 +198,7 @@ def _steps(dialect, table: Table, names: Sequence[str]) -> List[Step]:
                 _definition(dialect, "p2026_02", date(2026, 3, 1)),
             ),
         ),
-        "drop": PartitionRequest.for_drop(STRATEGY, table=table, names=(last,)),
+        "drop": PartitionRequest.for_drop(STRATEGY, table=table, names=("P2026_03",)),
         "remove_partitioning": PartitionRequest.for_remove_partitioning(STRATEGY, table=table),
         "table_drop": PartitionRequest.for_table_drop(STRATEGY, table=table),
     }
@@ -337,6 +337,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         )
         return 2
 
+    backend.introspect_and_adapt()
     dialect = backend.dialect
     print(f"connected: {config.host}:{config.port} database={config.database}")
     print(f"dialect: {dialect.name} version={getattr(dialect, 'version', None)}")
