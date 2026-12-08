@@ -26,6 +26,11 @@ class OraclePartitionExchangeSuggestionMixin(OraclePartitionSuggestionBase):
                 reasons={PartitionProperty.TARGET: "exchange needs one standalone Table reference"},
             )
         names = list(request.names)
+        validation = request.validation
+        if validation is False:
+            validation_ok = self.supports_exchange_partition_without_validation()
+        else:
+            validation_ok = self.supports_exchange_partition_with_validation()
         if table is None or not names or not self.supports_exchange_partition():
             return _refused(
                 request,
@@ -33,13 +38,24 @@ class OraclePartitionExchangeSuggestionMixin(OraclePartitionSuggestionBase):
                 honoured=honoured + (PartitionProperty.TARGET,),
                 reasons={PartitionProperty.NAMES: "exchange needs a supported table and partition name"},
             )
+        if not validation_ok:
+            return _refused(
+                request,
+                PartitionExchangeSuggestion,
+                honoured=honoured + (PartitionProperty.TARGET, PartitionProperty.NAMES),
+                reasons={
+                    PartitionProperty.VALIDATION: (
+                        "this Oracle version does not spell the requested validation form"
+                    )
+                },
+            )
         operation = OracleExchangePartitionStatement(
             self,
             table,
             str(names[0]),
             target,
             including_indexes=bool(request.including_indexes),
-            with_validation=request.validation is not False,
+            with_validation=validation is not False,
         )
         return _valued(
             request,

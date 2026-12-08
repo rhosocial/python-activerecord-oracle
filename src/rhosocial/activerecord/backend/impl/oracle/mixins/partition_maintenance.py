@@ -104,6 +104,23 @@ class OraclePartitionMaintenanceMixin(PartitionMaintenanceMixin):
         """EXCHANGE PARTITION maintenance statement is supported for 11g+."""
         return self.version_at_least(_ORACLE_PARTITION_MIN_VERSION)
 
+    def supports_exchange_partition_with_validation(self) -> bool:
+        """Whether ``EXCHANGE PARTITION ... WITH VALIDATION`` parses.
+
+        ``WITH VALIDATION`` is Oracle's default form: it checks that every row
+        matches the target partition's boundary before exchanging. It has
+        existed since EXCHANGE PARTITION was introduced (11g floor).
+        """
+        return self.version_at_least(_ORACLE_PARTITION_MIN_VERSION)
+
+    def supports_exchange_partition_without_validation(self) -> bool:
+        """Whether ``EXCHANGE PARTITION ... WITHOUT VALIDATION`` parses.
+
+        The non-validating form skips the row-by-row boundary check; it shares
+        the 11g floor of the validating form.
+        """
+        return self.version_at_least(_ORACLE_PARTITION_MIN_VERSION)
+
     def supports_move_partition(self) -> bool:
         """MOVE PARTITION maintenance statement is supported for 11g+."""
         return self.version_at_least(_ORACLE_PARTITION_MIN_VERSION)
