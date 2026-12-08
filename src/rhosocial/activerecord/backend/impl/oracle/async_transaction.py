@@ -13,27 +13,50 @@ from .mixins import OracleTransactionMixin
 
 
 class AsyncOracleTransactionManager(OracleTransactionMixin, AsyncTransactionManager):
-    """Oracle asynchronous transaction manager implementation."""
+    """Oracle asynchronous transaction manager implementation.
+
+    The manager is owned by a backend, and reads that backend's *current*
+    connection at use time -- exactly like the synchronous manager. Keeping a
+    connection reference captured at construction would leave it stale after a
+    reconnect: its commit/rollback would then run on a dead session while the
+    backend's next DML auto-committed outside the transaction the caller
+    believes is still open.
+    """
 
     _ISOLATION_LEVELS = OracleTransactionMixin._ISOLATION_LEVELS
 
     def __init__(self, connection, logger=None):
-        """Initialize async Oracle transaction manager."""
+        """Initialize async Oracle transaction manager.
+
+        ``connection`` is the owning backend when the backend constructs this
+        manager, and may be a raw connection when a caller builds one directly
+        (unit tests). In the first case the current connection is read from
+        the backend on every use.
+        """
         super().__init__(connection, logger)
-        self._connection = connection
+        self._connection = getattr(connection, "_connection", connection)
         self._isolation_level = IsolationLevel.READ_COMMITTED
         self._state = TransactionState.INACTIVE
 
+    def _current_connection(self):
+        """The backend's current connection, or the one given directly."""
+        backend = self._backend
+        if hasattr(backend, "_connection"):
+            return backend._connection
+        return self._connection
+
     async def _ensure_connection_ready(self):
         """Ensure connection is ready for async transaction operations."""
-        if not self._connection:
+        connection = self._current_connection()
+        if not connection:
             error_msg = "No valid connection for transaction"
             self.log(logging.DEBUG, f"{error_msg} (will re-raise)")
             raise TransactionError(error_msg)
+        return connection
 
     async def _do_begin(self) -> None:
         """Begin Oracle transaction asynchronously."""
-        await self._ensure_connection_ready()
+        connection = await self._ensure_connection_ready()
 
         try:
             # Oracle starts transactions implicitly on first DML
@@ -42,13 +65,13 @@ class AsyncOracleTransactionManager(OracleTransactionMixin, AsyncTransactionMana
 
             # Handle isolation level
             if self._isolation_level == IsolationLevel.SERIALIZABLE:
-                cursor = self._connection.cursor()
+                cursor = connection.cursor()
                 await cursor.execute("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE")
                 cursor.close()
 
             # Handle transaction mode (READ_ONLY vs READ_WRITE)
             if self._transaction_mode == TransactionMode.READ_ONLY:
-                cursor = self._connection.cursor()
+                cursor = connection.cursor()
                 await cursor.execute("SET TRANSACTION READ ONLY")
                 cursor.close()
             # READ_WRITE is the default, no need to set explicitly
@@ -65,10 +88,10 @@ class AsyncOracleTransactionManager(OracleTransactionMixin, AsyncTransactionMana
 
     async def _do_commit(self) -> None:
         """Commit Oracle transaction asynchronously."""
-        await self._ensure_connection_ready()
+        connection = await self._ensure_connection_ready()
 
         try:
-            await self._connection.commit()
+            await connection.commit()
             self._state = TransactionState.COMMITTED
             self.log(logging.DEBUG, "Committed async Oracle transaction")
         except Exception as e:
@@ -78,10 +101,10 @@ class AsyncOracleTransactionManager(OracleTransactionMixin, AsyncTransactionMana
 
     async def _do_rollback(self) -> None:
         """Rollback Oracle transaction asynchronously."""
-        await self._ensure_connection_ready()
+        connection = await self._ensure_connection_ready()
 
         try:
-            await self._connection.rollback()
+            await connection.rollback()
             self._state = TransactionState.ROLLED_BACK
             self.log(logging.DEBUG, "Rolled back async Oracle transaction")
         except Exception as e:
@@ -91,10 +114,10 @@ class AsyncOracleTransactionManager(OracleTransactionMixin, AsyncTransactionMana
 
     async def _do_create_savepoint(self, name: str) -> None:
         """Create Oracle savepoint asynchronously."""
-        await self._ensure_connection_ready()
+        connection = await self._ensure_connection_ready()
 
         try:
-            cursor = self._connection.cursor()
+            cursor = connection.cursor()
             await cursor.execute(f"SAVEPOINT {name}")
             cursor.close()
             self.log(logging.DEBUG, f"Created savepoint (async): {name}")
@@ -109,10 +132,10 @@ class AsyncOracleTransactionManager(OracleTransactionMixin, AsyncTransactionMana
 
     async def _do_rollback_savepoint(self, name: str) -> None:
         """Rollback to Oracle savepoint asynchronously."""
-        await self._ensure_connection_ready()
+        connection = await self._ensure_connection_ready()
 
         try:
-            cursor = self._connection.cursor()
+            cursor = connection.cursor()
             await cursor.execute(f"ROLLBACK TO SAVEPOINT {name}")
             cursor.close()
             self.log(logging.DEBUG, f"Rolled back to savepoint (async): {name}")

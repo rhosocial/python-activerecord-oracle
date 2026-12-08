@@ -8,12 +8,16 @@ specific behaviors and SQL dialect.
 """
 import datetime
 import logging
+import threading
 from typing import List, Optional, Tuple, Type
 
 import oracledb
 from oracledb.exceptions import Error as OracleError
 
-from rhosocial.activerecord.backend.base import StorageBackend
+from rhosocial.activerecord.backend.base import (
+    StorageBackend,
+    ensure_reconnect_allowed,
+)
 from rhosocial.activerecord.backend.errors import (
     ConnectionError,
     DatabaseError,
@@ -128,6 +132,11 @@ class OracleBackend(IntrospectorBackendMixin, OracleConcurrencyMixin, OracleBack
 
         super().__init__(**kwargs)
 
+        # Serialises connect/disconnect/reconnect/ping.  Re-entrant because
+        # connect() closes a previous session through disconnect(), and
+        # _reconnect() is reached from ping() while it already holds the lock.
+        self._connection_lock = threading.RLock()
+
         # Store the expected Oracle server version. ``None`` when the caller did
         # not state one, which is the only honest value for a version that has
         # not been measured: the previous ``or (19, 0, 0)`` answered "19c" for
@@ -220,7 +229,14 @@ class OracleBackend(IntrospectorBackendMixin, OracleConcurrencyMixin, OracleBack
 
     @property
     def transaction_manager(self) -> OracleTransactionManager:
-        """Get the transaction manager."""
+        """Get the transaction manager, creating it on demand.
+
+        ``disconnect()`` discards the manager together with the connection it
+        belonged to, so a backend that reconnects starts a clean transaction
+        instead of inheriting a dead session's state.
+        """
+        if self._transaction_manager is None:
+            self._transaction_manager = OracleTransactionManager(self, self.logger)
         return self._transaction_manager
 
     def _handle_error(self, error: Exception) -> None:
@@ -254,93 +270,125 @@ class OracleBackend(IntrospectorBackendMixin, OracleConcurrencyMixin, OracleBack
         to the previous ``oracledb.Connection`` object, leaving the database
         session orphaned on the server and contributing to dispatcher/session
         exhaustion (ORA-12516 / DPY-6005) during long test runs.
+
+        Raises:
+            ConnectionLostError: if a transaction owns the current connection.
+                Replacing it would split the caller's work across two sessions.
         """
-        try:
-            if self._connection is not None:
-                # Already connected — close the previous session first so the
-                # server-side dispatcher slot is released before we consume a
-                # new one.
-                try:
-                    self.log(
-                        logging.DEBUG,
-                        "connect() called on an already-open backend; "
-                        "closing previous connection first.",
-                    )
-                    self.disconnect()
-                except Exception as e:
-                    self.log(logging.WARNING, f"Error closing previous connection: {e}")
+        with self._connection_lock:
+            ensure_reconnect_allowed(self, "connect")
+            try:
+                if self._connection is not None:
+                    # Already connected — close the previous session first so the
+                    # server-side dispatcher slot is released before we consume a
+                    # new one.
+                    try:
+                        self.log(
+                            logging.DEBUG,
+                            "connect() called on an already-open backend; "
+                            "closing previous connection first.",
+                        )
+                        self.disconnect()
+                    except Exception as e:
+                        self.log(logging.WARNING, f"Error closing previous connection: {e}")
 
-            # Build DSN
-            dsn = self.config.get_dsn() if hasattr(self.config, 'get_dsn') else None
-            if not dsn:
-                dsn = f"{self.config.host}:{self.config.port}/{self.config.database}"
+                # Build DSN
+                dsn = self.config.get_dsn() if hasattr(self.config, 'get_dsn') else None
+                if not dsn:
+                    dsn = f"{self.config.host}:{self.config.port}/{self.config.database}"
 
-            # Prepare connection parameters
-            conn_params = {
-                'user': self.config.username,
-                'password': self.config.password,
-                'dsn': dsn,
-            }
-
-            # Add optional parameters (note: oracledb 3.0+ thin mode doesn't support encoding)
-            if hasattr(self.config, 'edition') and self.config.edition:
-                conn_params['edition'] = self.config.edition
-            if hasattr(self.config, 'stmtcachesize'):
-                conn_params['stmtcachesize'] = self.config.stmtcachesize
-
-            # Add TLS parameters (protocol, wallet, ssl_context, ...)
-            conn_params.update(self.config.get_ssl_connection_params())
-
-            # Handle connection mode (SYSDBA, SYSOPER, etc.)
-            if hasattr(self.config, 'mode') and self.config.mode:
-                mode_map = {
-                    'SYSDBA': oracledb.SYSDBA,
-                    'SYSOPER': oracledb.SYSOPER,
-                    'SYSASM': oracledb.SYSASM,
-                    'SYSBKP': oracledb.SYSBKP,
-                    'SYSDGD': oracledb.SYSDGD,
-                    'SYSKMT': oracledb.SYSKMT,
-                    'SYSRAC': oracledb.SYSRAC,
+                # Prepare connection parameters
+                conn_params = {
+                    'user': self.config.username,
+                    'password': self.config.password,
+                    'dsn': dsn,
                 }
-                conn_params['mode'] = mode_map.get(self.config.mode.upper())
 
-            self._connection = oracledb.connect(**conn_params)
+                # Add optional parameters (note: oracledb 3.0+ thin mode doesn't support encoding)
+                if hasattr(self.config, 'edition') and self.config.edition:
+                    conn_params['edition'] = self.config.edition
+                if hasattr(self.config, 'stmtcachesize'):
+                    conn_params['stmtcachesize'] = self.config.stmtcachesize
 
-            # Set NLS date format to match ISO format for datetime string binding
-            cursor = self._connection.cursor()
-            cursor.execute("ALTER SESSION SET NLS_DATE_FORMAT = 'YYYY-MM-DD HH24:MI:SS'")
-            cursor.execute("ALTER SESSION SET NLS_TIMESTAMP_FORMAT = 'YYYY-MM-DD HH24:MI:SS.FF'")
-            cursor.execute("ALTER SESSION SET NLS_TIMESTAMP_TZ_FORMAT = 'YYYY-MM-DD HH24:MI:SS.FF TZH:TZM'")
-            cursor.close()
+                # Add TLS parameters (protocol, wallet, ssl_context, ...)
+                conn_params.update(self.config.get_ssl_connection_params())
 
-            self.log(
-                logging.INFO,
-                f"Connected to Oracle database: {dsn}"
-            )
-        except OracleError as e:
-            self.log(
-                logging.DEBUG,
-                f"Failed to connect to Oracle database (will re-raise): {str(e)}",
-            )
-            raise ConnectionError(f"Failed to connect to Oracle: {str(e)}") from e
+                # Handle connection mode (SYSDBA, SYSOPER, etc.)
+                if hasattr(self.config, 'mode') and self.config.mode:
+                    mode_map = {
+                        'SYSDBA': oracledb.SYSDBA,
+                        'SYSOPER': oracledb.SYSOPER,
+                        'SYSASM': oracledb.SYSASM,
+                        'SYSBKP': oracledb.SYSBKP,
+                        'SYSDGD': oracledb.SYSDGD,
+                        'SYSKMT': oracledb.SYSKMT,
+                        'SYSRAC': oracledb.SYSRAC,
+                    }
+                    conn_params['mode'] = mode_map.get(self.config.mode.upper())
+
+                self._connection = oracledb.connect(**conn_params)
+
+                # Set NLS date format to match ISO format for datetime string binding
+                cursor = self._connection.cursor()
+                cursor.execute("ALTER SESSION SET NLS_DATE_FORMAT = 'YYYY-MM-DD HH24:MI:SS'")
+                cursor.execute("ALTER SESSION SET NLS_TIMESTAMP_FORMAT = 'YYYY-MM-DD HH24:MI:SS.FF'")
+                cursor.execute("ALTER SESSION SET NLS_TIMESTAMP_TZ_FORMAT = 'YYYY-MM-DD HH24:MI:SS.FF TZH:TZM'")
+                cursor.close()
+
+                self.log(
+                    logging.INFO,
+                    f"Connected to Oracle database: {dsn}"
+                )
+            except OracleError as e:
+                self.log(
+                    logging.DEBUG,
+                    f"Failed to connect to Oracle database (will re-raise): {str(e)}",
+                )
+                raise ConnectionError(f"Failed to connect to Oracle: {str(e)}") from e
 
     def disconnect(self):
-        """Close connection to Oracle database."""
-        if self._connection:
-            conn = self._connection
-            self._connection = None
-            try:
-                # Rollback any active transaction
-                if self._transaction_manager and self.transaction_manager.is_active:
-                    try:
-                        self.transaction_manager.rollback()
-                    except Exception:
-                        pass
+        """Close connection to Oracle database.
 
-                conn.close()
+        An active transaction is rolled back first.  Whatever happens to that
+        rollback (it typically fails when the session already died), the
+        connection object and the transaction manager are cleared in
+        ``finally``: keeping a dead connection installed would let the next
+        statement silently run outside the caller's transaction.
+        """
+        with self._connection_lock:
+            connection = self._connection
+            manager = self._transaction_manager
+            if connection is None:
+                self._connection = None
+                self._cursor = None
+                self._transaction_manager = None
+                self.log(logging.DEBUG, "Disconnect called on already closed connection")
+                return
+
+            self.log(logging.INFO, "Disconnecting from Oracle database")
+            try:
+                # Rollback any active transaction while the connection is still
+                # installed: the manager reads it from the backend.
+                if manager is not None and manager.is_active:
+                    self.log(logging.WARNING, "Active transaction detected during disconnect, rolling back")
+                    try:
+                        manager.rollback()
+                    except Exception as exc:  # noqa: BLE001 - the close must still run
+                        self.log(
+                            logging.WARNING,
+                            f"Rollback during disconnect failed; the transaction outcome is "
+                            f"unknown and the manager is discarded: {exc}",
+                        )
+
+                connection.close()
                 self.log(logging.INFO, "Disconnected from Oracle database")
             except OracleError as e:
                 self.log(logging.WARNING, f"Error during disconnection (ignored): {str(e)}")
+            finally:
+                self._connection = None
+                self._cursor = None
+                self._transaction_manager = None
+
 
     def _close_cursor_quietly(self, cursor) -> None:
         """Close a cursor without letting a close failure mask the real error.
@@ -859,31 +907,78 @@ class OracleBackend(IntrospectorBackendMixin, OracleConcurrencyMixin, OracleBack
         return self._version_full
 
     def ping(self, reconnect: bool = True) -> bool:
-        """Ping the Oracle server to check if the connection is alive."""
-        try:
+        """Ping the Oracle server to check if the connection is alive.
+
+        A dead session is only replaced when no transaction owns it: the
+        transaction's uncommitted work lives in that session, and swapping in
+        a fresh connection would leave the manager active over a session that
+        no longer holds it.
+
+        Raises:
+            ConnectionLostError: if a reconnect is needed while a transaction
+                is active. Roll the transaction back or abort it first.
+        """
+        with self._connection_lock:
             if not self._connection:
-                if reconnect:
-                    self.connect()
-                    return True
-                else:
+                self.log(logging.DEBUG, "No active connection during ping")
+                if not reconnect:
                     return False
-
-            cursor = self._get_cursor()
-            cursor.execute("SELECT 1 FROM DUAL")
-            cursor.fetchone()
-            cursor.close()
-            return True
-
-        except OracleError as e:
-            self.log(logging.WARNING, f"Oracle connection ping failed: {str(e)}")
-            if reconnect:
+                ensure_reconnect_allowed(self, "ping")
                 try:
-                    self.disconnect()
+                    self.log(logging.INFO, "Reconnecting during ping")
                     self.connect()
                     return True
-                except Exception:
+                except ConnectionError as e:
+                    self.log(logging.WARNING, f"Reconnection failed during ping: {str(e)}")
                     return False
-            return False
+
+            try:
+                self.log(logging.DEBUG, "Testing the connection with a liveness probe")
+                cursor = self._connection.cursor()
+                try:
+                    cursor.execute("SELECT 1 FROM DUAL")
+                    cursor.fetchone()
+                finally:
+                    cursor.close()
+                return True
+            except OracleError as e:
+                self.log(logging.WARNING, f"Oracle connection ping failed: {str(e)}")
+                if not reconnect:
+                    return False
+                # Raises ConnectionLostError instead of returning False when a
+                # transaction owns the connection.
+                if self._reconnect():
+                    return True
+                self.log(logging.WARNING, "Reconnection failed after ping")
+                return False
+
+    def _reconnect(self) -> bool:
+        """Replace the connection, unless a transaction owns it.
+
+        Returns:
+            True when this call, or a concurrent one, produced a live connection.
+
+        Raises:
+            ConnectionLostError: if a transaction owns the connection; the
+                caller must roll it back or abort it first.
+        """
+        stale = self._connection
+        with self._connection_lock:
+            # Another thread may have replaced the connection while this one
+            # waited for the lock; reconnecting again would kill a healthy one.
+            if self._connection is not None and self._connection is not stale:
+                return True
+            ensure_reconnect_allowed(self, "reconnect")
+            try:
+                self.log(logging.INFO, "Attempting to reconnect...")
+                self.disconnect()
+                self.connect()
+                self.log(logging.INFO, "Reconnection successful")
+                return True
+            except Exception as e:
+                self.log(logging.WARNING, f"Reconnection failed: {str(e)}")
+                return False
+
 
     @classmethod
     def _split_sql_script(cls, sql: str) -> List[str]:
