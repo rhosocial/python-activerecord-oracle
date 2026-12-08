@@ -29,6 +29,11 @@ def add_connection_args(parser):
     ``connection_named`` exists: a subcommand that can also run without a
     database has no other way to tell an omitted connection from a real one.
     """
+    # ORACLE_SERVICE is the CLI's historical name; the examples and docs use
+    # ORACLE_DATABASE. Accept either, preferring ORACLE_SERVICE when both are set.
+    service = os.getenv("ORACLE_SERVICE") or os.getenv(
+        "ORACLE_DATABASE", _CONNECTION_PLACEHOLDERS["service"]
+    )
     parser.add_argument(
         "--host",
         default=os.getenv("ORACLE_HOST", _CONNECTION_PLACEHOLDERS["host"]),
@@ -44,9 +49,9 @@ def add_connection_args(parser):
         "--service",
         "--database",
         dest="service",
-        default=os.getenv("ORACLE_SERVICE", _CONNECTION_PLACEHOLDERS["service"]),
-        help="Oracle service name (env: ORACLE_SERVICE, default: ORCL). "
-        "--database is an alias for --service.",
+        default=service,
+        help="Oracle service name (env: ORACLE_SERVICE or ORACLE_DATABASE, "
+        "default: ORCL). --database is an alias for --service.",
     )
     parser.add_argument(
         "--user",

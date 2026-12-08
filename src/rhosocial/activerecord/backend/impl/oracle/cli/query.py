@@ -17,6 +17,37 @@ from rhosocial.activerecord.backend.options import ExecutionOptions, StatementTy
 from .connection import add_connection_args, resolve_connection_config_from_args
 from .output import OUTPUT_CHOICES, create_provider, RICH_AVAILABLE
 
+#: First keywords of statements Oracle runs as DDL. They produce no result set,
+#: so asking the backend for rows makes it fetch from an empty cursor after the
+#: statement already succeeded -- which fails with DPY-1003 and hides the success.
+_DDL_KEYWORDS = frozenset({
+    "CREATE", "ALTER", "DROP", "TRUNCATE", "COMMENT", "RENAME", "GRANT", "REVOKE",
+})
+
+
+def _statement_type(sql: str) -> StatementType:
+    """Classify ``sql`` by its first keyword, skipping leading comments.
+
+    Only DDL is singled out: ``StatementType.DDL`` tells the backend not to
+    process a result set. Everything else keeps the historical DQL default.
+    """
+    remainder = sql.lstrip()
+    while remainder:
+        if remainder.startswith("--"):
+            newline = remainder.find("\n")
+            if newline == -1:
+                return StatementType.DQL
+            remainder = remainder[newline + 1:].lstrip()
+        elif remainder.startswith("/*"):
+            end = remainder.find("*/")
+            if end == -1:
+                return StatementType.DQL
+            remainder = remainder[end + 2:].lstrip()
+        else:
+            break
+    keyword = remainder.split(None, 1)[0].upper() if remainder else ""
+    return StatementType.DDL if keyword in _DDL_KEYWORDS else StatementType.DQL
+
 
 def create_parser(subparsers):
     """Create the query subcommand parser."""
@@ -139,7 +170,7 @@ def _execute_query_sync(sql_query: str, backend: OracleBackend, provider, **kwar
         backend.connect()
         provider.display_query(sql_query, is_async=False)
         result = backend.execute(
-            sql_query, options=ExecutionOptions(stmt_type=StatementType.DQL)
+            sql_query, options=ExecutionOptions(stmt_type=_statement_type(sql_query))
         )
 
         if not result:
@@ -172,7 +203,7 @@ async def _execute_query_async(sql_query: str, backend: AsyncOracleBackend, prov
         await backend.connect()
         provider.display_query(sql_query, is_async=True)
         result = await backend.execute(
-            sql_query, options=ExecutionOptions(stmt_type=StatementType.DQL)
+            sql_query, options=ExecutionOptions(stmt_type=_statement_type(sql_query))
         )
 
         if not result:

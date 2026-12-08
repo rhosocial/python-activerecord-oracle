@@ -454,6 +454,33 @@ class TestQueryParser:
             _make_parser(query).parse_args(["query", "x", "-o", "excel"])
 
 
+class TestQueryStatementType:
+    @pytest.mark.parametrize(
+        "sql,expected",
+        [
+            ("SELECT 1 FROM DUAL", StatementType.DQL),
+            ("  select * from t", StatementType.DQL),
+            ("INSERT INTO t VALUES (1)", StatementType.DQL),
+            ("CREATE TABLE t (id NUMBER)", StatementType.DDL),
+            ("create table t (id NUMBER)", StatementType.DDL),
+            ("ALTER TABLE t ADD (x NUMBER)", StatementType.DDL),
+            ("DROP TABLE t CASCADE CONSTRAINTS", StatementType.DDL),
+            ("TRUNCATE TABLE t", StatementType.DDL),
+            ("COMMENT ON TABLE t IS 'x'", StatementType.DDL),
+            ("RENAME t TO u", StatementType.DDL),
+            ("GRANT SELECT ON t TO u", StatementType.DDL),
+            ("REVOKE SELECT ON t FROM u", StatementType.DDL),
+            ("-- leading comment\nCREATE TABLE t (id NUMBER)", StatementType.DDL),
+            ("/* block comment */ DROP TABLE t", StatementType.DDL),
+            ("/* unterminated", StatementType.DQL),
+            ("-- only a comment", StatementType.DQL),
+            ("", StatementType.DQL),
+        ],
+    )
+    def test_statement_type(self, sql: str, expected: StatementType) -> None:
+        assert query._statement_type(sql) is expected
+
+
 class TestQueryHandle:
     def test_invalid_log_level(self) -> None:
         with pytest.raises(ValueError, match="Invalid log level"):
@@ -564,6 +591,18 @@ class TestQueryExecution:
         backend.disconnect.assert_called_once()
         provider.display_disconnect.assert_called_once_with(is_async=False)
 
+    def test_sync_ddl_is_executed_as_ddl(self) -> None:
+        backend = self._sync_backend()
+        query._execute_query_sync("DROP TABLE t CASCADE CONSTRAINTS", backend, MagicMock())
+        options = backend.execute.call_args.kwargs["options"]
+        assert options.stmt_type is StatementType.DDL
+
+    def test_sync_select_is_executed_as_dql(self) -> None:
+        backend = self._sync_backend()
+        query._execute_query_sync("SELECT 1 FROM DUAL", backend, MagicMock())
+        options = backend.execute.call_args.kwargs["options"]
+        assert options.stmt_type is StatementType.DQL
+
     def test_sync_no_result(self) -> None:
         backend = self._sync_backend(result=None)
         backend.execute.return_value = None
@@ -613,6 +652,16 @@ class TestQueryExecution:
         provider.display_results.assert_called_once_with([{"ID": 2}], use_ascii=True)
         backend.disconnect.assert_awaited_once()
         provider.display_disconnect.assert_called_once_with(is_async=True)
+
+    async def test_async_ddl_is_executed_as_ddl(self) -> None:
+        backend = MagicMock()
+        backend._connection = object()
+        backend.connect = AsyncMock()
+        backend.execute = AsyncMock(return_value=self._result())
+        backend.disconnect = AsyncMock()
+        await query._execute_query_async("CREATE TABLE t (id NUMBER)", backend, MagicMock())
+        options = backend.execute.call_args.kwargs["options"]
+        assert options.stmt_type is StatementType.DDL
 
     async def test_async_no_result(self) -> None:
         backend = MagicMock()

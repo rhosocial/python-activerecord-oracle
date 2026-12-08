@@ -205,8 +205,8 @@ def patch_async_backend(
 
 class TestStatusParserContract:
     def test_defaults_without_env(self, monkeypatch):
-        for var in ("ORACLE_HOST", "ORACLE_PORT", "ORACLE_SERVICE", "ORACLE_USER",
-                    "ORACLE_PASSWORD"):
+        for var in ("ORACLE_HOST", "ORACLE_PORT", "ORACLE_SERVICE", "ORACLE_DATABASE",
+                    "ORACLE_USER", "ORACLE_PASSWORD"):
             monkeypatch.delenv(var, raising=False)
         args = build_parser().parse_args(["status"])
         assert args.type == "all"
@@ -236,6 +236,18 @@ class TestStatusParserContract:
         assert args.service == "ENVSVC"
         assert args.user == "envuser"
         assert args.password == "envpass"
+
+    def test_oracle_database_env_is_a_service_fallback(self, monkeypatch):
+        monkeypatch.delenv("ORACLE_SERVICE", raising=False)
+        monkeypatch.setenv("ORACLE_DATABASE", "LEGACYDB")
+        args = build_parser().parse_args(["status"])
+        assert args.service == "LEGACYDB"
+
+    def test_oracle_service_env_wins_over_database(self, monkeypatch):
+        monkeypatch.setenv("ORACLE_SERVICE", "PRIMARYDB")
+        monkeypatch.setenv("ORACLE_DATABASE", "LEGACYDB")
+        args = build_parser().parse_args(["status"])
+        assert args.service == "PRIMARYDB"
 
     def test_explicit_args_override_env(self, monkeypatch):
         monkeypatch.setenv("ORACLE_HOST", "env-host")
@@ -283,8 +295,8 @@ class TestStatusParserContract:
 
 class TestResolveConnectionConfig:
     def test_explicit_values_flow_into_config(self, monkeypatch):
-        for var in ("ORACLE_HOST", "ORACLE_PORT", "ORACLE_SERVICE", "ORACLE_USER",
-                    "ORACLE_PASSWORD"):
+        for var in ("ORACLE_HOST", "ORACLE_PORT", "ORACLE_SERVICE", "ORACLE_DATABASE",
+                    "ORACLE_USER", "ORACLE_PASSWORD"):
             monkeypatch.delenv(var, raising=False)
         args = build_parser().parse_args([
             "status", "--host", "h1", "--port", "1234",
