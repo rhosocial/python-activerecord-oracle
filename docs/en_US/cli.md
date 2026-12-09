@@ -8,8 +8,9 @@ the server's own catalogue actually holds.
 python -m rhosocial.activerecord.backend.impl.oracle --help
 ```
 
-Subcommands: `info`, `query`, `introspect`, `status`, `named-expression`,
-`named-procedure`, `named-procedure-graph`, `named-connection`, `named-migration`.
+Subcommands: `info`, `query`, `introspect`, `status`, `partition`,
+`named-expression`, `named-procedure`, `named-procedure-graph`,
+`named-connection`, `named-migration`.
 
 ## `info`: no database needed
 
@@ -247,6 +248,42 @@ python -m rhosocial.activerecord.backend.impl.oracle info --service XEPDB1 --use
 A probe that reads `unresolved(…)` offline usually becomes a definite yes or no once
 connected. To see the 23ai answers without a 23ai server, name the release:
 `info --version 23.0.0`.
+
+## `partition`: maintenance plans and exit codes
+
+The partition group exposes the shared verbs `status`, `list`, `plan` and
+`apply`, plus Oracle's `interval` and `reference` clause previews:
+
+```bash
+python -m rhosocial.activerecord.backend.impl.oracle partition status
+python -m rhosocial.activerecord.backend.impl.oracle partition list --table events
+python -m rhosocial.activerecord.backend.impl.oracle partition plan --table events --op build --key CREATED_AT --definition "p2026_03=DATE '2026-04-01'"
+python -m rhosocial.activerecord.backend.impl.oracle partition plan --table events --op table_drop
+python -m rhosocial.activerecord.backend.impl.oracle partition apply --table events --op table_drop --yes
+python -m rhosocial.activerecord.backend.impl.oracle partition interval --key created_at --interval "1 MONTH" --definition "p0=DATE '2024-01-01'"
+```
+
+`status` prints the operation matrix (probe, value, protocol implemented or
+absent). `build` is the CREATE-time partition clause -- Oracle needs at least
+one `--definition` -- and `table_drop` is the whole-table DROP. `plan` renders
+the suggestion and executes nothing; `apply` executes a valued chain only with
+`--yes`.
+
+Exit codes are shared by every backend:
+
+| Exit | Meaning |
+|------|---------|
+| `0` | action: a valued suggestion, or a successful listing/status |
+| `1` | refused: no mechanism for the request; `alternatives` names what to try instead |
+| `2` | no action: a satisfied no-op (for example retention with nothing to drop) |
+| `3` | structurally absent: the backend does not implement the operation's suggestion protocol |
+| `4` | usage: a missing argument, an unknown strategy, or `apply` without `--yes` |
+| `5` | execution failed: a statement in the applied chain raised |
+
+The equivalent-support note appears when a capability probe says `False` but
+the suggestion is still valued; `build` and `table_drop` have no probe of their
+own, so the note never applies to them. Oracle DDL is not transactional, so an
+applied chain stops and reports at the first failure.
 
 ## The same implementation, from code
 

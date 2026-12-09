@@ -179,6 +179,55 @@ Oracle commits each `ALTER TABLE` implicitly, so there is no transactional
 "ensure" executor in the backend. Callers apply the suggested expression chain
 one statement at a time and decide their own failure handling.
 
+## CREATE TABLE and DROP TABLE plans
+
+The table-lifecycle suggestions (`suggest_create_table` /
+`suggest_drop_table`) answer with an ordered plan, not only a flat statement
+list:
+
+```python
+from rhosocial.activerecord.backend.suggestion import CreateTableRequest
+
+answer = dialect.suggest_create_table(CreateTableRequest(table=Table(dialect, "EVENTS")))
+answer.step_roles        # TableStepRole members, in execution order
+answer.step_statements   # only the steps that already carry SQL
+answer.failure_policy    # FailurePolicy.STOP_AND_REPORT on Oracle
+```
+
+Each `TableStep` carries a role and, when the answer already knows it, the
+statement:
+
+| Role | Oracle meaning |
+|------|----------------|
+| `GENERATED_KEY_OBJECT` | a sequence a generated key needs *before* the table (`CREATE SEQUENCE` when the answer names it; otherwise a placeholder the caller names) |
+| `TABLE` | the table declaration; the step carries no statement because the derivation layer builds the CREATE/DROP TABLE statement |
+| `INDEX` / `COMMENT` | standalone statements, only where the layout is split |
+| `CONSTRAINT` | foreign keys, deferred to the last step because both tables must exist |
+| `DEPENDENT_CONSTRAINT` | an inbound foreign key in another table, dropped *before* this table |
+| `SEQUENCE` | an external sequence dropped *after* the table |
+
+Oracle keeps the partition clause **inline in CREATE TABLE**, so there is no
+`PARTITION_CHILD` role in its plan: the build answer is attached as
+`answer.partition` and its `PARTITION BY ...` clause belongs to the table
+statement (unlike PostgreSQL, where each partition is a child table step).
+
+Oracle DDL is not transactional, so `transactional_ddl` is `False` and a
+multi-step chain reports `FailurePolicy.STOP_AND_REPORT` with the
+`NON_TRANSACTIONAL_CHAIN`, `EXTERNAL_INTERFERENCE` and `NO_SUCCESS_GUARANTEE`
+advisories. The chain is still returned and executable: the advisory says it
+cannot be rolled back, not that it was refused. A single-statement request
+reports `SINGLE_STATEMENT` and no advisory.
+
+The drop plan is `dependent_constraint -> table -> sequence`. Oracle has no
+`OWNED BY`, so a sequence owned by the table's column survives the drop:
+`sequence_dispositions` reports `kept` for it and `external_owner` for a
+sequence owned elsewhere; only the latter gets an explicit `DROP SEQUENCE`
+step.
+
+A refusal keeps `status=refused` / `state=absent` and reports `alternatives`
+and `reason` instead of substituting silently -- for example a generated-key
+preference Oracle cannot express still names IDENTITY or SEQUENCE.
+
 ## Boundaries and labels
 
 - Generated RANGE policies use half-open `[start, end)` intervals and render

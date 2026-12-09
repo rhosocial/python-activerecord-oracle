@@ -204,6 +204,28 @@ python -m rhosocial.activerecord.backend.impl.oracle status tablespaces -o json
 `--async`，以及通用连接参数。对 `all` 而言，CSV 与 TSV 请求会渲染为 JSON，因为
 概览是嵌套文档而不是记录表。
 
+## partition —— 维护计划与能力矩阵
+
+Oracle 表的分区维护：共有的 `status` / `list` / `plan` / `apply` 动词，加上 Oracle 的
+`interval` 与 `reference` 子句预览。
+
+```bash
+python -m rhosocial.activerecord.backend.impl.oracle partition status
+python -m rhosocial.activerecord.backend.impl.oracle partition list --table events
+python -m rhosocial.activerecord.backend.impl.oracle partition plan --table events --op build --key CREATED_AT --definition "p2026_03=DATE '2026-04-01'"
+python -m rhosocial.activerecord.backend.impl.oracle partition plan --table events --op table_drop
+python -m rhosocial.activerecord.backend.impl.oracle partition apply --table events --op table_drop --yes
+python -m rhosocial.activerecord.backend.impl.oracle partition interval --key created_at --interval "1 MONTH" --definition "p0=DATE '2024-01-01'"
+```
+
+`build` 是建表时的分区子句（Oracle 至少需要一个 `--definition`），`table_drop` 是整表
+删除，`status` 打印操作矩阵。退出码：`0` 有动作、`1` 拒绝、`2` 无动作、`3` 结构上不存在、
+`4` 用法错误（含 `apply` 未带 `--yes`）、`5` 执行失败。Oracle 的 DDL 不可事务化，
+已应用的链在第一次失败处停止并报告。
+
+现场演练脚本：
+`src/rhosocial/activerecord/backend/impl/oracle/examples/partition_cli_regression.ps1`。
+
 ## named-expression —— 执行命名表达式
 
 执行核心库命名表达式框架中按 Python 模块限定的可调用表达式。位置参数可以是模块

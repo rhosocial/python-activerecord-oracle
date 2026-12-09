@@ -7,7 +7,7 @@ Oracle 后端自带一个 CLI，用于在不写代码的情况下查看"这个�
 python -m rhosocial.activerecord.backend.impl.oracle --help
 ```
 
-子命令：`info`、`query`、`introspect`、`status`、`named-expression`、
+子命令：`info`、`query`、`introspect`、`status`、`partition`、`named-expression`、
 `named-procedure`、`named-procedure-graph`、`named-connection`、`named-migration`。
 
 ## `info`：不需要数据库
@@ -225,6 +225,39 @@ python -m rhosocial.activerecord.backend.impl.oracle info --service XEPDB1 --use
 
 若某探针在未连接时显示 `unresolved(…)`，连上之后再问通常会得到明确的是/否。
 手上没有 23ai 服务器时，也可以直接点名发行版看 23ai 的答案：`info --version 23.0.0`。
+
+## `partition`：维护计划与退出码
+
+partition 组提供共有的 `status`、`list`、`plan`、`apply` 动词，以及 Oracle 的
+`interval` 与 `reference` 子句预览：
+
+```bash
+python -m rhosocial.activerecord.backend.impl.oracle partition status
+python -m rhosocial.activerecord.backend.impl.oracle partition list --table events
+python -m rhosocial.activerecord.backend.impl.oracle partition plan --table events --op build --key CREATED_AT --definition "p2026_03=DATE '2026-04-01'"
+python -m rhosocial.activerecord.backend.impl.oracle partition plan --table events --op table_drop
+python -m rhosocial.activerecord.backend.impl.oracle partition apply --table events --op table_drop --yes
+python -m rhosocial.activerecord.backend.impl.oracle partition interval --key created_at --interval "1 MONTH" --definition "p0=DATE '2024-01-01'"
+```
+
+`status` 打印操作矩阵（探针、取值、协议 implemented 或 absent）。`build` 是建表时的分区
+子句——Oracle 至少需要一个 `--definition`；`table_drop` 是整表删除。`plan` 只渲染建议、
+不执行；`apply` 仅在带 `--yes` 时执行 valued 链。
+
+退出码由所有后端共用：
+
+| 退出码 | 含义 |
+|--------|------|
+| `0` | 有动作：valued 建议，或成功的列表/状态输出 |
+| `1` | 拒绝：后端对该请求没有机制；`alternatives` 给出可改用的方向 |
+| `2` | 无动作：satisfied 的空操作（例如 retention 没有可淘汰的分区） |
+| `3` | 结构上不存在：后端未实现该操作的建议协议 |
+| `4` | 用法错误：缺少参数、未知策略，或 `apply` 未带 `--yes` |
+| `5` | 执行失败：已应用的链中有语句抛错 |
+
+当能力探针为 `False`、但建议仍为 valued 时会打印等价支持提示；`build` 与 `table_drop`
+没有自己的探针，因此该提示永不适用于它们。Oracle 的 DDL 不可事务化，已应用的链在第一次
+失败处停止并报告。
 
 ## 与代码里调用同一份实现
 

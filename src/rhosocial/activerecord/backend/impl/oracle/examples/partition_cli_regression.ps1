@@ -147,6 +147,14 @@ try {
     Invoke-Cli @('interval', '--key', 'created_at', '--interval', '1 MONTH', '--definition', "p0=DATE '2024-01-01'")
     Invoke-Cli @('reference', '--constraint', 'fk_partition_regression')
     Invoke-Cli @('list', '--table', $scratch)
+    # Table lifecycle. ``build`` is the CREATE-time partition clause and
+    # ``table_drop`` is the whole-table DROP; ``status --table`` reports the
+    # operation matrix plus the live partitions. Neither build nor table_drop
+    # has a direct-statement probe, so the equivalent-support note never
+    # applies to them: a refusal prints its alternatives instead.
+    Invoke-Cli @('status', '--table', $scratch)
+    # Oracle's build clause needs at least one partition definition.
+    Invoke-Cli @('plan', '--table', $scratch, '--op', 'build', '--key', 'CREATED_AT', '--definition', "p2026_03=DATE '2026-04-01'")
     Invoke-Cli @('plan', '--table', $scratch, '--op', 'table_drop')
     Invoke-Cli -ApplyOnly @('apply', '--table', $scratch, '--op', 'table_drop', '--yes')
 }

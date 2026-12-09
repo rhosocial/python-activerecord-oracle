@@ -215,6 +215,30 @@ Specific options: `-o {table,json,csv,tsv}` (default `table`), `-v`, `--rich-asc
 rendered as JSON, because the overview is a nested document rather than a record
 table.
 
+## partition — maintenance plans and the capability matrix
+
+Partition maintenance for Oracle tables: the shared `status` / `list` / `plan`
+/ `apply` verbs plus Oracle's `interval` and `reference` clause previews.
+
+```bash
+python -m rhosocial.activerecord.backend.impl.oracle partition status
+python -m rhosocial.activerecord.backend.impl.oracle partition list --table events
+python -m rhosocial.activerecord.backend.impl.oracle partition plan --table events --op build --key CREATED_AT --definition "p2026_03=DATE '2026-04-01'"
+python -m rhosocial.activerecord.backend.impl.oracle partition plan --table events --op table_drop
+python -m rhosocial.activerecord.backend.impl.oracle partition apply --table events --op table_drop --yes
+python -m rhosocial.activerecord.backend.impl.oracle partition interval --key created_at --interval "1 MONTH" --definition "p0=DATE '2024-01-01'"
+```
+
+`build` is the CREATE-time partition clause (Oracle needs at least one
+`--definition`), `table_drop` is the whole-table DROP, and `status` prints the
+operation matrix. Exit codes: `0` action, `1` refused, `2` no action, `3`
+structurally absent, `4` usage (including `apply` without `--yes`), `5`
+execution failed. Oracle's DDL is not transactional, so an applied chain stops
+and reports at the first failure.
+
+Live walkthrough:
+`src/rhosocial/activerecord/backend/impl/oracle/examples/partition_cli_regression.ps1`.
+
 ## named-expression — run a named expression
 
 Execute a callable expression defined in a Python module by the core named-expression
