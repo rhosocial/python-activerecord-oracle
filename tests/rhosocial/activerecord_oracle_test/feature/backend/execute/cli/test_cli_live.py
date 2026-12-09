@@ -55,10 +55,10 @@ class TestCliLive:
         main(["info", "-o", "json", *_connection_argv(oracle_backend_single.config)])
         payload = _json_stdout(capsys)
         assert isinstance(payload, dict)
-        assert payload["database"]["type"] == "oracle"
-        assert payload["database"]["connected"] is True
-        assert payload["database"]["version"]
-        assert "features" in payload and "protocols" in payload
+        assert payload["backend"] == "Oracle"
+        assert payload["connection"]["connected"] is True
+        assert payload["version"]["source"] == "adapted"
+        assert payload["version"]["version"]
 
     def test_query_select_from_dual(self, oracle_backend_single, capsys):
         main(

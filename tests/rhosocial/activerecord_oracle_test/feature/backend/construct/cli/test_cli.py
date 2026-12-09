@@ -4,10 +4,6 @@
 Tests the command-line interface functionality for Oracle backend.
 """
 
-import pytest
-import subprocess
-import sys
-import json
 
 from support.rich_env import no_rich
 
@@ -86,18 +82,17 @@ class TestCLIModularStructure:
     def test_cli_output_module(self):
         """Test output module imports."""
         from rhosocial.activerecord.backend.impl.oracle.cli.output import (
-            create_provider, RICH_AVAILABLE,
+            create_provider,
         )
         assert callable(create_provider)
 
     def test_cli_info_module(self):
         """Test info module imports."""
         from rhosocial.activerecord.backend.impl.oracle.cli.info import (
-            create_parser, handle, parse_version,
+            create_parser, handle,
         )
         assert callable(create_parser)
         assert callable(handle)
-        assert callable(parse_version)
 
     def test_cli_query_module(self):
         """Test query module imports."""
@@ -170,79 +165,27 @@ class TestCLIModularStructure:
 class TestCLIInfoCommand:
     """Test CLI info command."""
 
-    def test_parse_version(self):
-        """Test version parsing."""
-        from rhosocial.activerecord.backend.impl.oracle.__main__ import parse_version
+    def test_info_offline_prints_the_identity_card(self, capsys):
+        """A bare invocation reports without connecting."""
+        from rhosocial.activerecord.backend.impl.oracle.__main__ import main
 
-        assert parse_version("19.0.0") == (19, 0, 0)
-        assert parse_version("21.0.0") == (21, 0, 0)
-        assert parse_version("23.1.0") == (23, 1, 0)
-        assert parse_version("11.2.0") == (11, 2, 0)
+        main(["info"])
+        output = capsys.readouterr().out
+        assert "backend: Oracle" in output
+        assert "simulated" in output
 
-    def test_parse_version_defaults(self):
-        """Test version parsing with defaults."""
-        from rhosocial.activerecord.backend.impl.oracle.__main__ import parse_version
+    def test_info_section_uses_the_stated_version(self, capsys):
+        """``--version`` is a simulated server version and is reported as one."""
+        from rhosocial.activerecord.backend.impl.oracle.__main__ import main
+        import json
 
-        assert parse_version("19") == (19, 0, 0)
-        assert parse_version("21.3") == (21, 3, 0)
-
-    def test_handle_info_basic(self):
-        """Test info command without connection."""
-        from rhosocial.activerecord.backend.impl.oracle.__main__ import handle_info
-        from rhosocial.activerecord.backend.output import JsonOutputProvider
-
-        class MockArgs:
-            host = "localhost"
-            port = 1521
-            output = "table"
-            rich_ascii = False
-            verbose = 0
-            service = "ORCL"
-            user = "system"
-            password = ""
-            version = "19.0.0"
-            output = "json"
-            verbose = 0
-            rich_ascii = False
-            named_connection = None
-            connection_params = []
-
-            database = None
-        provider = JsonOutputProvider()
-        info = handle_info(MockArgs(), provider)
-
-        assert "database" in info
-        assert info["database"]["type"] == "oracle"
-        assert info["database"]["version"] == "19.0.0"
-        assert info["database"]["connected"] is False
-        assert "features" in info
-        assert "locking" in info
-        assert "pagination" in info
-
-    def test_handle_info_from_info_module(self):
-        """Test info command directly from cli.info module."""
-        from rhosocial.activerecord.backend.impl.oracle.cli.info import handle as info_handle
-        from rhosocial.activerecord.backend.output import JsonOutputProvider
-
-        class MockArgs:
-            host = "localhost"
-            port = 1521
-            output = "table"
-            rich_ascii = False
-            verbose = 0
-            service = "ORCL"
-            user = "system"
-            password = ""
-            version = "19.0.0"
-            output = "json"
-            verbose = 0
-            rich_ascii = False
-            named_connection = None
-            connection_params = []
-
-            database = None
-        info = info_handle(MockArgs())
-        assert info["database"]["type"] == "oracle"
+        main(["info", "version", "--version", "19.0.0", "-o", "json"])
+        payload = json.loads(capsys.readouterr().out)
+        assert payload["version"] == {
+            "version": "19.0.0",
+            "tuple": [19, 0, 0],
+            "source": "simulated",
+        }
 
 
 class TestCLIOutputProviders:
@@ -362,8 +305,6 @@ class TestCLIArgumentParser:
 
     def test_parser_exists(self):
         """Test that parser can be created."""
-        from rhosocial.activerecord.backend.impl.oracle.__main__ import parse_args
-
     def test_introspect_types_defined(self):
         """Test introspection types are defined."""
         from rhosocial.activerecord.backend.impl.oracle.__main__ import INTROSPECT_TYPES
@@ -398,100 +339,6 @@ class TestCLIArgumentParser:
         assert "storage" in STATUS_TYPES
         assert "users" in STATUS_TYPES
         assert "tablespaces" in STATUS_TYPES
-
-
-class TestCLIInfoFeatures:
-    """Test CLI info command features."""
-
-    def test_info_structure(self):
-        """Test info output structure."""
-        from rhosocial.activerecord.backend.impl.oracle.__main__ import handle_info
-        from rhosocial.activerecord.backend.output import JsonOutputProvider
-
-        class MockArgs:
-            host = "localhost"
-            port = 1521
-            output = "table"
-            rich_ascii = False
-            verbose = 0
-            service = "ORCL"
-            user = "system"
-            password = ""
-            version = "19.0.0"
-            output = "json"
-            verbose = 0
-            rich_ascii = False
-            named_connection = None
-            connection_params = []
-
-            database = None
-        provider = JsonOutputProvider()
-        info = handle_info(MockArgs(), provider)
-
-        assert "database" in info
-        assert "features" in info
-        assert "locking" in info
-        assert "pagination" in info
-
-        assert "type" in info["database"]
-        assert "version" in info["database"]
-        assert "version_tuple" in info["database"]
-        assert "connected" in info["database"]
-
-        features = info["features"]
-        assert "hierarchical_queries" in features
-        assert "pivot" in features
-        assert "query_hints" in features
-
-        locking = info["locking"]
-        assert "for_update" in locking
-        assert "for_update_nowait" in locking
-        assert "for_update_skip_locked" in locking
-
-    def test_info_version_specific(self):
-        """Test info for different Oracle versions."""
-        from rhosocial.activerecord.backend.impl.oracle.__main__ import handle_info
-        from rhosocial.activerecord.backend.output import JsonOutputProvider
-
-        class MockArgs19c:
-            host = "localhost"
-            port = 1521
-            service = "ORCL"
-            user = "system"
-            password = ""
-            version = "19.0.0"
-            output = "json"
-            verbose = 0
-            rich_ascii = False
-            named_connection = None
-            connection_params = []
-
-            database = None
-        provider = JsonOutputProvider()
-        info_19c = handle_info(MockArgs19c(), provider)
-
-        assert info_19c["features"]["pivot"] is True
-        assert info_19c["features"]["boolean_type"] is False
-        assert info_19c["features"]["vector_type"] is False
-
-        class MockArgs23ai:
-            host = "localhost"
-            port = 1521
-            service = "ORCL"
-            user = "system"
-            password = ""
-            version = "23.0.0"
-            output = "json"
-            verbose = 0
-            rich_ascii = False
-            named_connection = None
-            connection_params = []
-
-            database = None
-        info_23ai = handle_info(MockArgs23ai(), provider)
-
-        assert info_23ai["features"]["boolean_type"] is True
-        assert info_23ai["features"]["vector_type"] is True
 
 
 class TestCLIHelpOutput:

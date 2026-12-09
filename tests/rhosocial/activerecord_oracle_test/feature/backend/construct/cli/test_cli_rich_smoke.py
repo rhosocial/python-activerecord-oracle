@@ -1,12 +1,13 @@
 # tests/rhosocial/activerecord_oracle_test/feature/backend/construct/cli/test_cli_rich_smoke.py
 """Style-only probes for the rich rendering path.
 
-One per notable command: ``info``, ``query``, ``introspect`` and ``status``.
-Each drives the command's own handler with a stub backend and the provider the
-command builds for ``"table"``, then asserts only that a rich render reached
-the console -- a table's borders, or the ANSI styling of ``info`` and
-``status``. None of them asserts what the output says: the content is asserted
-by the no-rich run, where the same commands print JSON.
+One per notable command: ``query``, ``introspect`` and ``status``. Each drives
+the command's own handler with a stub backend and the provider the command
+builds for ``"table"``, then asserts only that a rich render reached the
+console -- a table's borders or the ANSI styling of ``status``. None of them
+asserts what the output says: the content is asserted by the no-rich run,
+where the same commands print JSON. ``info`` is absent on purpose: it prints
+the shared plain-text report and no longer has a rich path to smoke.
 
 This module is the whole with-rich test volume on purpose. ``rich`` is
 optional; when it is missing every case here skips and the content run carries
@@ -18,7 +19,6 @@ from types import SimpleNamespace
 
 from support.rich_env import requires_rich
 
-from rhosocial.activerecord.backend.impl.oracle.__main__ import main
 from rhosocial.activerecord.backend.impl.oracle.cli.introspect import (
     _handle_introspect_sync,
 )
@@ -91,12 +91,6 @@ class _StatusBackend:
 
     def disconnect(self):
         pass
-
-
-def test_info_renders_with_rich_styling(capsys):
-    """``info`` lays its report out through rich's console."""
-    main(["info", "-o", "table", "--version", "19.0.0"])
-    _assert_styled(capsys.readouterr().out)
 
 
 def test_query_renders_the_result_as_a_table(capsys):
