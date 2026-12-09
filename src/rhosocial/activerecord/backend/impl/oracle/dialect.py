@@ -107,6 +107,7 @@ from .mixins import (
     OraclePaginationMixin,
     OraclePartitionMixin,
     OraclePartitionMaintenanceMixin,
+    OraclePartitionSelectionMixin,
     OraclePivotMixin,
     OracleNamespaceMixin,
     OracleRoutineMixin,
@@ -259,6 +260,7 @@ class OracleDialect(
     OraclePaginationMixin,
     OraclePartitionMixin,
     OraclePartitionMaintenanceMixin,
+    OraclePartitionSelectionMixin,
     OraclePivotMixin,
     # Qualified-name rendering must resolve before any generic mixin that
     # might render a name, so Oracle's @dblink suffix and its single-level
