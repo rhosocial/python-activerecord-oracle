@@ -44,7 +44,6 @@ from rhosocial.activerecord.backend.dialect.mixins import (
     JoinMixin,
     SetOperationMixin,
     TransactionControlMixin,
-    TransactionalDDLMixin,
     TruncateMixin,
     ViewMixin,
     SchemaMixin,
@@ -317,7 +316,6 @@ class OracleDialect(
     # are True, SNAPSHOT is False) and the collection suggestion derived from
     # them. OracleTransactionMixin above still wins every override.
     TransactionControlMixin,
-    TransactionalDDLMixin,
     TruncateMixin,
     # Named objects. Each *NameMixin turns one catalogue object into SQL
     # through its format_<kind>_object, and each inherits NamespaceMixin, so
