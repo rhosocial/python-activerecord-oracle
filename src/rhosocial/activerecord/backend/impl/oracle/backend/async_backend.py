@@ -618,6 +618,10 @@ class AsyncOracleBackend(OracleBackendMixin, IntrospectorBackendMixin, AsyncStor
                 else:
                     is_select = bool(cursor.description)
 
+            # See the sync backend: a query-classified statement with no result
+            # set must not be fetched, or DPY-1003 aborts the commit that follows.
+            is_select = is_select and cursor.description is not None
+
             # Oracle returns uppercase column names, but column_adapters and column_mapping
             # use lowercase keys (Python field names). We need to remap them.
             column_adapters = options.column_adapters if options else None

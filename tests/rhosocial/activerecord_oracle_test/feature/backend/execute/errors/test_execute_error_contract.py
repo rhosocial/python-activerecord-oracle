@@ -36,6 +36,10 @@ from rhosocial.activerecord.backend.impl.oracle.backend import (  # noqa: E402
 from rhosocial.activerecord.backend.impl.oracle.config import (  # noqa: E402
     OracleConnectionConfig,
 )
+from rhosocial.activerecord.backend.options import (  # noqa: E402
+    ExecutionOptions,
+    StatementType,
+)
 
 
 DEADLOCK_MESSAGE = "ORA-00060: deadlock detected while waiting for resource"
@@ -391,3 +395,45 @@ class TestAsyncExecuteErrorContract(_ContractBase):
 
         assert info.value.__cause__ is driver_error
         assert backend._connection.commit_calls == 0
+
+
+class TestNoResultSetContract:
+    """A query-classified statement without a result set is not fetched.
+
+    An anonymous PL/SQL block (or DML sent through the generic query command)
+    has ``cursor.description is None``. Fetching it raises DPY-1003, and that
+    exception skips the auto-commit, so the statement's work is rolled back
+    when the connection closes.
+    """
+
+    def test_sync_no_result_set_skips_fetch_and_commits(self, monkeypatch):
+        backend = _sync_backend()
+        backend._connection = _FakeConnection()
+        monkeypatch.setattr(backend, "_get_cursor", lambda: _FakeCursor())
+
+        result = backend.execute(
+            "BEGIN NULL; END;",
+            options=ExecutionOptions(stmt_type=StatementType.DQL),
+        )
+
+        assert result.data is None
+        assert backend._connection.commit_calls == 1
+
+    @pytest.mark.asyncio
+    async def test_async_no_result_set_skips_fetch_and_commits(self, monkeypatch):
+        backend = _async_backend()
+        backend._connection = _FakeAsyncConnection()
+        cursor = _FakeAsyncCursor()
+
+        async def get_cursor():
+            return cursor
+
+        monkeypatch.setattr(backend, "_get_cursor", get_cursor)
+
+        result = await backend.execute(
+            "BEGIN NULL; END;",
+            options=ExecutionOptions(stmt_type=StatementType.DQL),
+        )
+
+        assert result.data is None
+        assert backend._connection.commit_calls == 1

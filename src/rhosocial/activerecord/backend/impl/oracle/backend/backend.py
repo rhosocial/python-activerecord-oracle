@@ -662,6 +662,12 @@ class OracleBackend(IntrospectorBackendMixin, OracleConcurrencyMixin, OracleBack
                 else:
                     is_select = bool(cursor.description)
 
+            # A statement classified as a query may still return no result set:
+            # an anonymous PL/SQL block, or DML sent through the generic query
+            # command. Fetching rows from it raises DPY-1003 and -- because the
+            # exception skips the auto-commit below -- rolls the statement back.
+            is_select = is_select and cursor.description is not None
+
             # Oracle returns uppercase column names, but column_adapters and column_mapping
             # use lowercase keys (Python field names). We need to remap them.
             column_adapters = options.column_adapters if options else None
