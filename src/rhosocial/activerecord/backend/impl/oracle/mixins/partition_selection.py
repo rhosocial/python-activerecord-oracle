@@ -16,6 +16,9 @@ from rhosocial.activerecord.backend.dialect.mixins.partition_selection import (
 
 
 class OraclePartitionSelectionMixin(PartitionSelectionMixin):
+
+    #: No group-level master gate: every member answers its own question.
+    __capability_gate__ = False
     """Oracle spells partition selection on every DML/DQL verb, by name or key."""
 
     def supports_partition_selection_select(self) -> bool:
