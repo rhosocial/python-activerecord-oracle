@@ -217,7 +217,8 @@ def test_the_partition_section_equals_the_partition_cli_payload(parser, capsys):
 def test_suggestions_are_grouped_by_the_documented_families(parser, capsys):
     payload = _json(parser, capsys, ["suggestions"])["suggestions"]
     assert payload, "Oracle implements suggestion protocols"
-    for category, entries in payload.items():
+    families = payload["families"]
+    for category, entries in families.items():
         assert category in info_cli.SUGGESTION_CATEGORY_ORDER
         assert entries
         for entry in entries:
@@ -226,8 +227,8 @@ def test_suggestions_are_grouped_by_the_documented_families(parser, capsys):
 
     code, text = _run(parser, capsys, ["suggestions"])
     assert code == info_cli.EXIT_ACTION
-    for category in payload:
-        assert category + ":" in text
+    for category in families:
+        assert category + " (" in text
 
 
 # ---------------------------------------------------------------------------
