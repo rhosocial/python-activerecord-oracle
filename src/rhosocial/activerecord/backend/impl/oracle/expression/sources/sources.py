@@ -17,9 +17,14 @@ the reference, and the dialect appends it when the reference is rendered.
 
 from __future__ import annotations
 
-from typing import Any, Dict, Optional
+from typing import TYPE_CHECKING, Any, Dict, Optional
 
 from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
+
+if TYPE_CHECKING:  # pragma: no cover
+    from rhosocial.activerecord.backend.expression.query_parts.partition_selection import (
+        PartitionSelection,
+    )
 
 __all__ = ["OracleNamedRelationRef"]
 
@@ -49,6 +54,7 @@ class OracleNamedRelationRef(NamedRelationRef):
         temporal_options: Optional[Dict[str, Any]] = None,
         alias: Optional[str] = None,
         alias_need_quote: bool = True,
+        partition: Optional["PartitionSelection"] = None,
         flashback: Optional[Any] = None,
     ) -> None:
         """Point this reference at a relation, optionally reading it in the past.
@@ -76,5 +82,6 @@ class OracleNamedRelationRef(NamedRelationRef):
             temporal_options=temporal_options,
             alias=alias,
             alias_need_quote=alias_need_quote,
+            partition=partition,
         )
         self.flashback = flashback
