@@ -30,6 +30,7 @@ from .general_suggestions import OracleStringConcatenationSuggestionMixin
 from .generated_key_suggestion import OracleGeneratedKeySuggestionMixin
 from .create_table_suggestion import OracleCreateTableSuggestionMixin
 from .drop_table_suggestion import OracleDropTableSuggestionMixin
+from .alter_table_suggestion import OracleAlterTableSuggestionMixin
 from .partition_add_suggestion import OraclePartitionAddSuggestionMixin
 from .partition_analyze_suggestion import OraclePartitionAnalyzeSuggestionMixin
 from .partition_attach_suggestion import OraclePartitionAttachSuggestionMixin
@@ -79,6 +80,7 @@ __all__ = [
     "OracleGeneratedKeySuggestionMixin",
     "OracleCreateTableSuggestionMixin",
     "OracleDropTableSuggestionMixin",
+    "OracleAlterTableSuggestionMixin",
     "OraclePartitionAddSuggestionMixin",
     "OraclePartitionAnalyzeSuggestionMixin",
     "OraclePartitionAttachSuggestionMixin",

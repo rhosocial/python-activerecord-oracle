@@ -133,6 +133,7 @@ from .suggestion import (
     OracleColumnReorderSuggestionMixin,
     OracleCreateTableLayoutSuggestionMixin,
     OracleCreateTableSuggestionMixin,
+    OracleAlterTableSuggestionMixin,
     OracleStringConcatenationSuggestionMixin,
     OracleDataTypeSuggestionsMixin,
     OracleDMLReturningSuggestionMixin,
@@ -183,6 +184,7 @@ class OracleDialect(
     # base from ._common, so the common base lands last in their C3 merge.
     OracleCreateTableSuggestionMixin,
     OracleDropTableSuggestionMixin,
+    OracleAlterTableSuggestionMixin,
     OraclePartitionAddSuggestionMixin,
     OraclePartitionAnalyzeSuggestionMixin,
     OraclePartitionAttachSuggestionMixin,
@@ -473,6 +475,10 @@ class OracleDialect(
             return identifier
         escaped = identifier.replace('"', '""')
         return f'"{escaped.upper()}"'
+
+    def supports_transactional_ddl(self) -> bool:
+        """Oracle commits each DDL statement on its own."""
+        return False
 
     def get_parameter_placeholder(self, position: int = 0) -> str:
         """Return the positional placeholder ``?``.
