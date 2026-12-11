@@ -49,6 +49,7 @@ class TestCLIModularStructure:
         from rhosocial.activerecord.backend.impl.oracle.cli import COMMAND_NAMES
         assert 'info' in COMMAND_NAMES
         assert 'query' in COMMAND_NAMES
+        assert 'explain' in COMMAND_NAMES
         assert 'introspect' in COMMAND_NAMES
         assert 'status' in COMMAND_NAMES
         assert 'named-expression' in COMMAND_NAMES
@@ -155,7 +156,7 @@ class TestCLIModularStructure:
     def test_get_handler_returns_callable(self):
         """Test that get_handler returns a callable for each command."""
         from rhosocial.activerecord.backend.impl.oracle.cli import get_handler
-        for cmd in ['info', 'query', 'introspect', 'status',
+        for cmd in ['info', 'query', 'explain', 'introspect', 'status',
                      'named-expression', 'named-procedure', 'named-procedure-graph',
                      'named-connection']:
             handler = get_handler(cmd)

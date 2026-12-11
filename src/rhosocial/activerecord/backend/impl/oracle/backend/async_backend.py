@@ -565,6 +565,34 @@ class AsyncOracleBackend(OracleBackendMixin, IntrospectorBackendMixin, AsyncStor
         if any(size is not None for size in sizes):
             cursor.setinputsizes(*sizes)
 
+    async def _execute_explain_plan(
+        self,
+        parts: Tuple[str, str],
+        params: Optional[Tuple],
+    ) -> "QueryResult":
+        """Run EXPLAIN PLAN, read PLAN_TABLE, and forget the temporary plan."""
+        from rhosocial.activerecord.backend.options import (
+            ExecutionOptions,
+            StatementType,
+        )
+        from ..mixins.explain import PLAN_TABLE_QUERY
+
+        explain_sql, statement_id = parts
+        await self.execute(
+            explain_sql,
+            params,
+            options=ExecutionOptions(
+                stmt_type=StatementType.EXPLAIN, process_result_set=False
+            ),
+        )
+        return await self.execute(
+            PLAN_TABLE_QUERY,
+            (statement_id,),
+            options=ExecutionOptions(
+                stmt_type=StatementType.DQL, process_result_set=True
+            ),
+        )
+
     async def execute(
         self, sql: str, params: Optional[Tuple] = None, *,
         options: Optional[ExecutionOptions] = None, **kwargs
@@ -583,6 +611,11 @@ class AsyncOracleBackend(OracleBackendMixin, IntrospectorBackendMixin, AsyncStor
             QueryResult with execution results
         """
         from rhosocial.activerecord.backend.options import StatementType
+        from ..mixins.explain import explain_plan_parts
+
+        plan_parts = explain_plan_parts(sql)
+        if plan_parts is not None:
+            return await self._execute_explain_plan(plan_parts, params)
 
         if options is None:
             from rhosocial.activerecord.backend.options import ExecutionOptions

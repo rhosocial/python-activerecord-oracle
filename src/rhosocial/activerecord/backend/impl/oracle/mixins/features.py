@@ -178,9 +178,10 @@ class OracleFeaturesMixin(OracleFunctionSuggestionMixin):
     # Oracle spells EXPLAIN as ``EXPLAIN PLAN [SET STATEMENT_ID ...] [INTO
     # table] FOR <statement>``: the plan is written to PLAN_TABLE as rows and
     # the statement itself carries no ANALYZE, FORMAT, VERBOSE, COSTS, BUFFERS,
-    # TIMING, SETTINGS or WAL clause. Every switch below answers False, and
-    # ``format_explain_statement`` refuses a statement that asks for one of
-    # them rather than emitting the fallback with the request silently dropped.
+    # TIMING, SETTINGS or WAL clause. Text is the only output and has no
+    # keyword, so ``supports_explain_format_text`` is True while the other
+    # format switches answer False; ``format_explain_statement`` refuses a
+    # statement that asks for one of them rather than dropping it silently.
     def supports_explain_analyze(self) -> bool:
         """Oracle does not support EXPLAIN ANALYZE in the standard sense."""
         return False
@@ -210,8 +211,8 @@ class OracleFeaturesMixin(OracleFunctionSuggestionMixin):
         return False
 
     def supports_explain_format_text(self) -> bool:
-        """Oracle's EXPLAIN PLAN statement has no ``FORMAT TEXT`` clause."""
-        return False
+        """Oracle's ``EXPLAIN PLAN`` output is text; it has no FORMAT clause."""
+        return True
 
     def supports_explain_format_json(self) -> bool:
         """Oracle's EXPLAIN PLAN statement has no ``FORMAT JSON`` clause."""

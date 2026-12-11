@@ -4,7 +4,7 @@
 import importlib
 
 COMMAND_NAMES = [
-    'info', 'query', 'introspect', 'status', 'partition',
+    'info', 'query', 'explain', 'introspect', 'status', 'partition',
     'named-expression', 'named-procedure', 'named-procedure-graph',
     'named-connection', 'named-migration',
 ]
@@ -14,6 +14,7 @@ def register_commands(subparsers):
     """Register all subcommands."""
     from .info import create_parser as info_parser
     from .query import create_parser as query_parser
+    from .explain import create_parser as explain_parser
     from .introspect import create_parser as introspect_parser
     from .status import create_parser as status_parser
     from .partition import create_parser as partition_parser
@@ -24,6 +25,7 @@ def register_commands(subparsers):
     from .named_migration import create_parser as nm_parser
     info_parser(subparsers)
     query_parser(subparsers)
+    explain_parser(subparsers)
     introspect_parser(subparsers)
     status_parser(subparsers)
     partition_parser(subparsers)
