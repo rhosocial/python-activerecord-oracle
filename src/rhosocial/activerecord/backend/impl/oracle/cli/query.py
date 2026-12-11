@@ -140,7 +140,7 @@ def handle(args):
         sql_source = args.sql
     elif args.file:
         try:
-            with open(args.file, "r", encoding="utf-8") as f:
+            with open(args.file, "r", encoding="utf-8-sig") as f:
                 sql_source = f.read()
         except FileNotFoundError:
             logging.error(f"Error: File not found at {args.file}")
