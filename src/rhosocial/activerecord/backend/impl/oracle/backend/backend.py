@@ -652,15 +652,16 @@ class OracleBackend(IntrospectorBackendMixin, OracleConcurrencyMixin, OracleBack
 
             duration = (datetime.datetime.now() - start_time).total_seconds()
 
-            # Determine if result set should be processed
+            # Determine if result set should be processed. An explicit request
+            # wins; otherwise a produced result set is processed even when the
+            # statement type is not DQL, matching the core execute contract.
             if options.process_result_set is not None:
                 is_select = options.process_result_set
             else:
-                # Check if stmt_type indicates a query (DQL or SELECT)
-                if hasattr(options, 'stmt_type'):
-                    is_select = options.stmt_type in (StatementType.DQL, StatementType.SELECT)
-                else:
-                    is_select = bool(cursor.description)
+                is_select = (
+                    options.stmt_type in (StatementType.DQL, StatementType.SELECT)
+                    or cursor.description is not None
+                )
 
             # A statement classified as a query may still return no result set:
             # an anonymous PL/SQL block, or DML sent through the generic query

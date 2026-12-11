@@ -62,6 +62,7 @@ class _FakeCursor:
     def __init__(self, execute_error=None, close_error=None):
         self.description = None
         self.rowcount = 1
+        self.rows = []
         self.closed = False
         self.execute_calls = []
         self._execute_error = execute_error
@@ -71,6 +72,9 @@ class _FakeCursor:
         self.execute_calls.append((sql, params))
         if self._execute_error is not None:
             raise self._execute_error
+
+    def fetchall(self):
+        return self.rows
 
     def close(self):
         self.closed = True
@@ -88,6 +92,7 @@ class _FakeAsyncCursor:
     def __init__(self, execute_error=None, close_error=None):
         self.description = None
         self.rowcount = 1
+        self.rows = []
         self.closed = False
         self.execute_calls = []
         self._execute_error = execute_error
@@ -97,6 +102,9 @@ class _FakeAsyncCursor:
         self.execute_calls.append((sql, params))
         if self._execute_error is not None:
             raise self._execute_error
+
+    async def fetchall(self):
+        return self.rows
 
     def close(self):
         self.closed = True
@@ -437,3 +445,46 @@ class TestNoResultSetContract:
 
         assert result.data is None
         assert backend._connection.commit_calls == 1
+
+
+class TestProducedResultSetContract:
+    """A produced result set is processed even when the statement is not DQL."""
+
+    def test_sync_non_dql_statement_with_result_set_is_processed(self, monkeypatch):
+        backend = _sync_backend()
+        backend._connection = _FakeConnection()
+        cursor = _FakeCursor()
+        cursor.description = [("ID", None)]
+        cursor.rows = [(7,)]
+        monkeypatch.setattr(backend, "_get_cursor", lambda: cursor)
+
+        result = backend.execute(
+            "UPDATE t SET a = ? RETURNING id INTO :out",
+            (1,),
+            options=ExecutionOptions(stmt_type=StatementType.DML),
+        )
+
+        assert result.data == [{"id": 7}]
+
+    @pytest.mark.asyncio
+    async def test_async_non_dql_statement_with_result_set_is_processed(
+        self, monkeypatch
+    ):
+        backend = _async_backend()
+        backend._connection = _FakeAsyncConnection()
+        cursor = _FakeAsyncCursor()
+        cursor.description = [("ID", None)]
+        cursor.rows = [(7,)]
+
+        async def get_cursor():
+            return cursor
+
+        monkeypatch.setattr(backend, "_get_cursor", get_cursor)
+
+        result = await backend.execute(
+            "UPDATE t SET a = ? RETURNING id INTO :out",
+            (1,),
+            options=ExecutionOptions(stmt_type=StatementType.DML),
+        )
+
+        assert result.data == [{"id": 7}]
