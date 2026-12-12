@@ -195,9 +195,11 @@ class OracleModifyColumnMixin:
     def format_add_column_action(self, expr: "AddColumn") -> Tuple[str, tuple]:
         """Format ADD COLUMN action for ALTER TABLE.
 
-        Oracle does not support ``ADD COLUMN IF NOT EXISTS``. Guard the
-        modifier and delegate the plain form to the base implementation
-        (``ADD COLUMN <col>``, which Oracle accepts).
+        Oracle spells an added column ``ADD (<column definition>)``; the
+        SQL-standard ``ADD COLUMN`` production is not in its grammar (a live
+        server reports ``ORA-03050: invalid identifier`` for the ``COLUMN``
+        keyword in that position). ``IF NOT EXISTS`` is refused before the
+        clause is built.
         """
         if expr.if_not_exists:
             raise UnsupportedFeatureError(
@@ -206,7 +208,8 @@ class OracleModifyColumnMixin:
                 "Oracle does not support IF NOT EXISTS on ADD COLUMN. "
                 "Pre-check USER_TAB_COLUMNS.",
             )
-        return super().format_add_column_action(expr)
+        column_sql, column_params = self.format_column_definition(expr.column)
+        return f"ADD ({column_sql})", column_params
 
     def format_drop_table_constraint_action(
         self, expr: "DropTableConstraintAction"
