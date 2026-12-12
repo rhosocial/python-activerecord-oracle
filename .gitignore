@@ -207,6 +207,7 @@ local_oracle_config.example.toml
 config.toml
 config.yaml
 config.yml
+!.github/ISSUE_TEMPLATE/config.yml
 local_config.toml
 local_config.yaml
 local_config.yml
