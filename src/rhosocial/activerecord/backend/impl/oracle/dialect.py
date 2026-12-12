@@ -161,6 +161,7 @@ from .suggestion import (
     OraclePartitionTruncateSuggestionMixin,
     OracleTableConstraintChangeSuggestionMixin,
     OracleTableIndexChangeSuggestionMixin,
+    OracleTableReshapeSuggestionMixin,
 )
 from .reserved_words import ORACLE_RESERVED_WORDS
 from .show import OracleShowDialectMixin
@@ -185,6 +186,7 @@ class OracleDialect(
     OracleCreateTableSuggestionMixin,
     OracleDropTableSuggestionMixin,
     OracleAlterTableSuggestionMixin,
+    OracleTableReshapeSuggestionMixin,
     OraclePartitionAddSuggestionMixin,
     OraclePartitionAnalyzeSuggestionMixin,
     OraclePartitionAttachSuggestionMixin,
