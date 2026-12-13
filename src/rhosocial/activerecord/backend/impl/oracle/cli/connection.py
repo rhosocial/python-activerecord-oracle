@@ -149,11 +149,14 @@ def connection_named(args) -> bool:
     is a connection named *exactly* the placeholder values, which is declined
     here; pass a real service, or set ``ORACLE_SERVICE``, to ask for one.
     """
-    if getattr(args, "named_connection", None):
+    if args.named_connection:
         return True
-    return any(
-        getattr(args, field, placeholder) != placeholder
-        for field, placeholder in _CONNECTION_PLACEHOLDERS.items()
+    return (
+        args.host != _CONNECTION_PLACEHOLDERS["host"]
+        or args.port != _CONNECTION_PLACEHOLDERS["port"]
+        or args.service != _CONNECTION_PLACEHOLDERS["service"]
+        or args.user != _CONNECTION_PLACEHOLDERS["user"]
+        or args.password != _CONNECTION_PLACEHOLDERS["password"]
     )
 
 
@@ -169,8 +172,8 @@ def resolve_connection_config_from_args(args):
     from rhosocial.activerecord.backend.named_connection.cli import parse_params
     from rhosocial.activerecord.backend.named_connection import NamedConnectionResolver
 
-    named_conn = getattr(args, "named_connection", None)
-    conn_params = getattr(args, "connection_params", [])
+    named_conn = args.named_connection
+    conn_params = args.connection_params
 
     if conn_params:
         conn_params = parse_params(conn_params)

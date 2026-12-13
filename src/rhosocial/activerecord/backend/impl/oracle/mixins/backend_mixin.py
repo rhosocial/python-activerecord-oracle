@@ -2,14 +2,22 @@
 """Oracle-specific backend functionality mixin."""
 
 import logging
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Protocol, Tuple, runtime_checkable
 
 from rhosocial.activerecord.backend.type_adapter import SQLTypeAdapter
 
+from ..protocols.driver_values import Coded
 from ..suggestion.data_adapter_suggestion import OracleDataAdapterSuggestionMixin
 from ..suggestion.specific_data_adapter_suggestion import (
     OracleSpecificDataAdapterSuggestionMixin,
 )
+
+
+@runtime_checkable
+class _AutocommitHolder(Protocol):
+    """A config-shaped object that declares its autocommit setting."""
+
+    autocommit: bool
 
 
 class _OracleAdapterTable(dict):
@@ -181,7 +189,7 @@ class OracleBackendMixin(
             OracleEnumAdapter(),
         ]
 
-        version = getattr(self, '_version', None)
+        version = self._version
 
         oracle_adapters.append(OracleXMLAdapter())
         oracle_adapters.append(OracleSDOGeometryAdapter())
@@ -299,12 +307,14 @@ class OracleBackendMixin(
         return 2
 
     def requires_manual_commit(self) -> bool:
-        return not getattr(self.config, "autocommit", True)
+        config = self.config
+        autocommit = config.autocommit if isinstance(config, _AutocommitHolder) else True
+        return not autocommit
 
     CONNECTION_ERROR_CODES = {12541, 12514, 12170, 1017, 1033, 1089, 3135}
 
     def _is_connection_error(self, error: Exception) -> bool:
-        if hasattr(error, "code"):
+        if isinstance(error, Coded):
             if error.code in self.CONNECTION_ERROR_CODES:
                 return True
         error_str = str(error).lower()

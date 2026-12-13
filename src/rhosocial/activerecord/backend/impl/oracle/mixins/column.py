@@ -1,7 +1,15 @@
 # src/rhosocial/activerecord/backend/impl/oracle/mixins/column.py
-from typing import List, Tuple, Union, TYPE_CHECKING
+from typing import Any, List, Protocol, Tuple, Union, TYPE_CHECKING, runtime_checkable
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+from rhosocial.activerecord.backend.expression.statements import DropColumnAction
+
+
+@runtime_checkable
+class _Valued(Protocol):
+    """A value that carries its payload as ``value`` (literal wrappers)."""
+
+    value: Any
 
 if TYPE_CHECKING:
     from ..expression.operators.alter_table import (
@@ -16,7 +24,6 @@ if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression.statements import (
         AddColumn,
         AlterColumnAction,
-        DropColumn,
         DropTableConstraintAction,
         ModifyColumn,
         RenameObject,
@@ -138,7 +145,8 @@ class OracleModifyColumnMixin:
             if operation == "DROP DEFAULT":
                 return f"MODIFY ({col} DEFAULT NULL)", ()
             # DDL accepts no bind parameters, so the default is inlined.
-            value = getattr(expr.new_value, "value", expr.new_value)
+            new_value = expr.new_value
+            value = new_value.value if isinstance(new_value, _Valued) else new_value
             return f"MODIFY ({col} DEFAULT {self.inline_sql_literal(value)})", ()
         if operation in ("SET NOT NULL", "DROP NOT NULL"):
             if not self.supports_alter_column_nullability():
@@ -171,7 +179,7 @@ class OracleModifyColumnMixin:
         sql = f"RENAME COLUMN {self.format_identifier(expr.old_name)} TO {self.format_identifier(expr.new_name)}"
         return sql, ()
 
-    def format_drop_column_action(self, expr: Union["DropColumn", str]) -> Tuple[str, tuple]:
+    def format_drop_column_action(self, expr: Union[DropColumnAction, str]) -> Tuple[str, tuple]:
         """Format DROP COLUMN action for ALTER TABLE.
 
         Oracle does not support ``DROP COLUMN IF EXISTS``. The plain form
@@ -179,7 +187,7 @@ class OracleModifyColumnMixin:
         action object (new interface) and a bare column name (legacy
         signature) for backward compatibility.
         """
-        if hasattr(expr, "if_exists") and expr.if_exists is True:
+        if isinstance(expr, DropColumnAction) and expr.if_exists is True:
             raise UnsupportedFeatureError(
                 self.name,
                 "ALTER TABLE DROP COLUMN IF EXISTS",
@@ -255,7 +263,7 @@ class OracleModifyColumnMixin:
                 f"address, but Oracle spells DROP CONSTRAINT by name only and "
                 f"composes no kind formatter."
             )
-        if getattr(expr, "if_exists", None):
+        if expr.if_exists:
             raise UnsupportedFeatureError(
                 self.name,
                 "ALTER TABLE DROP CONSTRAINT IF EXISTS",
@@ -357,7 +365,7 @@ class OracleModifyColumnMixin:
                 ),
             )
         sql = "SHRINK SPACE"
-        if getattr(expr, "cascade", False):
+        if expr.cascade:
             sql += " CASCADE"
         return sql, ()
 

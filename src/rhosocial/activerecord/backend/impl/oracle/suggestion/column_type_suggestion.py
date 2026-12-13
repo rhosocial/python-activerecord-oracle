@@ -104,7 +104,7 @@ class OracleNativeColumnTypeSuggestionMixin:
         from ..expression.types import OracleRawType
 
         if version is None:
-            version = getattr(self, "_version", None)
+            version = self._version
 
         mapping = {
             # Core concepts, because the core formatter already writes the

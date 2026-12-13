@@ -37,7 +37,7 @@ __all__ = ["OraclePartitionBuildSuggestionMixin"]
 
 def _interval_expression(request: PartitionRequest) -> Optional[BaseExpression]:
     """Return the INTERVAL expression carried by the request, if any."""
-    interval = getattr(request, "interval", None)
+    interval = request.interval
     if interval is not None:
         return interval if isinstance(interval, BaseExpression) else None
     for candidate in request.partitions:

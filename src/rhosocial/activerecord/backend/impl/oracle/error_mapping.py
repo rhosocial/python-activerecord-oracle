@@ -39,6 +39,7 @@ from rhosocial.activerecord.backend.errors import (
     attach_diagnostics,
 )
 from ._scan import find_ora_code
+from .protocols.driver_values import Coded
 
 BACKEND_NAME = "oracle"
 
@@ -83,17 +84,17 @@ def extract_ora_code(error: Exception) -> Optional[int]:
     Returns:
         The ORA number as an ``int``, or ``None`` when no code is available.
     """
-    args = getattr(error, "args", ()) or ()
+    args = error.args or ()
     if args:
         first = args[0]
-        code = _coerce_ora_code(getattr(first, "code", None))
+        code = _coerce_ora_code(first.code) if isinstance(first, Coded) else None
         if code is not None:
             return code
         code = _coerce_ora_code(first)
         if code is not None:
             return code
 
-    code = _coerce_ora_code(getattr(error, "code", None))
+    code = _coerce_ora_code(error.code) if isinstance(error, Coded) else None
     if code is not None:
         return code
 

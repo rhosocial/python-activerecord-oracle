@@ -39,9 +39,9 @@ rule is a type nobody has decided for.
 import argparse
 import asyncio
 import sys
-from dataclasses import asdict, is_dataclass
+from dataclasses import asdict, dataclass, is_dataclass
 from enum import Enum
-from typing import Any, Dict, List
+from typing import Any, Callable, Dict, List, Optional
 
 from rhosocial.activerecord.backend.impl.oracle.backend import OracleBackend
 from rhosocial.activerecord.backend.impl.oracle.backend.async_backend import AsyncOracleBackend
@@ -51,6 +51,7 @@ from rhosocial.activerecord.backend.introspection.types import (
     ProfileSource,
 )
 
+from ._protocols import DialectHolder, ModelDump
 from .connection import add_connection_args, resolve_connection_config_from_args
 from .output import OUTPUT_CHOICES, create_provider
 
@@ -108,6 +109,58 @@ _TYPE_CAPABILITIES = {
 }
 
 INTROSPECT_TYPES = list(_TYPE_CAPABILITIES)
+
+#: Switch name -> the dialect probe it names. Written out so the gate calls a
+#: declared method instead of resolving the spelling at run time; a switch
+#: missing here is a switch the dialect does not answer.
+_CAPABILITY_PROBES: Dict[str, Callable[[Any], bool]] = {
+    "supports_table_introspection": lambda d: d.supports_table_introspection(),
+    "supports_view_introspection": lambda d: d.supports_view_introspection(),
+    "supports_column_introspection": lambda d: d.supports_column_introspection(),
+    "supports_index_introspection": lambda d: d.supports_index_introspection(),
+    "supports_foreign_key_introspection": lambda d: d.supports_foreign_key_introspection(),
+    "supports_constraint_introspection": lambda d: d.supports_constraint_introspection(),
+    "supports_trigger_introspection": lambda d: d.supports_trigger_introspection(),
+    "supports_partition_metadata_introspection": lambda d: d.supports_partition_metadata_introspection(),
+    "supports_sequence_introspection": lambda d: d.supports_sequence_introspection(),
+    "supports_synonym_introspection": lambda d: d.supports_synonym_introspection(),
+    "supports_package_introspection": lambda d: d.supports_package_introspection(),
+    "supports_procedure_introspection": lambda d: d.supports_procedure_introspection(),
+    "supports_function_introspection": lambda d: d.supports_function_introspection(),
+    "supports_type_introspection": lambda d: d.supports_type_introspection(),
+    "supports_unused_indexes_detection": lambda d: d.supports_unused_indexes_detection(),
+    "supports_table_stats": lambda d: d.supports_table_stats(),
+    "supports_runtime_stats": lambda d: d.supports_runtime_stats(),
+    "supports_index_stats": lambda d: d.supports_index_stats(),
+    "supports_object_dependencies": lambda d: d.supports_object_dependencies(),
+    "supports_column_data_profile": lambda d: d.supports_column_data_profile(),
+    "supports_column_value_sample": lambda d: d.supports_column_value_sample(),
+    "supports_join_coverage": lambda d: d.supports_join_coverage(),
+    "supports_database_info": lambda d: d.supports_database_info(),
+}
+
+
+@dataclass(frozen=True)
+class _OptionalFlags:
+    """The flags a type may carry; absent from the namespace means not given.
+
+    ``argparse.Namespace`` is a dynamic bag, and the handler is also driven with
+    hand-built namespaces that carry only the flags under test. Reading the bag
+    once into this dataclass keeps every later decision on declared fields.
+    """
+
+    column: Optional[str] = None
+    right_table: Optional[str] = None
+    right_column: Optional[str] = None
+
+    @classmethod
+    def from_namespace(cls, args: argparse.Namespace) -> "_OptionalFlags":
+        values = vars(args)
+        return cls(
+            column=values.get("column"),
+            right_table=values.get("right_table"),
+            right_column=values.get("right_column"),
+        )
 
 #: What NAME means for each type, and whether it is accepted at all.
 #:
@@ -219,13 +272,15 @@ def _refuse_unused_arguments(args: argparse.Namespace) -> None:
     if the column had been part of the question. Only the families whose
     probe takes a column read the flag, so only they may be given it.
 
-    The flags are read with ``getattr`` because the handler is also driven
-    with hand-built namespaces (the offline tests), which carry no flags at
-    all -- an absent attribute is "not given", not an error.
+    The handler is also driven with hand-built namespaces (the offline
+    tests), which carry no flags at all -- an absent attribute is "not
+    given", not an error -- so the namespace is read once into
+    :class:`_OptionalFlags`, whose fields declare the three flags.
     """
-    column = getattr(args, "column", None)
-    right_table = getattr(args, "right_table", None)
-    right_column = getattr(args, "right_column", None)
+    flags = _OptionalFlags.from_namespace(args)
+    column = flags.column
+    right_table = flags.right_table
+    right_column = flags.right_column
 
     if column is not None and args.type not in ("value-samples", "join-coverage"):
         print(
@@ -253,13 +308,15 @@ def _require_capability(backend: Any, args: argparse.Namespace) -> None:
     switch = _TYPE_CAPABILITIES.get(args.type)
     if switch is None:
         return
-    dialect = getattr(backend, "dialect", None)
-    if dialect is None:
+    if not isinstance(backend, DialectHolder):
         # A stub standing in for the backend (the offline CLI tests) has no
         # dialect to ask; a real one always does.
         return
-    supported = getattr(dialect, switch, None)
-    if supported is None or supported():
+    dialect = backend.dialect
+    if dialect is None:
+        return
+    probe = _CAPABILITY_PROBES.get(switch)
+    if probe is None or probe(dialect):
         return
     print(
         f"Error: {args.type} introspection is not supported by this server",
@@ -455,7 +512,7 @@ def _serialize_for_output(obj: Any) -> Any:
     """Serialize object for JSON output, handling non-serializable types."""
     if obj is None:
         return None
-    if hasattr(obj, 'model_dump'):
+    if isinstance(obj, ModelDump):
         try:
             result = obj.model_dump(mode='json')
             return _serialize_for_output(result)

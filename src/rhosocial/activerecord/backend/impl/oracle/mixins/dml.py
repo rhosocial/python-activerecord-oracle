@@ -1,7 +1,15 @@
 # src/rhosocial/activerecord/backend/impl/oracle/mixins/dml.py
-from typing import Any, List, Optional, Tuple
+from typing import Any, List, Optional, Protocol, Tuple, runtime_checkable
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+from rhosocial.activerecord.backend.expression import bases
+
+
+@runtime_checkable
+class _ActionCarrier(Protocol):
+    """An expression that names a requested conflict action."""
+
+    action: Any
 
 
 class OracleDMLOperationMixin(object):
@@ -41,7 +49,7 @@ class OracleDMLOperationMixin(object):
         (that is handled by ``build_merge_statement``); it only validates
         the requested action and returns a placeholder fragment.
         """
-        action = getattr(expr, "action", None)
+        action = expr.action if isinstance(expr, _ActionCarrier) else None
         if action == "do_update":
             raise NotImplementedError(
                 "Oracle ON CONFLICT DO UPDATE is expressed via MERGE; "
@@ -216,7 +224,7 @@ class OracleDMLOperationMixin(object):
     def _render_insert_fragment(self, value: Any, params: List[Any]) -> str:
         if isinstance(value, str):
             return value
-        if hasattr(value, "to_sql"):
+        if isinstance(value, bases.BaseExpression):
             sql, value_params = value.to_sql()
             params.extend(value_params)
             return sql

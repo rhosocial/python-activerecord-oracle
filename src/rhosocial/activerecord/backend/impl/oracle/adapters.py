@@ -15,7 +15,9 @@ Oracle has some unique type handling requirements:
 """
 
 import json
+import sys
 import uuid
+from collections.abc import Iterable
 from datetime import datetime, date, time
 from decimal import Decimal
 from enum import Enum
@@ -24,6 +26,13 @@ from typing import Any, Callable, Dict, Optional, Type, Union, get_origin, get_a
 from rhosocial.activerecord.backend.type_adapter import BaseSQLTypeAdapter
 
 from ._scan import is_space, read_digits, skip_space
+from .protocols.driver_values import (
+    Readable,
+    ToConstructorSql,
+    ToString,
+    ToTimedelta,
+    YearMonthInterval,
+)
 
 _ORACLE_MONTHS = {
     "JAN": 1, "FEB": 2, "MAR": 3, "APR": 4, "MAY": 5, "JUN": 6,
@@ -252,7 +261,7 @@ class OracleJSONAdapter(BaseSQLTypeAdapter):
         return json.dumps(value, default=self.default)
 
     def _do_from_database(self, value: Any, target_type: Type, options: Optional[Dict[str, Any]]) -> Any:
-        if hasattr(value, 'read'):
+        if isinstance(value, Readable):
             value = value.read()
         if isinstance(value, str):
             try:
@@ -267,7 +276,7 @@ class OracleJSONAdapter(BaseSQLTypeAdapter):
             except (json.JSONDecodeError, ValueError):
                 pass
         # Oracle 21c+ might return native Oracle JSON object
-        if hasattr(value, '__iter__') and not isinstance(value, (str, bytes)):
+        if isinstance(value, Iterable) and not isinstance(value, (str, bytes)):
             try:
                 native = dict(value) if isinstance(value, dict) else list(value)
                 if target_type is str:
@@ -293,7 +302,7 @@ class OracleBytesAdapter(BaseSQLTypeAdapter):
         if isinstance(value, bytes):
             return value
         # Oracle might return oracledb.LOB
-        if hasattr(value, 'read'):
+        if isinstance(value, Readable):
             return value.read()
         return value
 
@@ -360,7 +369,7 @@ class OracleIntervalAdapter(BaseSQLTypeAdapter):
             return value
 
         # oracledb.IntervalYM(years=..., months=...) for YEAR TO MONTH.
-        if hasattr(value, 'years') and hasattr(value, 'months'):
+        if isinstance(value, YearMonthInterval):
             parsed_ym = self.IntervalYearToMonth(
                 years=int(value.years), months=int(value.months)
             )
@@ -379,7 +388,7 @@ class OracleIntervalAdapter(BaseSQLTypeAdapter):
         from datetime import timedelta
 
         if target_type is timedelta:
-            if not hasattr(parsed, 'to_timedelta'):
+            if not isinstance(parsed, ToTimedelta):
                 raise ValueError(
                     "a YEAR TO MONTH interval cannot be expressed as timedelta: "
                     "months have no fixed length"
@@ -406,7 +415,7 @@ class OracleRowIDAdapter(BaseSQLTypeAdapter):
         self.register_type(OracleURowID, str)
 
     def _do_to_database(self, value: Any, target_type: Type, options: Optional[Dict[str, Any]]) -> Any:
-        if hasattr(value, 'value'):
+        if isinstance(value, (self.OracleRowID, self.OracleURowID)):
             return value.value
         return str(value)
 
@@ -438,7 +447,7 @@ class OracleXMLAdapter(BaseSQLTypeAdapter):
         self.register_type(OracleXMLType, str)
 
     def _do_to_database(self, value: Any, target_type: Type, options: Optional[Dict[str, Any]]) -> Any:
-        if hasattr(value, 'content'):
+        if isinstance(value, self.OracleXMLType):
             return value.content
         return str(value)
 
@@ -459,7 +468,7 @@ class OracleSDOGeometryAdapter(BaseSQLTypeAdapter):
         self.register_type(SDOGeometry, str)
 
     def _do_to_database(self, value: Any, target_type: Type, options: Optional[Dict[str, Any]]) -> Any:
-        if hasattr(value, 'to_constructor_sql'):
+        if isinstance(value, ToConstructorSql):
             return value.to_constructor_sql()
         return str(value)
 
@@ -479,7 +488,7 @@ class OracleVectorAdapter(BaseSQLTypeAdapter):
         self.register_type(OracleVector, str)
 
     def _do_to_database(self, value: Any, target_type: Type, options: Optional[Dict[str, Any]]) -> Any:
-        if hasattr(value, 'to_string'):
+        if isinstance(value, ToString):
             return value.to_string()
         elif isinstance(value, list):
             return '[' + ', '.join(str(v) for v in value) + ']'
@@ -630,7 +639,9 @@ class OracleStringAdapter(BaseSQLTypeAdapter):
         original_type = kwargs.get('original_type', target_type)
         origin = get_origin(original_type)
         import types
-        is_union = origin is Union or (hasattr(types, "UnionType") and origin is types.UnionType)
+        is_union = origin is Union or (
+            sys.version_info >= (3, 10) and origin is types.UnionType
+        )
         if is_union:
             args = get_args(original_type)
             non_none = [a for a in args if a is not type(None)]

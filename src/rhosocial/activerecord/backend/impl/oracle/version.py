@@ -211,7 +211,7 @@ def select_version_row(rows: Optional[Iterable[Any]]) -> Any:
     """
     if rows is None:
         return None
-    if isinstance(rows, (str, bytes)) or not hasattr(rows, "__iter__"):
+    if isinstance(rows, (str, bytes)) or not isinstance(rows, Iterable):
         return None
     candidates = []
     for position, row in enumerate(rows):

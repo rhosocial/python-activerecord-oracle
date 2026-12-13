@@ -37,9 +37,18 @@ Sources (Oracle SQL Language Reference):
   https://docs.oracle.com/en/database/oracle/oracle-database/23/sqlrf/img_text/drop_table.html
 """
 
-from typing import Optional
+from typing import Optional, Protocol, Tuple, runtime_checkable
 
 __all__ = ["supports_statement_if_exists"]
+
+
+@runtime_checkable
+class _VersionedDialect(Protocol):
+    """The version facts this helper reads from the Oracle dialect."""
+
+    _version: Optional[Tuple[int, ...]]
+    version_full: Optional[Tuple[int, ...]]
+    _ru_version: Optional[int]
 
 #: The 19c line and the release update on it that introduced the clause.
 _IF_EXISTS_LINE = 19
@@ -63,7 +72,9 @@ def supports_statement_if_exists(dialect: object) -> bool:
     Returns:
         ``True`` only when the clause is known to be accepted.
     """
-    version = getattr(dialect, "_version", None)
+    if not isinstance(dialect, _VersionedDialect):
+        return False
+    version = dialect._version
     if version is None:
         return False
     version = tuple(version)
@@ -74,8 +85,8 @@ def supports_statement_if_exists(dialect: object) -> bool:
         return True
     if version[0] != _IF_EXISTS_LINE:
         return False
-    full_version = getattr(dialect, "version_full", None)
-    configured_ru: Optional[int] = getattr(dialect, "_ru_version", None)
+    full_version = dialect.version_full
+    configured_ru: Optional[int] = dialect._ru_version
     ru_version = configured_ru
     if full_version and len(full_version) >= 2:
         full_version = tuple(full_version)

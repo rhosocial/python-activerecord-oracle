@@ -50,7 +50,7 @@ class OracleDataAdapterSuggestionMixin:
         """
         from ..mixins.backend_mixin import _OracleAdapterTable
 
-        if getattr(self, '_default_suggestions_cache', None) is not None:
+        if self._default_suggestions_cache is not None:
             return DataAdapterSuggestion(
                 table=self._default_suggestions_cache.fresh_copy()
             )

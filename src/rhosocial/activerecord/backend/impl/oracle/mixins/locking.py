@@ -46,8 +46,7 @@ class OracleLockingMixin(object):
 
     def supports_for_update_skip_locked(self) -> bool:
         """Oracle supports FOR UPDATE SKIP LOCKED since 11g."""
-        version = getattr(self, "version", (11, 0, 0))
-        return version >= (11, 0, 0)
+        return self.version_at_least((11, 0, 0))
 
     def supports_for_update_of(self) -> bool:
         """Oracle supports column-level FOR UPDATE OF."""

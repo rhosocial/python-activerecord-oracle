@@ -34,7 +34,7 @@ import os
 import sys
 from dataclasses import dataclass, field
 from datetime import date
-from typing import Any, Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Iterable, List, Optional, Sequence, Tuple
 
 from rhosocial.activerecord.backend.expression import Column
 from rhosocial.activerecord.backend.expression.objects import Table
@@ -48,6 +48,7 @@ from rhosocial.activerecord.backend.expression.statements import (
 from rhosocial.activerecord.backend.expression.types import IntegerType
 from rhosocial.activerecord.backend.impl.oracle.backend import OracleBackend
 from rhosocial.activerecord.backend.impl.oracle.config import OracleConnectionConfig
+from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
 from rhosocial.activerecord.backend.impl.oracle.expression.query_parts.partition import (
     OraclePartitionValue,
 )
@@ -56,6 +57,7 @@ from rhosocial.activerecord.backend.suggestion import (
     ConstraintKind,
     ConstraintShape,
     CreateTableRequest,
+    CreateTableSuggestion,
     DropTableRequest,
     GeneratedKeyPreference,
     GeneratedKeyRequest,
@@ -77,31 +79,32 @@ PARTITION_COLUMN = "created_at"
 
 STRATEGY = PartitionStrategy.RANGE
 
-#: operation -> (suggestion protocol method, capability probe).
-OPERATIONS: Tuple[Tuple[str, str, Optional[str]], ...] = (
-    ("build", "suggest_partition_build", None),
-    ("add", "suggest_partition_add", "supports_add_partition"),
-    ("attach", "suggest_partition_attach", "supports_attach_partition"),
-    ("detach", "suggest_partition_detach", "supports_detach_partition"),
-    ("exchange", "suggest_partition_exchange", "supports_exchange_partition"),
-    ("truncate", "suggest_partition_truncate", "supports_truncate_partition"),
-    ("split", "suggest_partition_split", "supports_split_partition"),
-    ("merge", "suggest_partition_merge", "supports_merge_partition"),
-    ("coalesce", "suggest_partition_coalesce", "supports_coalesce_partition"),
-    ("move", "suggest_partition_move", "supports_move_partition"),
-    ("analyze", "suggest_partition_analyze", "supports_analyze_partition"),
-    ("check", "suggest_partition_check", "supports_check_partition"),
-    ("optimize", "suggest_partition_optimize", "supports_optimize_partition"),
-    ("rebuild", "suggest_partition_rebuild", "supports_rebuild_partition"),
-    ("repair", "suggest_partition_repair", "supports_repair_partition"),
-    ("retention", "suggest_partition_retention", None),
-    ("drop", "suggest_partition_drop", "supports_drop_partition"),
+#: operation -> (suggestion method, capability probe), both read off the
+#: dialect class so the walkthrough calls declared methods, never a spelling.
+OPERATIONS: Tuple[Tuple[str, Callable[..., Any], Optional[Callable[..., bool]]], ...] = (
+    ("build", OracleDialect.suggest_partition_build, None),
+    ("add", OracleDialect.suggest_partition_add, OracleDialect.supports_add_partition),
+    ("attach", OracleDialect.suggest_partition_attach, OracleDialect.supports_attach_partition),
+    ("detach", OracleDialect.suggest_partition_detach, OracleDialect.supports_detach_partition),
+    ("exchange", OracleDialect.suggest_partition_exchange, OracleDialect.supports_exchange_partition),
+    ("truncate", OracleDialect.suggest_partition_truncate, OracleDialect.supports_truncate_partition),
+    ("split", OracleDialect.suggest_partition_split, OracleDialect.supports_split_partition),
+    ("merge", OracleDialect.suggest_partition_merge, OracleDialect.supports_merge_partition),
+    ("coalesce", OracleDialect.suggest_partition_coalesce, OracleDialect.supports_coalesce_partition),
+    ("move", OracleDialect.suggest_partition_move, OracleDialect.supports_move_partition),
+    ("analyze", OracleDialect.suggest_partition_analyze, OracleDialect.supports_analyze_partition),
+    ("check", OracleDialect.suggest_partition_check, OracleDialect.supports_check_partition),
+    ("optimize", OracleDialect.suggest_partition_optimize, OracleDialect.supports_optimize_partition),
+    ("rebuild", OracleDialect.suggest_partition_rebuild, OracleDialect.supports_rebuild_partition),
+    ("repair", OracleDialect.suggest_partition_repair, OracleDialect.supports_repair_partition),
+    ("retention", OracleDialect.suggest_partition_retention, None),
+    ("drop", OracleDialect.suggest_partition_drop, OracleDialect.supports_drop_partition),
     (
         "remove_partitioning",
-        "suggest_partition_remove_partitioning",
-        "supports_remove_partitioning",
+        OracleDialect.suggest_partition_remove_partitioning,
+        OracleDialect.supports_remove_partitioning,
     ),
-    ("table_drop", "suggest_partition_table_drop", None),
+    ("table_drop", OracleDialect.suggest_partition_table_drop, None),
 )
 
 #: Scratch DDL, kept as readable SQL because it is the fixture, not the subject.
@@ -124,8 +127,8 @@ class Step:
     """One operation asked against the live scratch table."""
 
     operation: str
-    method: str
-    probe: Optional[str]
+    method: Callable[..., Any]
+    probe: Optional[Callable[..., bool]]
     request: Any
     executable: bool = True
 
@@ -276,17 +279,17 @@ def _apply(backend, step: Step, answer: Any, summary: Summary) -> None:
 def _run(backend, dialect, steps: Iterable[Step], apply: bool) -> Summary:
     summary = Summary()
     for step in steps:
-        method = getattr(dialect, step.method, None)
+        method = step.method
         if method is None:
             summary.unimplemented += 1
-            print(f"\n[{step.operation}] {step.method} -> structurally absent")
+            print(f"\n[{step.operation}] <absent> -> structurally absent")
             continue
         capable = True
         if step.probe is not None:
-            probe = getattr(dialect, step.probe, None)
-            capable = bool(probe()) if probe is not None else False
-            print(f"\n[{step.operation}] probe {step.probe} -> {capable}")
-        answer = method(step.request)
+            probe = step.probe
+            capable = bool(probe(dialect))
+            print(f"\n[{step.operation}] probe {probe.__name__} -> {capable}")
+        answer = method(dialect, step.request)
         state = _print_answer(step, answer)
         if state == SuggestionValueState.VALUED.value:
             summary.valued += 1
@@ -320,7 +323,7 @@ def _print_table_answer(label: str, answer: Any, *, sequences: bool = False) -> 
     """Print one CREATE/DROP TABLE plan field by field."""
     print(f"\n  {label} -> {answer.status.value} / {answer.state.value}")
     print(f"    inline={answer.inline} transactional_ddl={answer.transactional_ddl}")
-    generated = getattr(answer, "generated_key", None)
+    generated = answer.generated_key if isinstance(answer, CreateTableSuggestion) else None
     if generated is not None:
         sequence = generated.sequence
         print(
@@ -336,7 +339,7 @@ def _print_table_answer(label: str, answer: Any, *, sequences: bool = False) -> 
             print("      alternatives: " + ", ".join(item.value for item in generated.alternatives))
         if generated.reason:
             print(f"      reason: {generated.reason}")
-    partition = getattr(answer, "partition", None)
+    partition = answer.partition if isinstance(answer, CreateTableSuggestion) else None
     if partition is not None:
         children = [step for step in answer.steps if step.role is TableStepRole.PARTITION_CHILD]
         print(
@@ -510,7 +513,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     backend.introspect_and_adapt()
     dialect = backend.dialect
     print(f"connected: {config.host}:{config.port} database={config.database}")
-    print(f"dialect: {dialect.name} version={getattr(dialect, 'version', None)}")
+    print(f"dialect: {dialect.name} version={dialect.version_or_none}")
     print(f"mode: {'apply' if args.apply else 'dry run'}")
     print(f"table partitioning: {dialect.supports_table_partitioning()}")
 

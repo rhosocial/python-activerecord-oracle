@@ -8,6 +8,7 @@ from ....suggestion import (
     ConstraintKind,
     CreateTableSuggestion,
     PartitionProperty,
+    PartitionRequest,
     SuggestionAnswerStatus,
     SuggestionValueState,
     TableStep,
@@ -133,10 +134,9 @@ class OracleCreateTableSuggestionMixin:
         """
         if partition is None:
             return None
-        build = getattr(self, "suggest_partition_build", None)
-        if build is None or not hasattr(partition, "strategy"):
+        if not isinstance(partition, PartitionRequest):
             return None
-        return build(partition)
+        return self.suggest_partition_build(partition)
 
     # -- generated key ---------------------------------------------------
 

@@ -17,12 +17,15 @@ value itself.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import fields, is_dataclass
 from datetime import date, datetime, time
 from decimal import Decimal
+from enum import Enum
 from typing import Any, List, Optional
 
 from rhosocial.activerecord.backend.suggestion import (
     PartitionStrategy,
+    PartitionSubpartition,
     SuggestionAnswerStatus,
     SuggestionValueState,
     partition_property_reports,
@@ -37,9 +40,11 @@ from ....expression.statements import (
 )
 from ..expression.query_parts.partition import (
     OraclePartitionMaxValue,
+    OraclePartitionValue,
     OracleSubpartitionClause,
     normalize_subpartition_strategy,
 )
+from ..partition.plan import OraclePartitionPlan, OraclePartitionSpec
 
 __all__ = [
     "OraclePartitionSuggestionBase",
@@ -69,27 +74,28 @@ _ALL_STRATEGIES = frozenset(
 
 
 def _get(plan: Any, name: str, default: Any = None) -> Any:
-    """Read one field from a mapping-shaped or attribute-shaped plan."""
+    """Read one declared field from a mapping-shaped or dataclass-shaped plan.
+
+    The name must be a field the plan declares: an unknown name is the
+    caller's typo, and answers the default rather than discovering an
+    attribute at run time.
+    """
     if plan is None:
         return default
     if isinstance(plan, Mapping):
         return plan.get(name, default)
-    return getattr(plan, name, default)
+    if is_dataclass(plan) and any(item.name == name for item in fields(plan)):
+        return plan.__dict__.get(name, default)
+    return default
 
 
 def _word(strategy: Any) -> str:
-    """Normalise a strategy clause (or a vocabulary member) to an upper-case word.
+    """Normalise a strategy (vocabulary member or plain word) to upper case.
 
-    A ``PartitionByClause`` carries the word in ``.word`` (core's clause nodes
-    expose it through ``.method``); core's ``PartitionStrategy`` member carries
-    it in ``.value``. Reading all three keeps the suggestion runtime speaking
-    one word whether the request holds a clause node or the enum member.
+    Core's ``PartitionStrategy`` member carries the word in ``.value``; a
+    caller may also pass the word itself.
     """
-    value = getattr(
-        strategy,
-        "word",
-        getattr(strategy, "method", getattr(strategy, "value", strategy)),
-    )
+    value = strategy.value if isinstance(strategy, Enum) else strategy
     return str(value).strip().upper()
 
 
@@ -140,17 +146,15 @@ def _bound_value(candidate: Any) -> Any:
     if isinstance(candidate, PartitionDefinitionExpression):
         less_than = candidate.less_than or ()
         return _bound_value(less_than[0]) if less_than else None
-    if getattr(candidate, "is_maxvalue", False):
-        return _MAXVALUE
-    less_than = getattr(candidate, "less_than", None)
-    if less_than:
-        return _bound_value(less_than[0])
-    range_end = getattr(candidate, "range_end", None)
-    if range_end is not None:
-        return _bound_value(range_end)
-    inner = getattr(candidate, "value", None)
-    if inner is not None and inner is not candidate:
-        return _bound_value(inner)
+    if isinstance(candidate, OraclePartitionSpec):
+        if candidate.is_maxvalue:
+            return _MAXVALUE
+        if candidate.range_end is not None:
+            return _bound_value(candidate.range_end)
+    if isinstance(candidate, OraclePartitionValue):
+        inner = candidate.value
+        if inner is not None and inner is not candidate:
+            return _bound_value(inner)
     return candidate
 
 
@@ -219,7 +223,7 @@ class OraclePartitionSuggestionBase:
         if target is None:
             nested = _get(plan, "plan")
             if nested is not None:
-                target = getattr(nested, "parent", None)
+                target = _get(nested, "parent")
         if isinstance(target, str) and target.strip():
             return Table(self, target, schema_name=_get(plan, "schema"))
         return None
@@ -263,11 +267,10 @@ class OraclePartitionSuggestionBase:
 
     def _suggestion_specs(self, plan: Any, through: Any = None) -> Optional[tuple]:
         candidate = _get(plan, "plan") or plan
-        iterator = getattr(candidate, "iter_specs", None)
-        if iterator is None:
+        if not isinstance(candidate, OraclePartitionPlan):
             return None
         try:
-            return tuple(iterator(through=through))
+            return tuple(candidate.iter_specs(through=through))
         except (TypeError, ValueError):
             return None
 
@@ -298,7 +301,7 @@ class OraclePartitionSuggestionBase:
         count / definition set) declines with ``None`` rather than raising:
         the caller then reports a request it could not fully honour.
         """
-        if not all(hasattr(typed, name) for name in ("strategy", "keys", "count", "definitions")):
+        if not isinstance(typed, PartitionSubpartition):
             return None
         try:
             strategy = normalize_subpartition_strategy(typed.strategy)

@@ -102,12 +102,10 @@ class OracleTypeDDLMixin(UserDefinedTypeMixin):
     _TYPE_PERSISTABLE_MIN_VERSION = (18, 0, 0)
 
     def _has_type_support(self) -> bool:
-        version = getattr(self, "_version", None)
-        return version is not None and tuple(version) >= self._TYPE_MIN_VERSION
+        return self.version_at_least(self._TYPE_MIN_VERSION)
 
     def supports_type_persistable(self) -> bool:
-        version = getattr(self, "_version", None)
-        return version is not None and tuple(version) >= self._TYPE_PERSISTABLE_MIN_VERSION
+        return self.version_at_least(self._TYPE_PERSISTABLE_MIN_VERSION)
 
     def _supports_type_if_exists(self) -> bool:
         """Whether this server accepts ``IF [NOT] EXISTS`` on TYPE DDL.

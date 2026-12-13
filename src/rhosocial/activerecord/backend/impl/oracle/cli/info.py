@@ -142,7 +142,7 @@ class _ReportOnlyBackend:
 
 def _offline_version(args: Any) -> Tuple[int, int, int]:
     """The version to describe without a server: the stated one, or the default."""
-    stated = getattr(args, "version", None)
+    stated = args.version
     return info_cli._parse_version(stated) if stated else OFFLINE_VERSION
 
 

@@ -1,6 +1,8 @@
 # src/rhosocial/activerecord/backend/impl/oracle/mixins/spatial.py
 from typing import Any, Dict, Tuple, Union
 
+from ..protocols.driver_values import SdoGeomToWkt
+
 
 class OracleSpatialMixin(object):
     """Oracle Spatial (SDO_GEOMETRY) dialect mixin.
@@ -53,7 +55,7 @@ class OracleSpatialMixin(object):
         """
         if expr is None:
             return "NULL", ()
-        if hasattr(expr, "sdo_geom_to_wkt"):
+        if isinstance(expr, SdoGeomToWkt):
             wkt = expr.sdo_geom_to_wkt()
             return f"MDSYS.SDO_GEOMETRY('{wkt}')", ()
         return str(expr), ()

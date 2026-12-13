@@ -39,7 +39,9 @@ from __future__ import annotations
 
 import json
 import math
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Type
+from collections.abc import Iterable
+from dataclasses import dataclass
+from typing import Any, Dict, List, Optional, Protocol, Sequence, Tuple, Type, runtime_checkable
 
 from rhosocial.activerecord.backend.adapters import (
     BitString,
@@ -63,31 +65,121 @@ from rhosocial.activerecord.backend.adapters import (
     VectorAdapterBase,
 )
 
+from .protocols.driver_values import Readable
 from .type_values.spatial import SDOPoint, SDOGeometry
 from .type_values.vector import OracleVector
 
 # --- Geometry --------------------------------------------------------------
 
 
-def _sdo_value(container: Any, upper: str, lower: str) -> Any:
-    """Read an SDO field from a dict or an object using either casing."""
+@dataclass(frozen=True)
+class _SdoFields:
+    """The five SDO_GEOMETRY members, whichever spelling carried them."""
+
+    gtype: Any
+    srid: Any
+    point: Any
+    elem_info: Any
+    ordinates: Any
+
+
+@runtime_checkable
+class _UpperSdo(Protocol):
+    """An SDO geometry object spelling its members upper case."""
+
+    SDO_GTYPE: Any
+    SDO_SRID: Any
+    SDO_POINT: Any
+    SDO_ELEM_INFO: Any
+    SDO_ORDINATES: Any
+
+
+@runtime_checkable
+class _LowerSdo(Protocol):
+    """An SDO geometry object spelling its members lower case."""
+
+    sdo_gtype: Any
+    sdo_srid: Any
+    sdo_point: Any
+    sdo_elem_info: Any
+    sdo_ordinates: Any
+
+
+@runtime_checkable
+class _UpperPoint(Protocol):
+    X: Any
+    Y: Any
+
+
+@runtime_checkable
+class _UpperPointZ(Protocol):
+    Z: Any
+
+
+@runtime_checkable
+class _LowerPoint(Protocol):
+    x: Any
+    y: Any
+
+
+@runtime_checkable
+class _LowerPointZ(Protocol):
+    z: Any
+
+
+def _sdo_fields(container: Any) -> _SdoFields:
+    """Read the SDO members from a dict or an object, by its declared casing."""
     if isinstance(container, dict):
-        if upper in container:
-            return container[upper]
-        return container.get(lower)
-    value = getattr(container, upper, None)
-    if value is None:
-        value = getattr(container, lower, None)
-    return value
+        return _SdoFields(
+            gtype=container["SDO_GTYPE"] if "SDO_GTYPE" in container else container.get("sdo_gtype"),
+            srid=container["SDO_SRID"] if "SDO_SRID" in container else container.get("sdo_srid"),
+            point=container["SDO_POINT"] if "SDO_POINT" in container else container.get("sdo_point"),
+            elem_info=(
+                container["SDO_ELEM_INFO"]
+                if "SDO_ELEM_INFO" in container
+                else container.get("sdo_elem_info")
+            ),
+            ordinates=(
+                container["SDO_ORDINATES"]
+                if "SDO_ORDINATES" in container
+                else container.get("sdo_ordinates")
+            ),
+        )
+    if isinstance(container, _UpperSdo):
+        return _SdoFields(
+            container.SDO_GTYPE,
+            container.SDO_SRID,
+            container.SDO_POINT,
+            container.SDO_ELEM_INFO,
+            container.SDO_ORDINATES,
+        )
+    if isinstance(container, _LowerSdo):
+        return _SdoFields(
+            container.sdo_gtype,
+            container.sdo_srid,
+            container.sdo_point,
+            container.sdo_elem_info,
+            container.sdo_ordinates,
+        )
+    return _SdoFields(None, None, None, None, None)
 
 
 def _sdo_point_coordinates(point: Any) -> Tuple[float, float, Optional[float]]:
     """Read ``(x, y, z)`` from ``SDOPoint`` or an oracledb SDO_POINT object."""
     if isinstance(point, SDOPoint):
         return point.x, point.y, point.z
-    x = _sdo_value(point, "X", "x")
-    y = _sdo_value(point, "Y", "y")
-    z = _sdo_value(point, "Z", "z")
+    if isinstance(point, dict):
+        x = point["X"] if "X" in point else point.get("x")
+        y = point["Y"] if "Y" in point else point.get("y")
+        z = point["Z"] if "Z" in point else point.get("z")
+    elif isinstance(point, _UpperPoint):
+        x, y = point.X, point.Y
+        z = point.Z if isinstance(point, _UpperPointZ) else None
+    elif isinstance(point, _LowerPoint):
+        x, y = point.x, point.y
+        z = point.z if isinstance(point, _LowerPointZ) else None
+    else:
+        x = y = z = None
     if x is None or y is None:
         raise ValueError("SDO_POINT does not carry X/Y coordinates")
     return x, y, z
@@ -280,20 +372,21 @@ def _looks_like_sdo(value: Any) -> bool:
         return True
     if isinstance(value, dict):
         return any(key in value for key in ("SDO_GTYPE", "sdo_gtype"))
-    return _sdo_value(value, "SDO_GTYPE", "sdo_gtype") is not None
+    return _sdo_fields(value).gtype is not None
 
 
 def _sdo_from_value(value: Any) -> SDOGeometry:
     """Normalize an :class:`SDOGeometry`, a dict, or an oracledb SDO object."""
     if isinstance(value, SDOGeometry):
         return value
-    sdo_point = _sdo_value(value, "SDO_POINT", "sdo_point")
+    fields = _sdo_fields(value)
+    sdo_point = fields.point
     return SDOGeometry(
-        sdo_gtype=int(_sdo_value(value, "SDO_GTYPE", "sdo_gtype")),
-        sdo_srid=_sdo_value(value, "SDO_SRID", "sdo_srid"),
+        sdo_gtype=int(fields.gtype),
+        sdo_srid=fields.srid,
         sdo_point=_to_sdo_point(sdo_point) if sdo_point is not None else None,
-        sdo_elem_info=list(_sdo_value(value, "SDO_ELEM_INFO", "sdo_elem_info") or []),
-        sdo_ordinates=list(_sdo_value(value, "SDO_ORDINATES", "sdo_ordinates") or []),
+        sdo_elem_info=list(fields.elem_info or []),
+        sdo_ordinates=list(fields.ordinates or []),
     )
 
 
@@ -476,7 +569,7 @@ class OracleNeutralVectorAdapter(VectorAdapterBase):
         # oracledb returns a native VECTOR column as ``array.array`` of floats
         # (and other drivers may return a memoryview or another sequence), so
         # any non-text iterable of components is accepted.
-        if isinstance(value, (list, tuple)) or hasattr(value, '__iter__'):
+        if isinstance(value, Iterable):
             return Vector.from_json_value(list(value))
         raise TypeError(
             "Oracle VECTOR must decode from text, a sequence, or OracleVector, got "
@@ -507,9 +600,8 @@ def _read_bytes(value: Any) -> bytes:
     """Return bytes from RAW/BLOB values, reading oracledb LOB wrappers."""
     if isinstance(value, (bytes, bytearray)):
         return bytes(value)
-    reader = getattr(value, "read", None)
-    if callable(reader):
-        data = reader()
+    if isinstance(value, Readable):
+        data = value.read()
         if isinstance(data, (bytes, bytearray)):
             return bytes(data)
     raise TypeError("expected RAW/BLOB bytes, got {}".format(type(value).__name__))
@@ -614,9 +706,8 @@ class OracleNeutralRangeAdapter(RangeAdapterBase):
             except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
                 raise ValueError("invalid range JSON bytes: {}".format(exc)) from exc
         else:
-            reader = getattr(value, "read", None)
-            if callable(reader):
-                return self._decode(reader(), target_type, options)
+            if isinstance(value, Readable):
+                return self._decode(value.read(), target_type, options)
             if not isinstance(value, (dict, list)):
                 raise TypeError(
                     "Oracle range/multirange must decode from JSON text or a "

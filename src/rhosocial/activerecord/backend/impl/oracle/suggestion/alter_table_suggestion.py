@@ -21,7 +21,7 @@ outright with the migration route named.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import Any, Protocol, TYPE_CHECKING, runtime_checkable
 
 from ....expression.objects import Index, Sequence, Table
 from ....suggestion import (
@@ -46,6 +46,27 @@ if TYPE_CHECKING:  # pragma: no cover
     from ....suggestion import AlterTableRequest
 
 __all__ = ["OracleAlterTableSuggestionMixin"]
+
+
+@runtime_checkable
+class _ConstraintsHolder(Protocol):
+    """A declaration that lists its column constraints."""
+
+    constraints: Any
+
+
+@runtime_checkable
+class _BranchCarrier(Protocol):
+    """A constraint wrapper that carries the concrete branch."""
+
+    branch: Any
+
+
+@runtime_checkable
+class _Valued(Protocol):
+    """A value that carries its payload as ``value``."""
+
+    value: Any
 
 
 class OracleAlterTableSuggestionMixin:
@@ -211,14 +232,24 @@ class OracleAlterTableSuggestionMixin:
                     )
 
                 old_not_null = False
-                for constraint in getattr(old_declaration, "constraints", ()) or ():
-                    branch = getattr(constraint, "branch", constraint)
+                old_constraints = (
+                    old_declaration.constraints
+                    if isinstance(old_declaration, _ConstraintsHolder)
+                    else ()
+                )
+                for constraint in old_constraints or ():
+                    branch = constraint.branch if isinstance(constraint, _BranchCarrier) else constraint
                     if isinstance(branch, ColumnNotNullConstraint):
                         old_not_null = True
                         break
                 new_not_null = False
-                for constraint in getattr(new_declaration, "constraints", ()) or ():
-                    branch = getattr(constraint, "branch", constraint)
+                new_constraints = (
+                    new_declaration.constraints
+                    if isinstance(new_declaration, _ConstraintsHolder)
+                    else ()
+                )
+                for constraint in new_constraints or ():
+                    branch = constraint.branch if isinstance(constraint, _BranchCarrier) else constraint
                     if isinstance(branch, ColumnNotNullConstraint):
                         new_not_null = True
                         break
@@ -242,16 +273,16 @@ class OracleAlterTableSuggestionMixin:
 
                 old_has_default = False
                 old_default = None
-                for constraint in getattr(old_declaration, "constraints", ()) or ():
-                    branch = getattr(constraint, "branch", constraint)
+                for constraint in old_constraints or ():
+                    branch = constraint.branch if isinstance(constraint, _BranchCarrier) else constraint
                     if isinstance(branch, ColumnDefaultConstraint):
                         old_has_default = True
                         old_default = branch.value
                         break
                 new_has_default = False
                 new_default = None
-                for constraint in getattr(new_declaration, "constraints", ()) or ():
-                    branch = getattr(constraint, "branch", constraint)
+                for constraint in new_constraints or ():
+                    branch = constraint.branch if isinstance(constraint, _BranchCarrier) else constraint
                     if isinstance(branch, ColumnDefaultConstraint):
                         new_has_default = True
                         new_default = branch.value
@@ -261,8 +292,8 @@ class OracleAlterTableSuggestionMixin:
                     same = old_default == new_default
                     if (
                         not same
-                        and hasattr(old_default, "value")
-                        and hasattr(new_default, "value")
+                        and isinstance(old_default, _Valued)
+                        and isinstance(new_default, _Valued)
                     ):
                         same = old_default.value == new_default.value
                     default_changed = not same

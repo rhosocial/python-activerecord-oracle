@@ -30,8 +30,8 @@ class OracleShowMixin:
     def _create_show_functionality(self) -> "OracleShowFunctionality":
         from .functionality import OracleShowFunctionality
 
-        version = getattr(self, "_version", None)
-        if version is None and hasattr(self, "get_server_version"):
+        version = self._version
+        if version is None:
             try:
                 version = self.get_server_version()
             except Exception:
@@ -56,9 +56,7 @@ class AsyncOracleShowMixin:
     def _create_show_functionality(self) -> "AsyncOracleShowFunctionality":
         from .functionality import AsyncOracleShowFunctionality
 
-        version = getattr(self, "_version", None)
-        if version is None and hasattr(self, "_version"):
-            version = self._version
+        version = self._version
         return AsyncOracleShowFunctionality(self, version)
 
 

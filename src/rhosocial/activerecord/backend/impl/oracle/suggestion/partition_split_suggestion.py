@@ -39,7 +39,7 @@ class OraclePartitionSplitSuggestionMixin(OraclePartitionSuggestionBase):
                 honoured=honoured,
                 reasons={PartitionProperty.TARGET: "SPLIT PARTITION requires two target definitions"},
             )
-        bounds = getattr(into[0], "less_than", None) or getattr(into[0], "in_values", None)
+        bounds = into[0].less_than or into[0].in_values
         if not bounds:
             return _refused(
                 request,

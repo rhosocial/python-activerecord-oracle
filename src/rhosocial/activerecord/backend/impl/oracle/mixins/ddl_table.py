@@ -12,11 +12,18 @@ and clause formatters, and the ``DROP TABLE`` formatter with its
 ``IF EXISTS`` / ``CASCADE CONSTRAINTS`` / ``PURGE`` switches.
 """
 
-from typing import Any, List, Tuple, TYPE_CHECKING
+from typing import Any, List, Optional, Protocol, Tuple, TYPE_CHECKING, runtime_checkable
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
 from .if_exists import supports_statement_if_exists
+
+
+@runtime_checkable
+class _TablespaceCarrier(Protocol):
+    """A table-options object that declares a storage tablespace."""
+
+    tablespace: Optional[str]
 
 if TYPE_CHECKING:  # pragma: no cover
     from rhosocial.activerecord.backend.expression.statements import (
@@ -150,6 +157,7 @@ class OracleTableMixin(object):
                 the native capability in a shape the fallback cannot express.
         """
         from rhosocial.activerecord.backend.expression.objects import Table
+        from rhosocial.activerecord.backend.expression.statements import CreateTableOptions
 
         if not isinstance(expr.table, Table):
             raise TypeError(
@@ -157,7 +165,7 @@ class OracleTableMixin(object):
             )
 
         table_options = expr.table_options
-        if getattr(table_options, "comment", None):
+        if isinstance(table_options, CreateTableOptions) and table_options.comment:
             # Oracle annotates comments through the standalone COMMENT ON
             # statement (no inline table option); a comment on the table
             # options is never silently dropped.
@@ -213,8 +221,8 @@ class OracleTableMixin(object):
         tablespace = expr.tablespace
         if not tablespace:
             to = expr.table_options
-            if to is not None:
-                tablespace = getattr(to, "tablespace", None)
+            if isinstance(to, _TablespaceCarrier):
+                tablespace = to.tablespace
         if tablespace:
             parts.append(f"TABLESPACE {self.format_identifier(tablespace)}")
 

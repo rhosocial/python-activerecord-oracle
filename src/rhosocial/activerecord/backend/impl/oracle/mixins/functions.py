@@ -183,12 +183,23 @@ class OracleFunctionFormatMixin:
             )
         cls_name, kwargs = type_spec
         from rhosocial.activerecord.backend.expression import types as _types
+        from ..expression import types as _oracle_types
 
-        cls = getattr(_types, cls_name, None)
+        returning_classes = {
+            "VarCharType": _types.VarCharType,
+            "TextType": _types.TextType,
+            "DecimalType": _types.DecimalType,
+            "DateType": _types.DateType,
+            "TimestampType": _types.TimestampType,
+            "BooleanType": _types.BooleanType,
+            "FloatType": _types.FloatType,
+            "OracleBinaryFloatType": _oracle_types.OracleBinaryFloatType,
+            "OracleBinaryDoubleType": _oracle_types.OracleBinaryDoubleType,
+            "IntegerType": _types.IntegerType,
+        }
+        cls = returning_classes.get(cls_name)
         if cls is None:
-            from ..expression import types as _oracle_types
-
-            cls = getattr(_oracle_types, cls_name)
+            raise TypeError(f"Unsupported Oracle RETURNING type class: {cls_name}")
         if spec.precision:
             if cls_name == "VarCharType":
                 kwargs = {"length": int(spec.precision)}

@@ -6,6 +6,7 @@ from __future__ import annotations
 from ....expression.objects import Sequence, Table
 from ....expression.statements import DropSequenceStatement, DropTableStatement
 from ....suggestion import (
+    DropTableRequest,
     DropTableSuggestion,
     PartitionProperty,
     SuggestionAnswerStatus,
@@ -40,12 +41,13 @@ class OracleDropTableSuggestionMixin:
 
     def suggest_drop_table(self, request) -> DropTableSuggestion:
         # The partition table-drop adapter reuses this method with a
-        # PartitionRequest, so every fact beyond ``table`` is read defensively.
+        # PartitionRequest, which carries none of the drop-time facts.
         table = request.table
-        if_exists = getattr(request, "if_exists", False)
-        cascade = getattr(request, "cascade", False)
-        restrict = getattr(request, "restrict", False)
-        purge = getattr(request, "purge", False)
+        is_drop = isinstance(request, DropTableRequest)
+        if_exists = request.if_exists if is_drop else False
+        cascade = request.cascade if is_drop else False
+        restrict = request.restrict if is_drop else False
+        purge = request.purge if is_drop else False
         statement = (
             DropTableStatement(
                 self,
@@ -74,14 +76,16 @@ class OracleDropTableSuggestionMixin:
             },
         )
         transactional = dialect_transactional_ddl(self)
-        owned_sequences = tuple(getattr(request, "owned_sequences", ()) or ())
-        external_sequences = tuple(getattr(request, "external_sequences", ()) or ())
+        owned_sequences = tuple(request.owned_sequences or ()) if is_drop else ()
+        external_sequences = tuple(request.external_sequences or ()) if is_drop else ()
         dispositions = (
             sequence_dispositions(self, owned_sequences, external_sequences) if supported else ()
         )
         steps = ()
         if supported and has_plan_facts(request):
-            dependent = tuple(getattr(request, "inbound_foreign_keys", ()) or ())
+            dependent = (
+                tuple(request.inbound_foreign_keys or ()) if is_drop else ()
+            )
             sequences = tuple(
                 (name, DropSequenceStatement(self, Sequence(self, name)))
                 for name in external_sequences

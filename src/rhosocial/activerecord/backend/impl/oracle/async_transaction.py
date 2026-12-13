@@ -2,6 +2,7 @@
 """Oracle asynchronous transaction manager implementation."""
 import logging
 
+from rhosocial.activerecord.backend.base import AsyncStorageBackend
 from rhosocial.activerecord.backend.errors import TransactionError
 from rhosocial.activerecord.backend.transaction import (
     IsolationLevel,
@@ -34,14 +35,18 @@ class AsyncOracleTransactionManager(OracleTransactionMixin, AsyncTransactionMana
         the backend on every use.
         """
         super().__init__(connection, logger)
-        self._connection = getattr(connection, "_connection", connection)
+        self._connection = (
+            connection._connection
+            if isinstance(connection, AsyncStorageBackend)
+            else connection
+        )
         self._isolation_level = IsolationLevel.READ_COMMITTED
         self._state = TransactionState.INACTIVE
 
     def _current_connection(self):
         """The backend's current connection, or the one given directly."""
         backend = self._backend
-        if hasattr(backend, "_connection"):
+        if isinstance(backend, AsyncStorageBackend):
             return backend._connection
         return self._connection
 

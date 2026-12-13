@@ -34,6 +34,7 @@ from rhosocial.activerecord.backend.base.execution_logging import (
     log_execution_summary,
 )
 from rhosocial.activerecord.backend.base.operations import execution_log_context
+from rhosocial.activerecord.backend.expression import bases
 from rhosocial.activerecord.backend.introspection.backend_mixin import IntrospectorBackendMixin
 from rhosocial.activerecord.logging.redaction import unwrap_sensitive
 from ..config import OracleConnectionConfig
@@ -41,6 +42,7 @@ from ..dialect import OracleDialect
 from ..error_mapping import map_oracle_error
 from ..async_transaction import AsyncOracleTransactionManager
 from ..mixins import OracleBackendMixin
+from ..protocols.driver_values import Readable
 from ..version import (
     VERSION_FULL_QUERY,
     VERSION_QUERY,
@@ -109,6 +111,8 @@ class AsyncOracleBackend(OracleBackendMixin, IntrospectorBackendMixin, AsyncStor
             ru_version if ru_version is not None else ru_from_version_full(self._version_full)
         )
         self._current_column_types = None
+        self._current_returning_table: Optional[str] = None
+        self._oracle_data_type_cache: dict = {}
         self._dialect = None
         self._transaction_manager = AsyncOracleTransactionManager(self, self.logger)
         # Serialises connect/disconnect/reconnect/ping across tasks. Created
@@ -159,20 +163,24 @@ class AsyncOracleBackend(OracleBackendMixin, IntrospectorBackendMixin, AsyncStor
         """Introspect backend and adapt to actual server capabilities."""
         if not self._connection:
             await self.connect()
-        previous_version = getattr(self, "_version", None)
-        previous_version_full = getattr(self, "_version_full", None)
-        previous_ru_version = getattr(self, "_ru_version", None)
-        previous_dialect = getattr(self, "_dialect", None)
+        previous_version = self._version
+        previous_version_full = self._version_full
+        previous_ru_version = self._ru_version
+        previous_dialect = self._dialect
         actual_version = await self.get_server_version()
-        actual_version_full = getattr(self, "_version_full", None)
+        actual_version_full = self._version_full
         if actual_version_full is None:
             actual_version_full = await self.get_server_version_full()
-        actual_ru_version = getattr(self, "_ru_version", None)
+        actual_ru_version = self._ru_version
         if actual_ru_version is None and actual_version_full is not None:
             actual_ru_version = ru_from_version_full(actual_version_full)
-        dialect_version = getattr(previous_dialect, "_version", None)
-        dialect_version_full = getattr(previous_dialect, "version_full", None)
-        dialect_ru_version = getattr(previous_dialect, "ru_version", None)
+        dialect_version = previous_dialect._version if previous_dialect is not None else None
+        dialect_version_full = (
+            previous_dialect.version_full if previous_dialect is not None else None
+        )
+        dialect_ru_version = (
+            previous_dialect.ru_version if previous_dialect is not None else None
+        )
         if (
             previous_version != actual_version
             or previous_version_full != actual_version_full
@@ -255,21 +263,22 @@ class AsyncOracleBackend(OracleBackendMixin, IntrospectorBackendMixin, AsyncStor
                 except Exception as e:
                     self.log(logging.WARNING, f"Error closing previous connection: {e}")
 
-            dsn = self.config.get_dsn() if hasattr(self.config, 'get_dsn') else None
+            config = self.config
+            dsn = config.get_dsn() if isinstance(config, OracleConnectionConfig) else None
             if not dsn:
-                dsn = f"{self.config.host}:{self.config.port}/{self.config.database}"
+                dsn = f"{config.host}:{config.port}/{config.database}"
 
             conn_params = {
-                'user': self.config.username,
-                'password': self.config.password,
+                'user': config.username,
+                'password': config.password,
                 'dsn': dsn,
             }
 
             # Add optional parameters (note: oracledb 3.0+ thin mode doesn't support encoding)
-            if hasattr(self.config, 'edition') and self.config.edition:
-                conn_params['edition'] = self.config.edition
-            if hasattr(self.config, 'stmtcachesize'):
-                conn_params['stmtcachesize'] = self.config.stmtcachesize
+            if isinstance(config, OracleConnectionConfig):
+                if config.edition:
+                    conn_params['edition'] = config.edition
+                conn_params['stmtcachesize'] = config.stmtcachesize
 
             # Add TLS parameters (protocol, wallet, ssl_context, ...)
             conn_params.update(self.config.get_ssl_connection_params())
@@ -497,7 +506,8 @@ class AsyncOracleBackend(OracleBackendMixin, IntrospectorBackendMixin, AsyncStor
         datetime_keys = [
             key
             for key, value in data.items()
-            if isinstance(value, datetime.datetime) and not hasattr(value, "to_sql")
+            if isinstance(value, datetime.datetime)
+            and not isinstance(value, bases.BaseExpression)
         ]
         if not datetime_keys:
             return data
@@ -521,11 +531,11 @@ class AsyncOracleBackend(OracleBackendMixin, IntrospectorBackendMixin, AsyncStor
         final_results = []
         adapters = column_adapters or {}
         mapping = column_mapping or {}
-        col_types = getattr(self, '_current_column_types', None)
+        col_types = self._current_column_types
         for row in rows:
             row_dict = dict(zip(column_names, row))
             for col_name, value in list(row_dict.items()):
-                if hasattr(value, 'read'):
+                if isinstance(value, Readable):
                     value = await value.read()
                 row_dict[col_name] = value
             # Oracle CHAR/NCHAR pads values with spaces. Strip trailing spaces.
@@ -1517,7 +1527,7 @@ class AsyncOracleBackend(OracleBackendMixin, IntrospectorBackendMixin, AsyncStor
         matching ``oracledb.DB_TYPE_*``.  Falls back to VARCHAR for unknown
         columns.
         """
-        table_name = getattr(self, "_current_returning_table", None)
+        table_name = self._current_returning_table
         data_type = await self._lookup_oracle_data_type_async(table_name, column_name) if table_name else None
         if data_type:
             if "NUMBER" in data_type and "VARCHAR" not in data_type:
@@ -1544,11 +1554,7 @@ class AsyncOracleBackend(OracleBackendMixin, IntrospectorBackendMixin, AsyncStor
 
     async def _lookup_oracle_data_type_async(self, table_name: str, column_name: str) -> Optional[str]:
         """Async version of :meth:`OracleBackend._lookup_oracle_data_type`."""
-        cache_attr = "_oracle_data_type_cache"
-        cache = getattr(self, cache_attr, None)
-        if cache is None:
-            cache = {}
-            setattr(self, cache_attr, cache)
+        cache = self._oracle_data_type_cache
         key = self._returning_lookup_key(table_name, column_name)
         if key in cache:
             return cache[key]

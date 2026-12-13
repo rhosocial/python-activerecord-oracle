@@ -32,12 +32,12 @@ class OracleCollationMixin:
                 self.name, f"schema-qualified COLLATE ({expr.schema})"
             )
         validate_oracle_collation_name(
-            expr.collation_name, getattr(self, "version", None)
+            expr.collation_name, self.version_or_none
         )
         return True
 
     def format_collation_name(self, expr: "CollateFunction") -> str:
         """Spell the validated Oracle collation name."""
         return validate_oracle_collation_name(
-            expr.collation_name, getattr(self, "version", None)
+            expr.collation_name, self.version_or_none
         )

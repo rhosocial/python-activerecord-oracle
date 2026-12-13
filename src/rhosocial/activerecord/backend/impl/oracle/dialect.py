@@ -527,9 +527,9 @@ class OracleDialect(
         contexts. This is the same fix SQL Server applies in T-SQL.
         """
         subquery_sql, subquery_params = expr.subquery.to_sql()
-        negation = "NOT " if getattr(expr, "is_not", False) else ""
+        negation = "NOT " if expr.is_not else ""
         exists_clause = f"{negation}EXISTS {subquery_sql}"
-        if getattr(expr, "alias", None):
+        if expr.alias:
             exists_clause = f"CASE WHEN {exists_clause} THEN 1 ELSE 0 END"
         return self._with_predicate_alias(exists_clause, expr), subquery_params
 

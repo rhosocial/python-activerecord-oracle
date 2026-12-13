@@ -709,8 +709,7 @@ class OracleTypeSupportMixin(OracleSubstituteTypeSuggestionMixin, DataTypeMixin)
         pins the agreement per server so it cannot go back to being inert.
         """
         self._check_spelling(expr, BooleanType)
-        version = getattr(self, "_version", None)
-        if version is not None and version >= _ORACLE_BOOLEAN_TYPE_MIN_VERSION:
+        if self.version_at_least(_ORACLE_BOOLEAN_TYPE_MIN_VERSION):
             return "BOOLEAN", ()
         return "NUMBER(1)", ()
 
@@ -877,8 +876,7 @@ class OracleTypeSupportMixin(OracleSubstituteTypeSuggestionMixin, DataTypeMixin)
         the word; the tablespace is the model author's, and this backend cannot
         read which one a model is created in.
         """
-        version = getattr(self, "_version", None)
-        if version is not None and version >= _ORACLE_JSON_TYPE_MIN_VERSION:
+        if self.version_at_least(_ORACLE_JSON_TYPE_MIN_VERSION):
             return "JSON", ()
         return "VARCHAR2(4000)", ()
 
@@ -1185,8 +1183,7 @@ class OracleTypeSupportMixin(OracleSubstituteTypeSuggestionMixin, DataTypeMixin)
         it is not for ``json`` — a *binary* document has no stated ceiling, and
         4000 would be an invented one.
         """
-        version = getattr(self, "_version", None)
-        if version is not None and version >= _ORACLE_JSON_TYPE_MIN_VERSION:
+        if self.version_at_least(_ORACLE_JSON_TYPE_MIN_VERSION):
             return "JSON", ()
         return "CLOB", ()
 

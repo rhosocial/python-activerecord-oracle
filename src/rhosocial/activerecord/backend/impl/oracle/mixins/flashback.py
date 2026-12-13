@@ -4,6 +4,7 @@
 from typing import Tuple, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+from rhosocial.activerecord.backend.expression import bases
 
 if TYPE_CHECKING:  # pragma: no cover
     from ..expression.statements.flashback import (
@@ -42,7 +43,7 @@ class OracleFlashbackMixin:
         values (typically strings such as ``SYSTIMESTAMP - INTERVAL '1' DAY``)
         are treated as raw SQL fragments.
         """
-        if hasattr(expr, "to_sql"):
+        if isinstance(expr, bases.BaseExpression):
             return expr.to_sql()
         return str(expr), ()
 

@@ -26,7 +26,7 @@ Design principle: Sync and Async are separate and cannot coexist.
 
 import copy
 from dataclasses import replace
-from typing import TYPE_CHECKING, Any, Dict, FrozenSet, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, FrozenSet, List, Optional, Protocol, Tuple, runtime_checkable
 
 if TYPE_CHECKING:  # pragma: no cover
     from ..expression.introspection import (
@@ -246,6 +246,27 @@ _CHARACTER_TYPES = frozenset(
 _NUMERIC_TYPES = frozenset({"NUMBER", "FLOAT"})
 
 
+@runtime_checkable
+class _ConfigHolder(Protocol):
+    """A backend-shaped object that carries a connection config."""
+
+    config: Any
+
+
+@runtime_checkable
+class _UsernameHolder(Protocol):
+    """A config-shaped object that names the connected user."""
+
+    username: Optional[str]
+
+
+@runtime_checkable
+class _VersionHolder(Protocol):
+    """A backend-shaped object that records the measured server version."""
+
+    _version: Optional[Tuple[int, ...]]
+
+
 class OracleIntrospectorMixin(IntrospectorMixin):
     """Mixin providing shared Oracle-specific introspection logic.
 
@@ -295,8 +316,12 @@ class OracleIntrospectorMixin(IntrospectorMixin):
     @property
     def default_schema(self) -> str:
         """Return the Oracle schema (owner) from the backend config."""
-        if hasattr(self._backend, 'config') and hasattr(self._backend.config, 'username'):
-            return self._backend.config.username.upper() if self._backend.config.username else ""
+        backend = self._backend
+        if isinstance(backend, _ConfigHolder) and isinstance(
+            backend.config, _UsernameHolder
+        ):
+            username = backend.config.username
+            return username.upper() if username else ""
         return ""
 
     def _normalise_owner(self, owner: Optional[str]) -> str:
@@ -328,7 +353,8 @@ class OracleIntrospectorMixin(IntrospectorMixin):
         one, and it used to report ``(19, 0, 0)`` in both cases — a version
         nobody measured, which every version gate then compared against.
         """
-        return getattr(self._backend, '_version', None)
+        backend = self._backend
+        return backend._version if isinstance(backend, _VersionHolder) else None
 
     def _refuse_item_kind(self, kind: ItemKind, reason: str) -> None:
         """Refuse an ``ItemKind`` this introspector cannot answer.

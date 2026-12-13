@@ -19,7 +19,7 @@ carrying a clause the probes reject stay declined rather than guessed.
 
 from __future__ import annotations
 
-from typing import Any, List, Optional, Tuple
+from typing import Any, List, Optional, Protocol, Tuple, runtime_checkable
 
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.statements import (
@@ -42,6 +42,13 @@ from rhosocial.activerecord.backend.suggestion.definitions.change_plan import (
 from ._change_common import answer, projection_name, projection_params, refuse
 
 __all__ = ["OracleTableConstraintChangeSuggestionMixin"]
+
+
+@runtime_checkable
+class _ColumnsHolder(Protocol):
+    """A constraint branch that declares its column list."""
+
+    columns: Any
 
 # The point fields this answer reads: the table and the live declarations on
 # both sides. A frozen-only point leaves the latter empty, which is itself a
@@ -94,14 +101,14 @@ def _declaration_key(declaration: Any) -> Tuple[Any, ...]:
         return ("repr", repr(declaration))
     branch = declaration.branch
     parts: List[Any] = [type(branch).__name__, declaration.name]
-    columns = getattr(branch, "columns", None)
+    columns = branch.columns if isinstance(branch, _ColumnsHolder) else None
     if isinstance(columns, (list, tuple)):
         parts.append(tuple(str(column) for column in columns))
     if isinstance(branch, TableForeignKeyConstraint):
         referenced, referenced_columns = branch.references
         parts.append(
             (
-                getattr(referenced, "name", None),
+                referenced.name if isinstance(referenced, Table) else None,
                 tuple(str(column) for column in (referenced_columns or ())),
             )
         )
@@ -131,7 +138,7 @@ class OracleTableConstraintChangeSuggestionMixin:
         VALID``, ``ENFORCED``, FK ``MATCH`` / ``ON UPDATE`` and the three
         unspellable ``ON DELETE`` actions -- are declined by the same probes.
         """
-        branch = getattr(declaration, "branch", None)
+        branch = declaration.branch
         if isinstance(branch, TablePrimaryKeyConstraint):
             supported = self.supports_primary_key_constraint()
         elif isinstance(branch, TableUniqueConstraint):
@@ -180,13 +187,13 @@ class OracleTableConstraintChangeSuggestionMixin:
             delete = _action_word(branch.on_delete)
             if delete not in ("", "NO ACTION"):
                 probes = {
-                    "CASCADE": "supports_fk_referential_action_cascade",
-                    "SET NULL": "supports_fk_referential_action_set_null",
-                    "RESTRICT": "supports_fk_referential_action_restrict",
-                    "SET DEFAULT": "supports_fk_referential_action_set_default",
+                    "CASCADE": lambda: self.supports_fk_referential_action_cascade(),
+                    "SET NULL": lambda: self.supports_fk_referential_action_set_null(),
+                    "RESTRICT": lambda: self.supports_fk_referential_action_restrict(),
+                    "SET DEFAULT": lambda: self.supports_fk_referential_action_set_default(),
                 }
                 probe = probes.get(delete)
-                if probe is None or not getattr(self, probe)():
+                if probe is None or not probe():
                     return False
         return True
 
@@ -239,8 +246,8 @@ class OracleTableConstraintChangeSuggestionMixin:
         gone. Drops precede adds, one statement per action; if any add cannot be
         spelled, the whole point is declined rather than partially applied.
         """
-        old_decls = tuple(getattr(point, "old_constraint_declarations", ()) or ())
-        new_decls = tuple(getattr(point, "new_constraint_declarations", ()) or ())
+        old_decls = tuple(point.old_constraint_declarations or ())
+        new_decls = tuple(point.new_constraint_declarations or ())
 
         if old_decls or new_decls:
             old_keys = tuple(_declaration_key(item) for item in old_decls)
@@ -270,7 +277,10 @@ class OracleTableConstraintChangeSuggestionMixin:
                 )
             operations: List[Any] = []
             if removed:
-                drop_names: List[Optional[str]] = [getattr(item, "name", None) for item in removed]
+                drop_names: List[Optional[str]] = [
+                    item.name if isinstance(item, TableConstraint) else None
+                    for item in removed
+                ]
                 dropped = self._drop_chain(point, drop_names)
                 if dropped.operations is False:
                     return dropped

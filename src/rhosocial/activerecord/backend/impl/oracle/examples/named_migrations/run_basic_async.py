@@ -52,7 +52,7 @@ async def _table_exists(backend: AsyncOracleBackend, table_name: str) -> bool:
         (table_name.upper(),),
         options=ExecutionOptions(stmt_type=StatementType.DQL),
     )
-    return bool(getattr(result, "data", None))
+    return bool(result.data)
 
 
 async def main() -> None:

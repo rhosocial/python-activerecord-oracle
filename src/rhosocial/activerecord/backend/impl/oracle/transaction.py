@@ -2,6 +2,7 @@
 """Oracle synchronous transaction manager implementation."""
 import logging
 
+from rhosocial.activerecord.backend.base import StorageBackend
 from rhosocial.activerecord.backend.errors import TransactionError
 from rhosocial.activerecord.backend.transaction import (
     IsolationLevel,
@@ -25,7 +26,8 @@ class OracleTransactionManager(OracleTransactionMixin, TransactionManager):
 
     def _ensure_connection_ready(self):
         """Ensure connection is ready for transaction operations."""
-        connection = self._backend._connection if hasattr(self._backend, '_connection') else None
+        backend = self._backend
+        connection = backend._connection if isinstance(backend, StorageBackend) else None
         if not connection:
             error_msg = "No valid connection for transaction"
             self.log(logging.DEBUG, f"{error_msg} (will re-raise)")

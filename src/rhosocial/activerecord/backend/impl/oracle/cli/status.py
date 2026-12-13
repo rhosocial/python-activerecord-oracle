@@ -17,6 +17,7 @@ from rhosocial.activerecord.backend.impl.oracle.backend import OracleBackend
 from rhosocial.activerecord.backend.impl.oracle.backend.async_backend import AsyncOracleBackend
 from rhosocial.activerecord.backend.errors import ConnectionError, QueryError
 
+from ._protocols import ModelDump, TablespaceLister
 from .connection import add_connection_args, resolve_connection_config_from_args
 from .output import OUTPUT_CHOICES, create_provider, RICH_AVAILABLE
 
@@ -95,7 +96,7 @@ def _serialize_for_output(obj: Any) -> Any:
     """Serialize object for JSON output, handling non-serializable types."""
     if obj is None:
         return None
-    if hasattr(obj, 'model_dump'):
+    if isinstance(obj, ModelDump):
         try:
             result = obj.model_dump(mode='json')
             return _serialize_for_output(result)
@@ -164,7 +165,11 @@ def _handle_status_sync(args, backend: OracleBackend, provider):
             data = _serialize_for_output(storage_info)
             provider.display_results([data], title="Storage")
         elif status_type == "tablespaces":
-            tablespaces = status_introspector.list_tablespaces() if hasattr(status_introspector, 'list_tablespaces') else []
+            tablespaces = (
+                status_introspector.list_tablespaces()
+                if isinstance(status_introspector, TablespaceLister)
+                else []
+            )
             data = _serialize_for_output(tablespaces)
             provider.display_results(data, title="Tablespaces")
         elif status_type == "users":
@@ -224,7 +229,11 @@ async def _handle_status_async(args, backend: AsyncOracleBackend, provider):
             data = _serialize_for_output(storage_info)
             provider.display_results([data], title="Storage")
         elif status_type == "tablespaces":
-            tablespaces = await status_introspector.list_tablespaces() if hasattr(status_introspector, 'list_tablespaces') else []
+            tablespaces = (
+                await status_introspector.list_tablespaces()
+                if isinstance(status_introspector, TablespaceLister)
+                else []
+            )
             data = _serialize_for_output(tablespaces)
             provider.display_results(data, title="Tablespaces")
         elif status_type == "users":
@@ -257,12 +266,10 @@ def _display_status_rich(status: Any, verbose: int = 0):
 
     console.print("\n[bold cyan]Oracle Server Status[/bold cyan]\n")
 
-    if hasattr(status, 'server_version'):
-        console.print(f"[bold]Version:[/bold] {status.server_version}")
-    if hasattr(status, 'server_vendor'):
-        console.print(f"[bold]Vendor:[/bold] {status.server_vendor}")
+    console.print(f"[bold]Version:[/bold] {status.server_version}")
+    console.print(f"[bold]Vendor:[/bold] {status.server_vendor}")
 
-    if hasattr(status, 'session') and status.session:
+    if status.session:
         session = status.session
         console.print()
         console.print("[bold green]Session[/bold green]")

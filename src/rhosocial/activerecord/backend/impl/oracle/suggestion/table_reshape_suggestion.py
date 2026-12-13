@@ -34,7 +34,7 @@ rather than leave a dependent object dangling.
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import List
+from typing import Any, List, Protocol, runtime_checkable
 
 from ....expression import BaseExpression
 from ....expression.objects import Table
@@ -70,6 +70,20 @@ from ....suggestion import (
 from ..expression.operators.partition_lifecycle import OracleExchangePartitionStatement
 
 __all__ = ["OracleTableReshapeSuggestionMixin"]
+
+
+@runtime_checkable
+class _Named(Protocol):
+    """A value that carries a ``name``."""
+
+    name: Any
+
+
+@runtime_checkable
+class _PartitionNamed(Protocol):
+    """A value that carries a ``partition_name``."""
+
+    partition_name: Any
 
 
 class OracleTableReshapeSuggestionMixin:
@@ -135,15 +149,16 @@ class OracleTableReshapeSuggestionMixin:
                 reason="staging, backup and the old table must all have distinct names",
                 alternatives=(ChangePointFallback.SUPPLY_FIELD,),
             )
+        schema_name = table.schema_name if isinstance(table, Table) else None
         backup = Table(
             self,
             request.backup_name,
-            schema_name=getattr(table, "schema_name", None),
+            schema_name=schema_name,
         )
         staging = Table(
             self,
             request.staging_name,
-            schema_name=getattr(table, "schema_name", None),
+            schema_name=schema_name,
         )
         to_backup = AlterTableStatement(
             self,
@@ -157,7 +172,7 @@ class OracleTableReshapeSuggestionMixin:
         )
         back_to_staging = AlterTableStatement(
             self,
-            Table(self, table.name, schema_name=getattr(table, "schema_name", None)),
+            Table(self, table.name, schema_name=schema_name),
             RenameTableAction(self, table.name, request.staging_name),
         )
         backup_to_old = AlterTableStatement(
@@ -216,11 +231,12 @@ class OracleTableReshapeSuggestionMixin:
                 )
             partition_name = request.target_partition
             if not isinstance(partition_name, str):
-                partition_name = getattr(
-                    request.target_partition,
-                    "name",
-                    getattr(request.target_partition, "partition_name", None),
-                )
+                if isinstance(partition_name, _Named):
+                    partition_name = partition_name.name
+                elif isinstance(partition_name, _PartitionNamed):
+                    partition_name = partition_name.partition_name
+                else:
+                    partition_name = None
             if not isinstance(partition_name, str) or not partition_name.strip():
                 return DataCopySuggestion(
                     status=SuggestionAnswerStatus.REFUSED,
@@ -595,15 +611,15 @@ class OracleTableReshapeSuggestionMixin:
         for declaration in request.target_declarations:
             key: tuple = ()
             for column in declaration.columns:
-                for constraint in getattr(column, "constraints", ()):
-                    if isinstance(getattr(constraint, "branch", None), ColumnPrimaryKeyConstraint):
+                for constraint in column.constraints or ():
+                    if isinstance(constraint.branch, ColumnPrimaryKeyConstraint):
                         key = (column.name,)
                         break
                 if key:
                     break
             if not key:
                 for constraint in declaration.table_constraints:
-                    branch = getattr(constraint, "branch", None)
+                    branch = constraint.branch
                     if isinstance(branch, TablePrimaryKeyConstraint):
                         key = tuple(branch.columns)
                         break
@@ -636,7 +652,7 @@ class OracleTableReshapeSuggestionMixin:
             staging = Table(
                 self,
                 staging_names[position],
-                schema_name=getattr(target, "schema_name", None),
+                schema_name=target.schema_name if isinstance(target, Table) else None,
             )
             staging_tables.append(staging)
             declaration = request.target_declarations[position]

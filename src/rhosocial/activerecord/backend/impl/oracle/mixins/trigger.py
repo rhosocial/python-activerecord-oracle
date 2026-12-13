@@ -51,10 +51,7 @@ class OracleTriggerMixin(object):
 
     def supports_compound_trigger(self) -> bool:
         """Oracle 11g+ supports compound triggers."""
-        version = getattr(self, 'version', None)
-        if version is None:
-            return False
-        return version >= (11, 0, 0)
+        return self.version_at_least((11, 0, 0))
 
     def supports_system_trigger(self) -> bool:
         """Oracle supports DDL/database event (system) triggers."""
@@ -82,7 +79,7 @@ class OracleTriggerMixin(object):
 
         from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
-        timing = getattr(expr, 'timing', None)
+        timing = expr.timing
         timing_value = timing.value if timing is not None else None
 
         if timing_value == "INSTEAD OF" and not self.supports_instead_of_trigger():
@@ -94,7 +91,7 @@ class OracleTriggerMixin(object):
         if timing_value is not None:
             parts.append(timing_value)
 
-        events = getattr(expr, 'events', None) or []
+        events = expr.events or []
         event_values = [e.value for e in events]
 
         if timing_value == "INSTEAD OF":
@@ -104,7 +101,7 @@ class OracleTriggerMixin(object):
             parts.append("ON")
             parts.append(self._trigger_target_sql(expr))
         else:
-            if getattr(expr, 'update_columns', None):
+            if expr.update_columns:
                 if not event_values or event_values[0] != "UPDATE":
                     raise ValueError("UPDATE OF requires UPDATE event")
                 parts.append("UPDATE OF")
@@ -114,7 +111,7 @@ class OracleTriggerMixin(object):
             parts.append("ON")
             parts.append(self._trigger_target_sql(expr))
 
-        level = getattr(expr, 'level', None)
+        level = expr.level
         level_value = level.value if level is not None else None
         if level_value == "FOR EACH STATEMENT" and timing_value != "INSTEAD OF":
             if self.supports_compound_trigger():
@@ -127,19 +124,19 @@ class OracleTriggerMixin(object):
             if timing_value != "INSTEAD OF":
                 parts.append("FOR EACH ROW")
 
-        referencing = getattr(expr, 'referencing', None)
+        referencing = expr.referencing
         if referencing:
             raise NotImplementedError("Oracle REFERENCING clause templating requires dialect-specific context")
 
-        condition = getattr(expr, 'condition', None)
+        condition = expr.condition
         if condition:
             raise NotImplementedError("Oracle WHEN clause templating requires dialect-specific context")
 
-        body = getattr(expr, 'body', None)
-        if body is None and getattr(expr, 'function', None) is None:
+        body = expr.body
+        if body is None and expr.function is None:
             raise NotImplementedError("Oracle trigger body (PL/SQL block) templating requires dialect-specific context")
 
-        if getattr(expr, 'function', None) is not None:
+        if expr.function is not None:
             parts.append("CALL")
             parts.append(expr.function.to_sql()[0])
         elif body is not None:
@@ -158,7 +155,7 @@ class OracleTriggerMixin(object):
 
         parts = ["DROP TRIGGER"]
 
-        if getattr(expr, 'if_exists', False):
+        if expr.if_exists:
             if not self.supports_drop_trigger_if_exists():
                 raise UnsupportedFeatureError(
                     self.name,

@@ -123,9 +123,6 @@ class CountingExecutor:
         self.questions += 1
         return self._executor.execute(sql, params)
 
-    def __getattr__(self, name: str) -> Any:
-        return getattr(self._executor, name)
-
 
 # --------------------------------------------------------------------- #
 # Printing
@@ -194,6 +191,15 @@ def print_timing(
 # --------------------------------------------------------------------- #
 
 
+#: Family name -> the introspector call that answers it. Written out so the
+#: example invokes a declared method instead of resolving the spelling.
+_FAMILY_CALLS = {
+    "list_sequences": lambda introspector, owner: introspector.list_sequences(owner=owner),
+    "list_synonyms": lambda introspector, owner: introspector.list_synonyms(owner=owner),
+    "list_packages": lambda introspector, owner: introspector.list_packages(owner=owner),
+}
+
+
 def _timed_pass(
     method: str, introspector: Any, counting: CountingExecutor, owner: str
 ) -> Tuple[Any, int, float]:
@@ -208,15 +214,16 @@ def _timed_pass(
         the cold wall-clock seconds. The warm timing is printed inside
         so the pair is read as one measurement.
     """
+    call = _FAMILY_CALLS[method]
     counting.questions = 0
     started = time.perf_counter()
-    rows = getattr(introspector, method)(owner=owner)
+    rows = call(introspector, owner)
     cold_seconds = time.perf_counter() - started
     cold_questions = counting.questions
 
     counting.questions = 0
     started = time.perf_counter()
-    getattr(introspector, method)(owner=owner)
+    call(introspector, owner)
     warm_seconds = time.perf_counter() - started
     warm_questions = counting.questions
 

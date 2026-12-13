@@ -10,19 +10,19 @@ class OracleJSONFunctionMixin(object):
 
     def supports_json_type(self) -> bool:
         """Native JSON type is supported since Oracle 21c."""
-        return getattr(self, 'version', (21, 0, 0)) >= (21, 0, 0)
+        return self.version_at_least((21, 0, 0))
 
     def supports_json_merge_patch(self) -> bool:
         """JSON_MERGE_PATCH is supported since Oracle 12.2."""
-        return getattr(self, 'version', (12, 0, 0)) >= (12, 0, 0)
+        return self.version_at_least((12, 0, 0))
 
     def supports_json_table(self) -> bool:
         """Oracle supports JSON_TABLE function since 12c."""
-        return getattr(self, 'version', (12, 0, 0)) >= (12, 0, 0)
+        return self.version_at_least((12, 0, 0))
 
     def supports_json_duality_view(self) -> bool:
         """JSON Relational Duality is supported since Oracle 23ai."""
-        return getattr(self, 'version', (23, 0, 0)) >= (23, 0, 0)
+        return self.version_at_least((23, 0, 0))
 
     def build_json_extract(self, col_expr: str, path: str) -> Tuple[str, tuple]:
         """Format JSON_VALUE function for scalar extraction."""

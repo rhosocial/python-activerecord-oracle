@@ -1,6 +1,8 @@
 # src/rhosocial/activerecord/backend/impl/oracle/mixins/vector.py
 from typing import Any, Dict, Tuple, List, Union, TYPE_CHECKING
 
+from ..protocols.driver_values import ToString
+
 if TYPE_CHECKING:  # pragma: no cover
     from ..expression.functions.vector import OracleVectorLiteralExpression, OracleVectorOperandExpression
 
@@ -21,7 +23,7 @@ class OracleVectorMixin(object):
     SUPPORTED_DISTANCE_METRICS = ('COSINE', 'EUCLIDEAN', 'DOT', 'MANHATTAN', 'HAMMING')
 
     def supports_vector_type(self) -> bool:
-        return getattr(self, 'version', (23, 0, 0)) >= (23, 0, 0)
+        return self.version_at_least((23, 0, 0))
 
     def supports_vector_index(self) -> bool:
         return True
@@ -33,11 +35,11 @@ class OracleVectorMixin(object):
     #: ``VECTOR_DISTANCE`` grammar names the metric as a string literal, so the
     #: closed set of metrics it accepts is answered by one switch per member.
     _DISTANCE_METRIC_SWITCHES = {
-        'COSINE': 'supports_vector_distance_metric_cosine',
-        'EUCLIDEAN': 'supports_vector_distance_metric_euclidean',
-        'DOT': 'supports_vector_distance_metric_dot',
-        'MANHATTAN': 'supports_vector_distance_metric_manhattan',
-        'HAMMING': 'supports_vector_distance_metric_hamming',
+        'COSINE': lambda self: self.supports_vector_distance_metric_cosine(),
+        'EUCLIDEAN': lambda self: self.supports_vector_distance_metric_euclidean(),
+        'DOT': lambda self: self.supports_vector_distance_metric_dot(),
+        'MANHATTAN': lambda self: self.supports_vector_distance_metric_manhattan(),
+        'HAMMING': lambda self: self.supports_vector_distance_metric_hamming(),
     }
 
     def supports_vector_distance_metric_cosine(self) -> bool:
@@ -60,13 +62,13 @@ class OracleVectorMixin(object):
         if not isinstance(metric, str):
             return False
         probe = self._DISTANCE_METRIC_SWITCHES.get(metric.upper())
-        return bool(probe) and bool(getattr(self, probe)())
+        return bool(probe) and bool(probe(self))
 
     def _format_vector_literal_value(self, vec: Any) -> str:
         """Format a raw vector value as Oracle VECTOR string literal."""
         if vec is None:
             return 'NULL'
-        if hasattr(vec, 'to_string'):
+        if isinstance(vec, ToString):
             return vec.to_string()
         try:
             import oracledb  # type: ignore
@@ -133,7 +135,7 @@ class OracleVectorMixin(object):
         if isinstance(operand, str):
             params.append(operand)
             return self.p()
-        if hasattr(operand, 'to_string'):
+        if isinstance(operand, ToString):
             params.append(operand.to_string())
             return self.p()
         if isinstance(operand, (list, tuple)):

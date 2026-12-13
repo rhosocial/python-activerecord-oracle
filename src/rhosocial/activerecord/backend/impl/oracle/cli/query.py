@@ -107,9 +107,22 @@ def create_parser(subparsers):
     return parser
 
 
+#: The standard logging level names, and the aliases the module accepts.
+_LOG_LEVELS = {
+    "CRITICAL": logging.CRITICAL,
+    "FATAL": logging.FATAL,
+    "ERROR": logging.ERROR,
+    "WARNING": logging.WARNING,
+    "WARN": logging.WARNING,
+    "INFO": logging.INFO,
+    "DEBUG": logging.DEBUG,
+    "NOTSET": logging.NOTSET,
+}
+
+
 def handle(args):
     """Handle the query subcommand."""
-    numeric_level = getattr(logging, args.log_level.upper(), None)
+    numeric_level = _LOG_LEVELS.get(args.log_level.upper())
     if not isinstance(numeric_level, int):
         raise ValueError(f"Invalid log level: {args.log_level}")
 

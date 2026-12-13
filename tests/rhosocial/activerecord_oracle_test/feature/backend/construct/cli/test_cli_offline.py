@@ -570,18 +570,30 @@ class TestIntrospectArgumentGuards:
         introspect._refuse_unused_arguments(argparse.Namespace(**kwargs))
 
     def test_capability_gate(self, capsys: pytest.CaptureFixture) -> None:
-        backend = SimpleNamespace(dialect=SimpleNamespace(supports_trigger=lambda: False))
+        backend = SimpleNamespace(
+            dialect=SimpleNamespace(supports_trigger_introspection=lambda: False)
+        )
         args = argparse.Namespace(type="triggers")
-        with patch.object(introspect, "_TYPE_CAPABILITIES", {"triggers": "supports_trigger"}):
+        with patch.object(
+            introspect,
+            "_TYPE_CAPABILITIES",
+            {"triggers": "supports_trigger_introspection"},
+        ):
             with pytest.raises(SystemExit) as exc:
                 introspect._require_capability(backend, args)
         assert exc.value.code == 2
         assert "not supported by this server" in capsys.readouterr().err
 
     def test_capability_gate_allows(self) -> None:
-        backend = SimpleNamespace(dialect=SimpleNamespace(supports_trigger=lambda: True))
+        backend = SimpleNamespace(
+            dialect=SimpleNamespace(supports_trigger_introspection=lambda: True)
+        )
         args = argparse.Namespace(type="triggers")
-        with patch.object(introspect, "_TYPE_CAPABILITIES", {"triggers": "supports_trigger"}):
+        with patch.object(
+            introspect,
+            "_TYPE_CAPABILITIES",
+            {"triggers": "supports_trigger_introspection"},
+        ):
             introspect._require_capability(backend, args)
 
     def test_capability_gate_without_switch_or_dialect(self) -> None:
