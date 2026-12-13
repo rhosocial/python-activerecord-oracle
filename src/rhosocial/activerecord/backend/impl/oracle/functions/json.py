@@ -1,13 +1,17 @@
 # src/rhosocial/activerecord/backend/impl/oracle/functions/json.py
 """Oracle JSON function factories."""
 
-import re
-from typing import Union, Any, TYPE_CHECKING
+from typing import NamedTuple, Optional, Union, Any, TYPE_CHECKING
+
+from .._scan import read_digits, read_word, skip_space
 
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression import bases
-    from rhosocial.activerecord.backend.expression.types._base import DataType
+    from rhosocial.activerecord.backend.expression.types import DataType
     from ..dialect import OracleDialect
+
+from rhosocial.activerecord.backend.expression.functions import FunctionCall
+from rhosocial.activerecord.backend.expression.value_types import Parameter
 
 _RETURNING_WHITELIST = {
     "VARCHAR2": ("VarCharType", {"length": 4000}),
@@ -30,53 +34,49 @@ _RETURNING_WHITELIST = {
     "INT": ("IntegerType", {}),
 }
 
-_PARAM_RE = re.compile(r"^(\w+)\s*(?:\(\s*(\d+)\s*(?:,\s*(\d+)\s*)?\))?$")
+class ReturningTypeSpec(NamedTuple):
+    """A parsed ``NAME`` or ``NAME(p)`` / ``NAME(p, s)`` RETURNING spelling."""
+
+    name: str
+    precision: Optional[str] = None
+    scale: Optional[str] = None
 
 
-def _coerce_returning_type(
-    dialect: "OracleDialect",
-    returning: Union[str, "DataType"],
-) -> "DataType":
-    """Coerce a returning-type specification into a safe DataType instance."""
-    from rhosocial.activerecord.backend.expression.types._base import DataType
+def parse_returning_type_spec(text: str) -> Optional[ReturningTypeSpec]:
+    """Parse ``NAME[ ( digits [, digits] ) ]`` exactly, or ``None``.
 
-    if isinstance(returning, DataType):
-        return returning
-    if not isinstance(returning, str):
-        raise TypeError(
-            f"returning must be a DataType instance or type-name string, "
-            f"got {type(returning).__name__}"
-        )
-    m = _PARAM_RE.match(returning.strip())
-    if not m:
-        raise TypeError(
-            f"Unsupported Oracle RETURNING type: {returning!r}. "
-            f"Use a DataType instance or one of: "
-            f"{', '.join(sorted(_RETURNING_WHITELIST))}."
-        )
-    base_name = m.group(1).upper()
-    spec = _RETURNING_WHITELIST.get(base_name)
-    if spec is None:
-        raise TypeError(
-            f"Unsupported Oracle RETURNING type: {returning!r}. "
-            f"Allowed: {', '.join(sorted(_RETURNING_WHITELIST))}."
-        )
-    cls_name, kwargs = spec
-    from rhosocial.activerecord.backend.expression import types as _types
-    cls = getattr(_types, cls_name, None)
-    if cls is None:
-        # Oracle-namespaced classes (BINARY_FLOAT / BINARY_DOUBLE) live in
-        # this backend's own type module, not in core's expression.types.
-        from ..expression import types as _oracle_types
-        cls = getattr(_oracle_types, cls_name)
-    if m.group(2):
-        if cls_name == "VarCharType":
-            kwargs = {"length": int(m.group(2))}
-        elif cls_name == "DecimalType":
-            p = int(m.group(2))
-            s = int(m.group(3)) if m.group(3) else None
-            kwargs = {"precision": p, "scale": s}
-    return cls(dialect=dialect, **kwargs)
+    The shape is the closed grammar Oracle's ``RETURNING`` clause accepts for
+    this backend's whitelist: a word, optional whitespace, then either nothing
+    or one parenthesised pair of decimal runs. Arguments are returned as the
+    digit strings the caller converts, so ``NAME(4000)`` and ``NAME(10, 2)``
+    keep the distinction between "scale omitted" and "scale zero".
+    """
+    digits, index = read_word(text, 0)
+    if not digits:
+        return None
+    index = skip_space(text, index)
+    length = len(text)
+    if index == length:
+        return ReturningTypeSpec(digits)
+    if text[index] != "(":
+        return None
+    index = skip_space(text, index + 1)
+    precision, index = read_digits(text, index)
+    if not precision:
+        return None
+    index = skip_space(text, index)
+    scale = None
+    if index < length and text[index] == ",":
+        index = skip_space(text, index + 1)
+        scale, index = read_digits(text, index)
+        if not scale:
+            return None
+        index = skip_space(text, index)
+    if index < length and text[index] == ")":
+        index += 1
+        if index == length or (index + 1 == length and text[index] == "\n"):
+            return ReturningTypeSpec(digits, precision, scale)
+    return None
 
 
 def json_value(
@@ -90,22 +90,21 @@ def json_value(
     Builds :class:`OracleJsonValueFunction`, whose ``returning_type``
     contract field carries the ``RETURNING`` clause to the formatter.
     """
-    from rhosocial.activerecord.backend.expression import core
     from ..expression.functions import OracleJsonValueFunction
     # Oracle rejects a bound path: ORA-40454 "path expression not a
     # literal". mixins/json.py already inlines it on the expression path;
     # this is the same requirement on the factory path. Whether a literal
-    # inlines is a per-position flag on the one Literal class (core
+    # inlines is a per-position flag on the one Parameter class (core
     # 239678e5 -- the DdlLiteral class became ``inline=True``), so the
-    # path is a Literal saying inline=True, and format_literal escapes
+    # path is a Parameter saying inline=True, and format_literal escapes
     # the value.
-    path_expr = core.Literal(dialect, path, inline=True)
+    path_expr = Parameter(dialect, path, inline=True)
     return OracleJsonValueFunction(
         dialect,
         json_doc,
         path_expr,
         returning_type=(
-            _coerce_returning_type(dialect, returning) if returning is not None else None
+            returning
         ),
     )
 
@@ -121,22 +120,21 @@ def json_query(
     Builds :class:`OracleJsonQueryFunction`, whose ``returning_type``
     contract field carries the ``RETURNING`` clause to the formatter.
     """
-    from rhosocial.activerecord.backend.expression import core
     from ..expression.functions import OracleJsonQueryFunction
     # Oracle rejects a bound path: ORA-40454 "path expression not a
     # literal". mixins/json.py already inlines it on the expression path;
     # this is the same requirement on the factory path. Whether a literal
-    # inlines is a per-position flag on the one Literal class (core
+    # inlines is a per-position flag on the one Parameter class (core
     # 239678e5 -- the DdlLiteral class became ``inline=True``), so the
-    # path is a Literal saying inline=True, and format_literal escapes
+    # path is a Parameter saying inline=True, and format_literal escapes
     # the value.
-    path_expr = core.Literal(dialect, path, inline=True)
+    path_expr = Parameter(dialect, path, inline=True)
     return OracleJsonQueryFunction(
         dialect,
         json_doc,
         path_expr,
         returning_type=(
-            _coerce_returning_type(dialect, returning) if returning is not None else None
+            returning
         ),
     )
 
@@ -147,16 +145,15 @@ def json_exists(
     path: str,
 ) -> "bases.BaseExpression":
     """Oracle JSON_EXISTS: check if a path exists in a JSON document."""
-    from rhosocial.activerecord.backend.expression import core
     # Oracle rejects a bound path: ORA-40454 "path expression not a
     # literal". mixins/json.py already inlines it on the expression path;
     # this is the same requirement on the factory path. Whether a literal
-    # inlines is a per-position flag on the one Literal class (core
+    # inlines is a per-position flag on the one Parameter class (core
     # 239678e5 -- the DdlLiteral class became ``inline=True``), so the
-    # path is a Literal saying inline=True, and format_literal escapes
+    # path is a Parameter saying inline=True, and format_literal escapes
     # the value.
-    path_expr = core.Literal(dialect, path, inline=True)
-    return core.FunctionCall(dialect, "JSON_EXISTS", json_doc, path_expr)
+    path_expr = Parameter(dialect, path, inline=True)
+    return FunctionCall(dialect, "JSON_EXISTS", json_doc, path_expr)
 
 
 def json_object_expr(
@@ -164,11 +161,10 @@ def json_object_expr(
     *key_value_pairs: Any,
 ) -> "bases.BaseExpression":
     """Oracle JSON_OBJECT: create a JSON object from key-value pairs."""
-    from rhosocial.activerecord.backend.expression import core
     if not key_value_pairs:
-        return core.FunctionCall(dialect, "JSON_OBJECT")
-    args = [core.Literal(dialect, val) for val in key_value_pairs]
-    return core.FunctionCall(dialect, "JSON_OBJECT", *args)
+        return FunctionCall(dialect, "JSON_OBJECT")
+    args = [Parameter(dialect, val) for val in key_value_pairs]
+    return FunctionCall(dialect, "JSON_OBJECT", *args)
 
 
 def json_array_expr(
@@ -176,11 +172,10 @@ def json_array_expr(
     *values: Any,
 ) -> "bases.BaseExpression":
     """Oracle JSON_ARRAY: create a JSON array from values."""
-    from rhosocial.activerecord.backend.expression import core
     if not values:
-        return core.FunctionCall(dialect, "JSON_ARRAY")
-    args = [core.Literal(dialect, v) for v in values]
-    return core.FunctionCall(dialect, "JSON_ARRAY", *args)
+        return FunctionCall(dialect, "JSON_ARRAY")
+    args = [Parameter(dialect, v) for v in values]
+    return FunctionCall(dialect, "JSON_ARRAY", *args)
 
 
 def json_serialize(
@@ -188,8 +183,7 @@ def json_serialize(
     json_doc: "bases.BaseExpression",
 ) -> "bases.BaseExpression":
     """Oracle JSON_SERIALIZE: serialize a JSON document to a string."""
-    from rhosocial.activerecord.backend.expression import core
-    return core.FunctionCall(dialect, "JSON_SERIALIZE", json_doc)
+    return FunctionCall(dialect, "JSON_SERIALIZE", json_doc)
 
 
 def json_table(
@@ -204,12 +198,11 @@ def json_table(
     field carries the ``COLUMNS (...)`` sub-clause to the formatter after
     the root path.
     """
-    from rhosocial.activerecord.backend.expression import core
     from ..expression.functions import OracleJsonTableFunction
 
     return OracleJsonTableFunction(
         dialect,
         json_doc,
-        core.Literal(dialect, path),
+        Parameter(dialect, path),
         columns=columns or None,
     )

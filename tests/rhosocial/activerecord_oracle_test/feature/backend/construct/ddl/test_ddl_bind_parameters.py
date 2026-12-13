@@ -20,7 +20,7 @@ from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeature
 from rhosocial.activerecord.backend.expression import (
     CreateMaterializedViewStatement,
     CreateTableAsStatement,
-    Literal,
+    Parameter,
     QueryStatement,
 )
 from rhosocial.activerecord.backend.expression.objects import MaterializedView, Table
@@ -36,7 +36,7 @@ def _dialect():
 def _query(dialect, value, inline=False):
     return QueryStatement(
         dialect=dialect,
-        select=[Literal(dialect, value, inline=inline)],
+        select=[Parameter(dialect, value, inline=inline)],
         from_=Table(dialect, "src"),
     )
 

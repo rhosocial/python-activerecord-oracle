@@ -35,16 +35,23 @@ if TYPE_CHECKING:
         ViewInfoQueryStatement,
         TriggerListQueryStatement,
     )
-    from ...expression.introspection import (
+    from ..expression.introspection import (
         OracleConstraintListQueryStatement,
+        OracleDomainExistsQueryStatement,
+        OracleIndexExistsQueryStatement,
+        OracleIndexStateQueryStatement,
         OraclePackageListQueryStatement,
         OraclePartitionListQueryStatement,
         OraclePrimaryKeyQueryStatement,
         OracleRoutineListQueryStatement,
+        OracleSchemaListQueryStatement,
         OracleSequenceInfoQueryStatement,
         OracleSequenceListQueryStatement,
         OracleSynonymInfoQueryStatement,
         OracleSynonymListQueryStatement,
+        OracleTableExistsQueryStatement,
+        OracleTableStateQueryStatement,
+        OracleTablespaceExistsQueryStatement,
         OracleTypeListQueryStatement,
     )
 
@@ -65,7 +72,20 @@ _TABLE_LIST_PROJECTION = (
 
 
 class OracleIntrospectionMixin:
-    """Oracle introspection capabilities backed by the data dictionary."""
+    """Oracle introspection capabilities backed by the data dictionary.
+
+    The Structure and DataProfile families are claimed: the ``ALL_*``
+    catalogue and the two row-reading statements answer them. The
+    OperationalStats and DdlExtraction families are **refused as families** --
+    every probe answers ``False`` and every formatter refuses -- because the
+    source is a ``GV$``/``V$`` performance view or a ``DBMS_METADATA``
+    procedure that schema-scoped ``SELECT`` statements cannot reach. Core's
+    composition mixin still makes every member structurally reachable; that
+    is not the same as an answer, and the per-probe docstrings below record
+    the cause.
+    """
+
+    __capability_kind__ = "container"
 
     # ========== Capability Detection ==========
 
@@ -195,20 +215,24 @@ class OracleIntrospectionMixin:
         """
         return False
 
-    # The rest of core's operational and one-object families are declared
-    # gaps here, for one of two reasons. Either the answer lives in the
-    # GV$/V$ dynamic performance views -- counters about the instance this
-    # session attached to, not a schema-scoped catalogue the dictionary
-    # shape this mixin composes can name -- or it lives behind
-    # ``DBMS_METADATA``, a PL/SQL call whose result no SELECT can return.
-    # No statement for either shape exists in this dialect, so each probe
-    # answers ``False``: a caller that gates on it refuses the family before
-    # building a statement the dispatch could not render. The roundtrip
-    # suite pins every one of those statement classes as a non-render, so a
-    # probe answering ``True`` here would trade one clear refusal for a run
-    # that fails mid-query -- the defect the capability question exists to
-    # prevent. The day a statement is written, its probe flips with it; the
-    # two moves are one decision.
+    # The rest of core's OperationalStats and DdlExtraction families are
+    # *refused as families* here, not merely left partly unimplemented: every
+    # probe in each family answers ``False`` and every formatter refuses, so
+    # the classification callers see is a refusal -- core's composition mixin
+    # makes the members reachable, but an answer of ``False`` is what a family
+    # claim is judged by. The cause is one of two sources this mixin cannot
+    # reach. Either the answer lives in the GV$/V$ dynamic performance views
+    # -- counters about the instance this session attached to, not a
+    # schema-scoped catalogue the dictionary shape this mixin composes can
+    # name -- or it lives behind ``DBMS_METADATA``, a PL/SQL call whose result
+    # no SELECT can return. No statement for either shape exists in this
+    # dialect, so each probe answers ``False``: a caller that gates on it
+    # refuses the family before building a statement the dispatch could not
+    # render. The roundtrip suite pins every one of those statement classes as
+    # a non-render, so a probe answering ``True`` here would trade one clear
+    # refusal for a run that fails mid-query -- the defect the capability
+    # question exists to prevent. The day a statement is written, its probe
+    # flips with it; the two moves are one decision.
 
     def supports_unused_indexes_detection(self) -> bool:
         """False: index use is instance state, recorded in V$ views.
@@ -272,7 +296,10 @@ class OracleIntrospectionMixin:
         reason core rejects assemblies everywhere: this engine has the real
         statement, and an assembly that reads as authoritative is worse than
         an honest refusal. With neither source reachable from a SELECT there
-        is nothing to format, so the probe answers ``False``.
+        is nothing to format, so the probe answers ``False``. Both of the
+        family's probes (this one and :meth:`supports_ddl_extraction_native`)
+        answer ``False`` and its formatter refuses, so the family is refused
+        as a family rather than claimed with a partly implemented member.
         """
         return False
 
@@ -300,7 +327,7 @@ class OracleIntrospectionMixin:
         names are not identifiers a quoted reference can reach.
         """
         from rhosocial.activerecord.backend.expression import NamedRelationRef
-        from rhosocial.activerecord.backend.expression.objects.relation import Table
+        from rhosocial.activerecord.backend.expression.objects import Table
 
         return NamedRelationRef(
             self,
@@ -346,31 +373,31 @@ class OracleIntrospectionMixin:
         same order, that the concatenated form bound.
         """
         from rhosocial.activerecord.backend.expression import (
-            InPredicate, Literal, LogicalPredicate,
+            InPredicate, Parameter, LogicalPredicate,
         )
 
         if schema:
-            return self._equals(owner_column, Literal(self, str(schema).upper()))
+            return self._equals(owner_column, Parameter(self, str(schema).upper()))
         if include_system:
             return None
         return LogicalPredicate(
             self,
             "NOT",
-            InPredicate(self, owner_column, Literal(self, _SYSTEM_OWNERS)),
+            InPredicate(self, owner_column, Parameter(self, _SYSTEM_OWNERS)),
         )
 
     def _constant(self, value, alias: str, data_type):
         """A constant projection carrying *alias* and a declared type.
 
-        A ``Literal`` has no name to give -- a literal is the one node with
+        A ``Parameter`` has no name to give -- a literal is the one node with
         nothing to alias -- so the constant is cast to the type the position
         declares and the cast carries the alias. Declaring the type is also what
         lets the two sides of a ``UNION ALL`` agree: Oracle wants the branches to
         agree on type, and an untyped ``NULL`` leaves that to inference.
         """
-        from rhosocial.activerecord.backend.expression import Literal, cast
+        from rhosocial.activerecord.backend.expression import Parameter, cast
 
-        return cast(self, Literal(self, value, inline=True), data_type).as_(alias)
+        return cast(self, Parameter(self, value, inline=True), data_type).as_(alias)
 
     def _not_a_materialized_view(self, schema: str, include_system: bool):
         """The predicate that keeps materialized views off the table side.
@@ -418,7 +445,7 @@ class OracleIntrospectionMixin:
         scalar subquery is -- rather than text spliced into an outer string.
         """
         from rhosocial.activerecord.backend.expression import (
-            Literal, QueryStatement, Subquery,
+            Parameter, QueryStatement, Subquery,
         )
 
         settings = (
@@ -437,7 +464,7 @@ class OracleIntrospectionMixin:
                     where=self._where(
                         self._equals(
                             self._column("parameter"),
-                            Literal(self, parameter, inline=True),
+                            Parameter(self, parameter, inline=True),
                         )
                     ),
                 ),
@@ -470,7 +497,7 @@ class OracleIntrospectionMixin:
             ArithmeticOperation, JoinClause, JoinType, OrderByClause,
             QueryStatement, SetOperation, Subquery,
         )
-        from rhosocial.activerecord.backend.expression.query_sources import (
+        from rhosocial.activerecord.backend.expression.sources import (
             SetOperationKind,
         )
         from rhosocial.activerecord.backend.expression.types import (
@@ -632,7 +659,7 @@ class OracleIntrospectionMixin:
     ) -> Tuple[str, tuple]:
         """Format column information query."""
         from rhosocial.activerecord.backend.expression import (
-            Literal, OrderByClause, QueryStatement,
+            Parameter, OrderByClause, QueryStatement,
         )
 
         params = expr.get_params()
@@ -660,10 +687,10 @@ class OracleIntrospectionMixin:
             from_=self._relation("all_tab_columns"),
             where=self._where(
                 self._equals(
-                    self._column("table_name"), Literal(self, str(table_name).upper())
+                    self._column("table_name"), Parameter(self, str(table_name).upper())
                 ),
                 self._equals(
-                    self._column("owner"), Literal(self, str(schema).upper())
+                    self._column("owner"), Parameter(self, str(schema).upper())
                 ),
             ),
             order_by=OrderByClause(self, [self._column("column_id")]),
@@ -725,7 +752,7 @@ class OracleIntrospectionMixin:
         rather than zeros.
         """
         from rhosocial.activerecord.backend.expression import (
-            Literal, OrderByClause, QueryStatement,
+            Parameter, OrderByClause, QueryStatement,
         )
 
         params = expr.get_params()
@@ -738,9 +765,9 @@ class OracleIntrospectionMixin:
             from_=self._relation("all_tab_columns"),
             where=self._where(
                 self._equals(
-                    self._column("table_name"), Literal(self, str(table_name).upper())
+                    self._column("table_name"), Parameter(self, str(table_name).upper())
                 ),
-                self._equals(self._column("owner"), Literal(self, str(schema).upper())),
+                self._equals(self._column("owner"), Parameter(self, str(schema).upper())),
             ),
             # Declared order, so two runs of the same query agree and a caller
             # reading the answer top to bottom sees the table's columns in the
@@ -849,7 +876,7 @@ class OracleIntrospectionMixin:
         schema must not contribute a column to this table's key.
         """
         from rhosocial.activerecord.backend.expression import (
-            JoinClause, JoinType, Literal, OrderByClause, QueryStatement,
+            JoinClause, JoinType, Parameter, OrderByClause, QueryStatement,
         )
 
         params = expr.get_params()
@@ -878,14 +905,14 @@ class OracleIntrospectionMixin:
             where=self._where(
                 self._equals(
                     self._column("table_name", "cons"),
-                    Literal(self, str(table_name).upper()),
+                    Parameter(self, str(table_name).upper()),
                 ),
                 self._equals(
-                    self._column("owner", "cons"), Literal(self, str(schema).upper())
+                    self._column("owner", "cons"), Parameter(self, str(schema).upper())
                 ),
                 self._equals(
                     self._column("constraint_type", "cons"),
-                    Literal(self, "P", inline=True),
+                    Parameter(self, "P", inline=True),
                 ),
             ),
             order_by=OrderByClause(self, [self._column("position", "cols")]),
@@ -904,7 +931,7 @@ class OracleIntrospectionMixin:
         parser can tell the two apart.
         """
         from rhosocial.activerecord.backend.expression import (
-            JoinClause, JoinType, Literal, OrderByClause, QueryStatement,
+            JoinClause, JoinType, Parameter, OrderByClause, QueryStatement,
         )
 
         params = expr.get_params()
@@ -935,7 +962,7 @@ class OracleIntrospectionMixin:
                 self._equals(self._column("owner", "cons"), self._column("owner", "i")),
                 self._equals(
                     self._column("constraint_type", "cons"),
-                    Literal(self, "P", inline=True),
+                    Parameter(self, "P", inline=True),
                 ),
             ),
         )
@@ -953,10 +980,10 @@ class OracleIntrospectionMixin:
             from_=with_primary_key,
             where=self._where(
                 self._equals(
-                    self._column("table_owner", "i"), Literal(self, str(schema).upper())
+                    self._column("table_owner", "i"), Parameter(self, str(schema).upper())
                 ),
                 self._equals(
-                    self._column("table_name", "i"), Literal(self, str(table_name).upper())
+                    self._column("table_name", "i"), Parameter(self, str(table_name).upper())
                 ),
             ),
             order_by=OrderByClause(
@@ -970,7 +997,7 @@ class OracleIntrospectionMixin:
     ) -> Tuple[str, tuple]:
         """Format foreign key information query."""
         from rhosocial.activerecord.backend.expression import (
-            JoinClause, JoinType, Literal, OrderByClause, QueryStatement,
+            JoinClause, JoinType, Parameter, OrderByClause, QueryStatement,
         )
 
         params = expr.get_params()
@@ -1038,14 +1065,14 @@ class OracleIntrospectionMixin:
             from_=all_four,
             where=self._where(
                 self._equals(
-                    self._column("owner", "cons"), Literal(self, str(schema).upper())
+                    self._column("owner", "cons"), Parameter(self, str(schema).upper())
                 ),
                 self._equals(
-                    self._column("table_name", "cons"), Literal(self, str(table_name).upper())
+                    self._column("table_name", "cons"), Parameter(self, str(table_name).upper())
                 ),
                 self._equals(
                     self._column("constraint_type", "cons"),
-                    Literal(self, "R", inline=True),
+                    Parameter(self, "R", inline=True),
                 ),
             ),
             order_by=OrderByClause(
@@ -1081,7 +1108,7 @@ class OracleIntrospectionMixin:
     def format_view_info_query_statement(self, expr: "ViewInfoQueryStatement") -> Tuple[str, tuple]:
         """Format single view information query."""
         from rhosocial.activerecord.backend.expression import (
-            Literal, QueryStatement,
+            Parameter, QueryStatement,
         )
 
         params = expr.get_params()
@@ -1098,10 +1125,10 @@ class OracleIntrospectionMixin:
             from_=self._relation("all_views"),
             where=self._where(
                 self._equals(
-                    self._column("owner"), Literal(self, str(schema).upper())
+                    self._column("owner"), Parameter(self, str(schema).upper())
                 ),
                 self._equals(
-                    self._column("view_name"), Literal(self, str(view_name).upper())
+                    self._column("view_name"), Parameter(self, str(view_name).upper())
                 ),
             ),
         ).to_sql()
@@ -1111,7 +1138,7 @@ class OracleIntrospectionMixin:
     ) -> Tuple[str, tuple]:
         """Format trigger list query."""
         from rhosocial.activerecord.backend.expression import (
-            Literal, OrderByClause, QueryStatement,
+            Parameter, OrderByClause, QueryStatement,
         )
 
         params = expr.get_params()
@@ -1121,7 +1148,7 @@ class OracleIntrospectionMixin:
         table_predicate = None
         if table_name:
             table_predicate = self._equals(
-                self._column("table_name"), Literal(self, str(table_name).upper())
+                self._column("table_name"), Parameter(self, str(table_name).upper())
             )
         return QueryStatement(
             self,
@@ -1173,7 +1200,7 @@ class OracleIntrospectionMixin:
     ) -> Tuple[str, tuple]:
         """The sequences one owner has, in name order."""
         from rhosocial.activerecord.backend.expression import (
-            Literal, OrderByClause, QueryStatement,
+            Parameter, OrderByClause, QueryStatement,
         )
 
         params = expr.get_params()
@@ -1183,7 +1210,7 @@ class OracleIntrospectionMixin:
             select=[self._column(c) for c in self._SEQUENCE_PROJECTION],
             from_=self._relation("all_sequences"),
             where=self._where(
-                self._equals(self._column("sequence_owner"), Literal(self, owner))
+                self._equals(self._column("sequence_owner"), Parameter(self, owner))
             ),
             order_by=OrderByClause(self, [self._column("sequence_name")]),
         ).to_sql()
@@ -1192,7 +1219,7 @@ class OracleIntrospectionMixin:
         self, expr: "OracleSequenceInfoQueryStatement"
     ) -> Tuple[str, tuple]:
         """One sequence, narrowed by name and owner."""
-        from rhosocial.activerecord.backend.expression import Literal, QueryStatement
+        from rhosocial.activerecord.backend.expression import Parameter, QueryStatement
 
         params = expr.get_params()
         owner = params.get("owner") or ""
@@ -1202,9 +1229,24 @@ class OracleIntrospectionMixin:
             select=[self._column(c) for c in self._SEQUENCE_PROJECTION],
             from_=self._relation("all_sequences"),
             where=self._where(
-                self._equals(self._column("sequence_name"), Literal(self, sequence_name)),
-                self._equals(self._column("sequence_owner"), Literal(self, owner)),
+                self._equals(self._column("sequence_name"), Parameter(self, sequence_name)),
+                self._equals(self._column("sequence_owner"), Parameter(self, owner)),
             ),
+        ).to_sql()
+
+    def format_schema_list_query_statement(
+        self, expr: "OracleSchemaListQueryStatement"
+    ) -> Tuple[str, tuple]:
+        """The schema (owner) names the instance exposes, in name order."""
+        from rhosocial.activerecord.backend.expression import (
+            OrderByClause, QueryStatement,
+        )
+
+        return QueryStatement(
+            self,
+            select=[self._column("username")],
+            from_=self._relation("all_users"),
+            order_by=OrderByClause(self, [self._column("username")]),
         ).to_sql()
 
     def format_synonym_list_query_statement(
@@ -1212,7 +1254,7 @@ class OracleIntrospectionMixin:
     ) -> Tuple[str, tuple]:
         """The synonyms one owner has, public ones included when asked for."""
         from rhosocial.activerecord.backend.expression import (
-            Literal, OrderByClause, QueryStatement,
+            Parameter, OrderByClause, QueryStatement,
         )
 
         owner = expr.get_params().get("owner") or ""
@@ -1221,7 +1263,7 @@ class OracleIntrospectionMixin:
             select=[self._column(c) for c in self._SYNONYM_PROJECTION],
             from_=self._relation("all_synonyms"),
             where=self._where(
-                self._equals(self._column("owner"), Literal(self, owner))
+                self._equals(self._column("owner"), Parameter(self, owner))
             ),
             order_by=OrderByClause(self, [self._column("synonym_name")]),
         ).to_sql()
@@ -1230,7 +1272,7 @@ class OracleIntrospectionMixin:
         self, expr: "OracleSynonymInfoQueryStatement"
     ) -> Tuple[str, tuple]:
         """One synonym, narrowed by name and owner."""
-        from rhosocial.activerecord.backend.expression import Literal, QueryStatement
+        from rhosocial.activerecord.backend.expression import Parameter, QueryStatement
 
         params = expr.get_params()
         owner = params.get("owner") or ""
@@ -1240,8 +1282,8 @@ class OracleIntrospectionMixin:
             select=[self._column(c) for c in self._SYNONYM_PROJECTION],
             from_=self._relation("all_synonyms"),
             where=self._where(
-                self._equals(self._column("synonym_name"), Literal(self, synonym_name)),
-                self._equals(self._column("owner"), Literal(self, owner)),
+                self._equals(self._column("synonym_name"), Parameter(self, synonym_name)),
+                self._equals(self._column("owner"), Parameter(self, owner)),
             ),
         ).to_sql()
 
@@ -1255,7 +1297,7 @@ class OracleIntrospectionMixin:
         ``PACKAGE BODY`` row for the same name from being counted twice.
         """
         from rhosocial.activerecord.backend.expression import (
-            Literal, OrderByClause, QueryStatement,
+            Parameter, OrderByClause, QueryStatement,
         )
 
         owner = expr.get_params().get("owner") or ""
@@ -1264,10 +1306,10 @@ class OracleIntrospectionMixin:
             select=[self._column(c) for c in self._PACKAGE_PROJECTION],
             from_=self._relation("all_objects"),
             where=self._where(
-                self._equals(self._column("owner"), Literal(self, owner)),
+                self._equals(self._column("owner"), Parameter(self, owner)),
                 self._equals(
                     self._column("object_type"),
-                    Literal(self, "PACKAGE", inline=True),
+                    Parameter(self, "PACKAGE", inline=True),
                 ),
             ),
             order_by=OrderByClause(self, [self._column("object_name")]),
@@ -1284,6 +1326,123 @@ class OracleIntrospectionMixin:
     # partition of an INTERVAL table exists".
     # ------------------------------------------------------------------ #
 
+    def format_table_state_query_statement(
+        self, expr: "OracleTableStateQueryStatement"
+    ) -> Tuple[str, tuple]:
+        """One table's physical facts, plus its comment.
+
+        The kind and storage settings live in ``ALL_TABLES``; the comment is
+        a second view joined on the owner and table name. ``LEFT`` keeps a
+        table whose comment nobody set -- a missing comment is not a missing
+        table.
+        """
+        from rhosocial.activerecord.backend.expression import (
+            JoinClause, JoinType, Parameter, QueryStatement,
+        )
+
+        params = expr.get_params()
+        table_name = params.get("table_name", "")
+        schema = params.get("schema", "")
+
+        comment_join = JoinClause(
+            self,
+            left_table=self._relation("all_tables", "t"),
+            right_table=self._relation("all_tab_comments", "c"),
+            join_type=JoinType.LEFT,
+            condition=self._all_of(
+                self._equals(
+                    self._column("table_name", "t"), self._column("table_name", "c")
+                ),
+                self._equals(self._column("owner", "t"), self._column("owner", "c")),
+            ),
+        )
+
+        return QueryStatement(
+            self,
+            select=[
+                self._column("owner", "t", "OWNER"),
+                self._column("table_name", "t", "TABLE_NAME"),
+                self._column("temporary", "t", "TEMPORARY"),
+                self._column("tablespace_name", "t", "TABLESPACE_NAME"),
+                self._column("compression", "t", "COMPRESSION"),
+                self._column("compress_for", "t", "COMPRESS_FOR"),
+                self._column("iot_type", "t", "IOT_TYPE"),
+                self._column("logging", "t", "LOGGING"),
+                self._column("comments", "c", "COMMENTS"),
+            ],
+            from_=comment_join,
+            where=self._where(
+                self._equals(
+                    self._column("owner", "t"),
+                    Parameter(self, str(schema).upper()),
+                ),
+                self._equals(
+                    self._column("table_name", "t"),
+                    Parameter(self, str(table_name).upper()),
+                ),
+            ),
+        ).to_sql()
+
+    def format_index_state_query_statement(
+        self, expr: "OracleIndexStateQueryStatement"
+    ) -> Tuple[str, tuple]:
+        """Every index on one table, with the constraint that backs it.
+
+        ``ALL_INDEXES`` names the global status and visibility; the backing
+        constraint comes from ``ALL_CONSTRAINTS`` joined on the shared owner
+        and index name. The join is ``LEFT`` because an ordinary index backs
+        no constraint, and the rows are grouped by the parser rather than
+        here: one index may be named by more than one constraint row.
+        """
+        from rhosocial.activerecord.backend.expression import (
+            JoinClause, JoinType, Parameter, OrderByClause, QueryStatement,
+        )
+
+        params = expr.get_params()
+        table_name = params.get("table_name", "")
+        schema = params.get("schema", "")
+
+        with_constraint = JoinClause(
+            self,
+            left_table=self._relation("all_indexes", "i"),
+            right_table=self._relation("all_constraints", "cons"),
+            join_type=JoinType.LEFT,
+            condition=self._all_of(
+                self._equals(
+                    self._column("index_name", "cons"), self._column("index_name", "i")
+                ),
+                self._equals(
+                    self._column("owner", "cons"), self._column("owner", "i")
+                ),
+            ),
+        )
+
+        return QueryStatement(
+            self,
+            select=[
+                self._column("owner", "i", "OWNER"),
+                self._column("table_name", "i", "TABLE_NAME"),
+                self._column("index_name", "i", "INDEX_NAME"),
+                self._column("uniqueness", "i", "UNIQUENESS"),
+                self._column("index_type", "i", "INDEX_TYPE"),
+                self._column("status", "i", "STATUS"),
+                self._column("visibility", "i", "VISIBILITY"),
+                self._column("constraint_name", "cons", "CONSTRAINT_NAME"),
+            ],
+            from_=with_constraint,
+            where=self._where(
+                self._equals(
+                    self._column("owner", "i"),
+                    Parameter(self, str(schema).upper()),
+                ),
+                self._equals(
+                    self._column("table_name", "i"),
+                    Parameter(self, str(table_name).upper()),
+                ),
+            ),
+            order_by=OrderByClause(self, [self._column("index_name", "i")]),
+        ).to_sql()
+
     def format_partition_list_query_statement(
         self, expr: "OraclePartitionListQueryStatement"
     ) -> Tuple[str, tuple]:
@@ -1293,20 +1452,23 @@ class OracleIntrospectionMixin:
         the same read the table listing makes and for the same reason:
         ``BLOCKS`` is the tablespace's unit, not a byte count. A partition
         whose tablespace the session cannot see keeps ``SIZE_BYTES`` null
-        rather than an assumed 8 KiB multiplication.
+        rather than an assumed 8 KiB multiplication. Both the block-size
+        join and the two statistics columns exist only when ``include_stats``
+        asked for them.
 
         ``ALL_PART_TABLES.INTERVAL`` exists from 11.1 on, so it is projected
         only on a server that has it. The strategy is still answered on
         older servers; only the interval expression is skipped.
         """
         from rhosocial.activerecord.backend.expression import (
-            ArithmeticOperation, JoinClause, JoinType, Literal, OrderByClause,
+            ArithmeticOperation, JoinClause, JoinType, Parameter, OrderByClause,
             QueryStatement,
         )
 
         params = expr.get_params()
         table_name = params.get("table_name", "")
         schema = params.get("schema", "")
+        include_stats = bool(params.get("include_stats", False))
 
         partitions = JoinClause(
             self,
@@ -1322,16 +1484,23 @@ class OracleIntrospectionMixin:
                 ),
             ),
         )
-        with_block_size = JoinClause(
-            self,
-            left_table=partitions,
-            right_table=self._relation("user_tablespaces", "ts"),
-            join_type=JoinType.LEFT,
-            condition=self._equals(
-                self._column("tablespace_name", "p"),
-                self._column("tablespace_name", "ts"),
-            ),
-        )
+        if include_stats:
+            # The block size is only needed for SIZE_BYTES, and it is the
+            # tablespace's own unit rather than an assumed 8 KiB. When stats
+            # were not asked for the join is skipped entirely: reading
+            # NUM_ROWS is itself a statistics query.
+            with_block_size = JoinClause(
+                self,
+                left_table=partitions,
+                right_table=self._relation("user_tablespaces", "ts"),
+                join_type=JoinType.LEFT,
+                condition=self._equals(
+                    self._column("tablespace_name", "p"),
+                    self._column("tablespace_name", "ts"),
+                ),
+            )
+        else:
+            with_block_size = partitions
 
         projection = [
             self._column("table_owner", "p", "OWNER"),
@@ -1342,13 +1511,6 @@ class OracleIntrospectionMixin:
             self._column("high_value_length", "p", "HIGH_VALUE_LENGTH"),
             self._column("tablespace_name", "p", "TABLESPACE_NAME"),
             self._column("subpartition_count", "p", "SUBPARTITION_COUNT"),
-            self._column("num_rows", "p", "NUM_ROWS"),
-            ArithmeticOperation(
-                self,
-                "mul",
-                self._column("blocks", "p"),
-                self._column("block_size", "ts"),
-            ).as_("SIZE_BYTES"),
             self._column("partitioning_type", "pt", "PARTITIONING_TYPE"),
             self._column("subpartitioning_type", "pt", "SUBPARTITIONING_TYPE"),
             self._column("partition_count", "pt", "PARTITION_COUNT"),
@@ -1357,6 +1519,18 @@ class OracleIntrospectionMixin:
             self._column("segment_created", "p", "SEGMENT_CREATED"),
             self._column("read_only", "p", "READ_ONLY"),
         ]
+        if include_stats:
+            projection.extend(
+                [
+                    self._column("num_rows", "p", "NUM_ROWS"),
+                    ArithmeticOperation(
+                        self,
+                        "mul",
+                        self._column("blocks", "p"),
+                        self._column("block_size", "ts"),
+                    ).as_("SIZE_BYTES"),
+                ]
+            )
         if self.version_at_least((11, 1, 0)):
             projection.append(self._column("interval", "pt", "INTERVAL"))
 
@@ -1367,11 +1541,11 @@ class OracleIntrospectionMixin:
             where=self._where(
                 self._equals(
                     self._column("table_owner", "p"),
-                    Literal(self, str(schema).upper()),
+                    Parameter(self, str(schema).upper()),
                 ),
                 self._equals(
                     self._column("table_name", "p"),
-                    Literal(self, str(table_name).upper()),
+                    Parameter(self, str(table_name).upper()),
                 ),
             ),
             order_by=OrderByClause(self, [self._column("partition_position", "p")]),
@@ -1397,7 +1571,7 @@ class OracleIntrospectionMixin:
         as an inline literal and never as a bind value.
         """
         from rhosocial.activerecord.backend.expression import (
-            IsNullPredicate, JoinClause, JoinType, Literal, OrderByClause,
+            IsNullPredicate, JoinClause, JoinType, Parameter, OrderByClause,
             QueryStatement,
         )
 
@@ -1468,7 +1642,7 @@ class OracleIntrospectionMixin:
         if table_name:
             name_predicate = self._equals(
                 self._column("object_name", "p"),
-                Literal(self, str(table_name).upper()),
+                Parameter(self, str(table_name).upper()),
             )
 
         return QueryStatement(
@@ -1476,10 +1650,10 @@ class OracleIntrospectionMixin:
             select=projections,
             from_=with_arguments,
             where=self._where(
-                self._equals(self._column("owner", "p"), Literal(self, owner)),
+                self._equals(self._column("owner", "p"), Parameter(self, owner)),
                 self._equals(
                     self._column("object_type", "p"),
-                    Literal(self, routine_kind, inline=True),
+                    Parameter(self, routine_kind, inline=True),
                 ),
                 IsNullPredicate(self, self._column("procedure_name", "p")),
                 name_predicate,
@@ -1527,7 +1701,7 @@ class OracleIntrospectionMixin:
         check constraint, and the parser reads it as the value it is.
         """
         from rhosocial.activerecord.backend.expression import (
-            JoinClause, JoinType, Literal, OrderByClause, QueryStatement,
+            JoinClause, JoinType, Parameter, OrderByClause, QueryStatement,
         )
 
         params = expr.get_params()
@@ -1581,11 +1755,11 @@ class OracleIntrospectionMixin:
             where=self._where(
                 self._equals(
                     self._column("owner", "cons"),
-                    Literal(self, str(schema).upper()),
+                    Parameter(self, str(schema).upper()),
                 ),
                 self._equals(
                     self._column("table_name", "cons"),
-                    Literal(self, str(table_name).upper()),
+                    Parameter(self, str(table_name).upper()),
                 ),
             ),
             order_by=OrderByClause(
@@ -1594,6 +1768,93 @@ class OracleIntrospectionMixin:
                     self._column("constraint_name", "cons"),
                     self._column("position", "cols"),
                 ],
+            ),
+        ).to_sql()
+
+    # ------------------------------------------------------------------ #
+    # Object existence -- one named object, answered from the catalogue
+    # that keys it. These are the questions ``item_exists`` asks; the
+    # result is only "a row came back or not", so the projection stays the
+    # object's own name column and carries no metadata.
+    # ------------------------------------------------------------------ #
+
+    def format_table_exists_query_statement(
+        self, expr: "OracleTableExistsQueryStatement"
+    ) -> Tuple[str, tuple]:
+        """Whether ``ALL_TABLES`` names this table under this owner."""
+        from rhosocial.activerecord.backend.expression import Parameter, QueryStatement
+
+        params = expr.get_params()
+        table_name = str(params.get("table_name", "")).upper()
+        schema = str(params.get("schema", "")).upper()
+        return QueryStatement(
+            self,
+            select=[self._column("table_name")],
+            from_=self._relation("all_tables"),
+            where=self._where(
+                self._equals(self._column("owner"), Parameter(self, schema)),
+                self._equals(self._column("table_name"), Parameter(self, table_name)),
+            ),
+        ).to_sql()
+
+    def format_index_exists_query_statement(
+        self, expr: "OracleIndexExistsQueryStatement"
+    ) -> Tuple[str, tuple]:
+        """Whether ``ALL_INDEXES`` names this index under this owner."""
+        from rhosocial.activerecord.backend.expression import Parameter, QueryStatement
+
+        params = expr.get_params()
+        index_name = str(params.get("index_name", "")).upper()
+        owner = str(params.get("owner", "")).upper()
+        return QueryStatement(
+            self,
+            select=[self._column("index_name")],
+            from_=self._relation("all_indexes"),
+            where=self._where(
+                self._equals(self._column("owner"), Parameter(self, owner)),
+                self._equals(self._column("index_name"), Parameter(self, index_name)),
+            ),
+        ).to_sql()
+
+    def format_tablespace_exists_query_statement(
+        self, expr: "OracleTablespaceExistsQueryStatement"
+    ) -> Tuple[str, tuple]:
+        """Whether ``USER_TABLESPACES`` names this tablespace.
+
+        ``USER_TABLESPACES`` carries no owner column, so the name is the
+        whole question.
+        """
+        from rhosocial.activerecord.backend.expression import Parameter, QueryStatement
+
+        tablespace_name = str(expr.get_params().get("tablespace_name", "")).upper()
+        return QueryStatement(
+            self,
+            select=[self._column("tablespace_name")],
+            from_=self._relation("user_tablespaces"),
+            where=self._where(
+                self._equals(
+                    self._column("tablespace_name"),
+                    Parameter(self, tablespace_name),
+                )
+            ),
+        ).to_sql()
+
+    def format_domain_exists_query_statement(
+        self, expr: "OracleDomainExistsQueryStatement"
+    ) -> Tuple[str, tuple]:
+        """Whether ``ALL_DOMAINS`` names this domain under this owner."""
+        from rhosocial.activerecord.backend.expression import Parameter, QueryStatement
+
+        params = expr.get_params()
+        domain_name = str(params.get("domain_name", "")).upper()
+        owner = str(params.get("owner", "")).upper()
+        return QueryStatement(
+            self,
+            select=[self._column("name")],
+            from_=self._relation("all_domains"),
+            where=self._where(
+                self._equals(self._column("owner"), Parameter(self, owner)),
+                self._equals(self._column("name"), Parameter(self, domain_name)),
             ),
         ).to_sql()
 
@@ -1618,7 +1879,7 @@ class OracleIntrospectionMixin:
         narrowed by the same schema as the outer read.
         """
         from rhosocial.activerecord.backend.expression import (
-            Literal, QueryStatement, Subquery,
+            Parameter, QueryStatement, Subquery,
         )
 
         return Subquery(
@@ -1628,7 +1889,7 @@ class OracleIntrospectionMixin:
                 select=[self._column("type_name", "c")],
                 from_=self._relation("all_coll_types", "c"),
                 where=self._where(
-                    self._equals(self._column("owner", "c"), Literal(self, owner))
+                    self._equals(self._column("owner", "c"), Parameter(self, owner))
                 ),
             ),
         )
@@ -1645,10 +1906,10 @@ class OracleIntrospectionMixin:
         able to address them by name.
         """
         from rhosocial.activerecord.backend.expression import (
-            InPredicate, JoinClause, JoinType, Literal, LogicalPredicate,
+            InPredicate, JoinClause, JoinType, Parameter, LogicalPredicate,
             OrderByClause, QueryStatement, SetOperation, Subquery,
         )
-        from rhosocial.activerecord.backend.expression.query_sources import (
+        from rhosocial.activerecord.backend.expression.sources import (
             SetOperationKind,
         )
         from rhosocial.activerecord.backend.expression.types import (
@@ -1670,7 +1931,7 @@ class OracleIntrospectionMixin:
                 ),
                 self._equals(
                     self._column("object_type", "o"),
-                    Literal(self, "TYPE", inline=True),
+                    Parameter(self, "TYPE", inline=True),
                 ),
             ),
         )
@@ -1726,7 +1987,7 @@ class OracleIntrospectionMixin:
             ],
             with_attributes,
             self._where(
-                self._equals(self._column("owner", "t"), Literal(self, owner)),
+                self._equals(self._column("owner", "t"), Parameter(self, owner)),
                 LogicalPredicate(
                     self,
                     "NOT",
@@ -1751,7 +2012,7 @@ class OracleIntrospectionMixin:
                 ),
                 self._equals(
                     self._column("object_type", "o"),
-                    Literal(self, "TYPE", inline=True),
+                    Parameter(self, "TYPE", inline=True),
                 ),
             ),
         )
@@ -1795,7 +2056,7 @@ class OracleIntrospectionMixin:
             ],
             collection_object,
             self._where(
-                self._equals(self._column("owner", "c"), Literal(self, owner))
+                self._equals(self._column("owner", "c"), Parameter(self, owner))
             ),
         )
 

@@ -17,8 +17,22 @@ class OracleTruncateMixin:
     being dropped.
     """
 
+    #: TRUNCATE is one question with one master switch, ``supports_truncate``;
+    #: the formatter goes through the gate before spelling the statement.
+    __capability_gate__ = True
+
     def supports_truncate(self) -> bool:
         """Oracle supports ``TRUNCATE TABLE`` (measured on 18c/21c/23c)."""
+        return True
+
+    def validate_truncate_gate(self, expr) -> bool:
+        """One check: TRUNCATE is supported. Returns True or raises."""
+        if not self.supports_truncate():
+            raise UnsupportedFeatureError(
+                self.name,
+                "TRUNCATE",
+                f"{self.name} does not support TRUNCATE.",
+            )
         return True
 
     def format_truncate_statement(self, expr) -> Tuple[str, tuple]:
@@ -40,12 +54,7 @@ class OracleTruncateMixin:
                 f"got {type(expr.table).__name__}"
             )
 
-        if not self.supports_truncate():
-            raise UnsupportedFeatureError(
-                self.name,
-                "TRUNCATE",
-                f"{self.name} does not support TRUNCATE.",
-            )
+        self.validate_truncate_gate(expr)
 
         if expr.restart_identity or expr.continue_identity:
             if not self.supports_truncate_restart_identity():

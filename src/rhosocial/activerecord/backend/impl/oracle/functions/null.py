@@ -7,6 +7,8 @@ if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression import bases
     from ..dialect import OracleDialect
 
+from rhosocial.activerecord.backend.expression.functions import FunctionCall
+
 
 def nvl(
     dialect: "OracleDialect",
@@ -23,8 +25,7 @@ def nvl(
     Returns:
         A FunctionCall instance representing NVL
     """
-    from rhosocial.activerecord.backend.expression import core
-    return core.FunctionCall(dialect, "NVL", expr1, expr2)
+    return FunctionCall(dialect, "NVL", expr1, expr2)
 
 
 def nvl2(
@@ -44,8 +45,7 @@ def nvl2(
     Returns:
         A FunctionCall instance representing NVL2
     """
-    from rhosocial.activerecord.backend.expression import core
-    return core.FunctionCall(dialect, "NVL2", expr1, expr2, expr3)
+    return FunctionCall(dialect, "NVL2", expr1, expr2, expr3)
 
 
 def coalesce_oracle(
@@ -65,7 +65,7 @@ def coalesce_oracle(
     Returns:
         A CoalesceFunction representing COALESCE
     """
-    from rhosocial.activerecord.backend.expression.functions.string import (
+    from rhosocial.activerecord.backend.expression.functions import (
         CoalesceFunction,
     )
 
@@ -87,8 +87,7 @@ def nullif(
     Returns:
         A FunctionCall instance representing NULLIF
     """
-    from rhosocial.activerecord.backend.expression import core
-    return core.FunctionCall(dialect, "NULLIF", expr1, expr2)
+    return FunctionCall(dialect, "NULLIF", expr1, expr2)
 
 
 def lnnvl(
@@ -104,5 +103,4 @@ def lnnvl(
     Returns:
         A FunctionCall instance representing LNNVL
     """
-    from rhosocial.activerecord.backend.expression import core
-    return core.FunctionCall(dialect, "LNNVL", condition)
+    return FunctionCall(dialect, "LNNVL", condition)

@@ -4,7 +4,7 @@
 ``BaseExpression`` subclasses render SQL, so they belong in
 ``rhosocial.activerecord.backend.impl.oracle.expression``. Data types are no
 exception: a value-level ``DataType`` belongs in ``expression/types.py`` and a
-DDL-level type in ``expression/ddl/type.py``.
+DDL-level type in ``expression/statements/ddl/type.py``.
 
 The invariant is asserted mechanically rather than left to review, so a class
 cannot be reintroduced outside ``expression`` without a test failing.
@@ -15,7 +15,7 @@ import pkgutil
 
 import pytest
 
-from rhosocial.activerecord.backend.expression.bases import BaseExpression
+from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression
 from rhosocial.activerecord.backend.impl import oracle
 
 EXPRESSION_NS = oracle.__name__ + ".expression"

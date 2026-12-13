@@ -3,7 +3,7 @@
 
 from typing import Tuple, TYPE_CHECKING
 
-from rhosocial.activerecord.backend.expression.query_sources import SetOperation
+from rhosocial.activerecord.backend.expression.sources import SetOperation
 
 if TYPE_CHECKING:
     pass
@@ -26,6 +26,9 @@ class OracleSetOperationMixin:
     ``op`` word; Oracle spells the set difference ``MINUS`` where the standard
     says ``EXCEPT``, so this mixin maps the word to Oracle's spelling.
     """
+
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
 
     def supports_union(self) -> bool:
         return True

@@ -7,7 +7,7 @@ from typing import Tuple, TYPE_CHECKING
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
 if TYPE_CHECKING:
-    from rhosocial.activerecord.backend.expression.statements.ddl_database import (
+    from rhosocial.activerecord.backend.expression.statements import (
         AlterDatabaseStatement,
         CreateDatabaseStatement,
         DropDatabaseStatement,
@@ -28,6 +28,8 @@ class OracleDatabaseMixin:
     discover that the formatters here were never run. Nothing here executes on
     any path the dialect currently reaches.
     """
+
+    __capability_kind__ = "container"
 
     def supports_database(self) -> bool:
         return True

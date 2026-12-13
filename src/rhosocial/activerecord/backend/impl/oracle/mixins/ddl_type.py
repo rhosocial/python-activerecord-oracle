@@ -3,14 +3,13 @@
 
 from __future__ import annotations
 
-import re
 from typing import Any, Iterable, List, Optional, Tuple, cast
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.dialect.mixins.user_defined_type import UserDefinedTypeMixin
 from rhosocial.activerecord.backend.expression.bases import BaseExpression
 from rhosocial.activerecord.backend.expression.objects import Type
-from rhosocial.activerecord.backend.expression.statements.ddl_type import (
+from rhosocial.activerecord.backend.expression.statements import (
     AlterTypeStatement,
     CreateTypeStatement,
     DropTypeStatement,
@@ -18,8 +17,16 @@ from rhosocial.activerecord.backend.expression.statements.ddl_type import (
     TypeDefinition,
 )
 
-from ..expression.ddl.type import (
-    DropTypeBodyStatement,
+from .if_exists import supports_statement_if_exists
+
+from .._scan import (
+    collapse_whitespace,
+    cut_from_word,
+    leading_word_in,
+    remove_word_with_space,
+)
+from ..expression.statements.ddl.type import (
+    OracleDropTypeBodyStatement,
     OracleAlterTypeAddAttributeAction,
     OracleAlterTypeAddMethodAction,
     OracleAlterTypeCompileAction,
@@ -82,6 +89,8 @@ _TYPE_IF_EXISTS_DROP_BODY_ALTERNATIVE = (
 class OracleTypeDDLMixin(UserDefinedTypeMixin):
     """Oracle TYPE DDL capability checks and formatters."""
 
+    __capability_kind__ = "container"
+
     _TYPE_DEFINITION_TYPES = (
         OracleObjectTypeDefinition,
         OracleSqljTypeDefinition,
@@ -89,33 +98,8 @@ class OracleTypeDDLMixin(UserDefinedTypeMixin):
         OracleNestedTableTypeDefinition,
         OracleIncompleteTypeDefinition,
     )
-    _TYPE_ACTION_TYPES = (
-        OracleAlterTypeAddAttributeAction,
-        OracleAlterTypeModifyAttributeAction,
-        OracleAlterTypeDropAttributeAction,
-        OracleAlterTypeAddMethodAction,
-        OracleAlterTypeDropMethodAction,
-        OracleAlterTypeLimitAction,
-        OracleAlterTypeElementTypeAction,
-        OracleAlterTypeCompileAction,
-        OracleAlterTypeFinalAction,
-        OracleAlterTypeInstantiableAction,
-        OracleAlterTypeResetAction,
-    )
     _TYPE_MIN_VERSION = (9, 0, 0)
     _TYPE_PERSISTABLE_MIN_VERSION = (18, 0, 0)
-
-    #: The line the ``IF [NOT] EXISTS`` clause was *backported* to, and the
-    #: release update on that line that carries it.  Oracle dates this one in
-    #: its own words, so the threshold is a release update and has to be read
-    #: from ``VERSION_FULL`` - see :meth:`_supports_type_if_exists`.
-    _TYPE_IF_EXISTS_LINE = 19
-    _TYPE_IF_EXISTS_RU = 28
-
-    #: The line from which the clause is in the **base release**, so on and
-    #: after it the base version alone decides and the release update is not
-    #: consulted.  The reference documents it there with no release note at all.
-    _TYPE_IF_EXISTS_BASE_LINE = 23
 
     def _has_type_support(self) -> bool:
         version = getattr(self, "_version", None)
@@ -129,7 +113,7 @@ class OracleTypeDDLMixin(UserDefinedTypeMixin):
         """Whether this server accepts ``IF [NOT] EXISTS`` on TYPE DDL.
 
         The clause has **two** documented anchors and they are not the same
-        shape, which is why one constant cannot express it:
+        shape, which is why one base-version tuple cannot express it:
 
         * **19c, release update 28** — the 19c SQL Language Reference's
           ``CREATE TYPE`` page documents ``IF NOT EXISTS`` and dates it in the
@@ -180,29 +164,12 @@ class OracleTypeDDLMixin(UserDefinedTypeMixin):
         and the direction of the error is the safe one: refusing a statement a
         server would have honoured is recoverable, silently dropping a type is
         not.
+
+        The rule is shared with every other statement-level ``IF [NOT]
+        EXISTS`` family through
+        :func:`~.if_exists.supports_statement_if_exists`.
         """
-        version = getattr(self, "_version", None)
-        if version is None:
-            return False
-        version = cast(Tuple[int, ...], tuple(version))
-        if not version:
-            return False
-        if version[0] >= self._TYPE_IF_EXISTS_BASE_LINE:
-            # Base release: the clause is in it, with no release-update note.
-            return True
-        if version[0] != self._TYPE_IF_EXISTS_LINE:
-            return False
-        full_version = getattr(self, "version_full", None)
-        configured_ru = cast(Optional[int], getattr(self, "_ru_version", None))
-        ru_version = configured_ru
-        if full_version and len(full_version) >= 2:
-            full_version = cast(Tuple[int, ...], tuple(full_version))
-            if full_version[0] != self._TYPE_IF_EXISTS_LINE:
-                return False
-            if configured_ru is not None and configured_ru != full_version[1]:
-                return False
-            ru_version = full_version[1]
-        return ru_version is not None and ru_version >= self._TYPE_IF_EXISTS_RU
+        return supports_statement_if_exists(self)
 
     def supports_type_objects(self) -> bool:
         return self._has_type_support()
@@ -219,24 +186,6 @@ class OracleTypeDDLMixin(UserDefinedTypeMixin):
     def supported_type_definitions(self) -> Tuple[Type[TypeDefinition], ...]:
         return self._TYPE_DEFINITION_TYPES
 
-    def supports_type_definition(
-        self,
-        definition_type: Type[TypeDefinition],
-    ) -> bool:
-        try:
-            return issubclass(definition_type, self._TYPE_DEFINITION_TYPES)
-        except TypeError:
-            return False
-
-    def supports_type_alter_action(
-        self,
-        action_type: Type[TypeAlterAction],
-    ) -> bool:
-        try:
-            return issubclass(action_type, self._TYPE_ACTION_TYPES)
-        except TypeError:
-            return False
-
     def supports_create_type_or_replace(self) -> bool:
         return self._has_type_support()
 
@@ -248,9 +197,6 @@ class OracleTypeDDLMixin(UserDefinedTypeMixin):
 
     def supports_drop_type_if_exists(self) -> bool:
         return self._supports_type_if_exists()
-
-    def supports_multiple_type_alter_actions(self) -> bool:
-        return self._has_type_support()
 
     def supports_create_type_body(self) -> bool:
         return self._has_type_support()
@@ -405,15 +351,14 @@ class OracleTypeDDLMixin(UserDefinedTypeMixin):
             return f"{kind} {method.name}{parameter_sql}"
         if method.declaration is None:
             raise ValueError("DROP method requires a method name or declaration")
-        declaration = re.sub(r"\s+", " ", method.declaration.strip())
-        declaration = re.sub(r"\bRETURN\b.*$", "", declaration, flags=re.IGNORECASE).strip()
-        declaration = re.sub(r"\bDROP\s+", "", declaration, flags=re.IGNORECASE).strip()
+        declaration = collapse_whitespace(method.declaration.strip())
+        declaration = cut_from_word(declaration, "RETURN").strip()
+        declaration = remove_word_with_space(declaration, "DROP").strip()
         if not declaration:
             raise ValueError("DROP method requires a method name or declaration")
-        if not re.match(
-            r"(?:MAP|ORDER|MEMBER|STATIC|CONSTRUCTOR)\b",
+        if not leading_word_in(
             declaration,
-            re.IGNORECASE,
+            ("MAP", "ORDER", "MEMBER", "STATIC", "CONSTRUCTOR"),
         ):
             declaration = f"MEMBER FUNCTION {declaration}"
         return declaration
@@ -504,7 +449,7 @@ class OracleTypeDDLMixin(UserDefinedTypeMixin):
             raise ValueError("SQLJ object types require EXTERNAL NAME")
         parts.append(self._format_external_name(external_name))
         language = expr.language
-        if not isinstance(language, str) or re.sub(r"\s+", " ", language.strip().upper()) != "JAVA":
+        if not isinstance(language, str) or collapse_whitespace(language).upper() != "JAVA":
             raise ValueError("SQLJ object types only support LANGUAGE JAVA")
         parts.append("LANGUAGE JAVA")
         members = []
@@ -564,11 +509,6 @@ class OracleTypeDDLMixin(UserDefinedTypeMixin):
             and not self.supports_type_persistable()
         ):
             raise UnsupportedFeatureError(self.name, "TYPE PERSISTABLE clause")
-        if not self.supports_type_definition(type(expr)):
-            raise UnsupportedFeatureError(
-                self.name,
-                f"TYPE definition {expr.definition_kind}",
-            )
         if isinstance(expr, OracleSqljTypeDefinition):
             return self._format_sqlj_definition(expr), ()
         if isinstance(expr, OracleObjectTypeDefinition):
@@ -579,7 +519,9 @@ class OracleTypeDDLMixin(UserDefinedTypeMixin):
             return self._format_nested_table_definition(expr), ()
         if isinstance(expr, OracleIncompleteTypeDefinition):
             return "", ()
-        raise UnsupportedFeatureError(self.name, "TYPE definition")
+        raise UnsupportedFeatureError(
+            self.name, f"TYPE definition {expr.definition_kind}"
+        )
 
     def format_create_type_statement(
         self,
@@ -604,11 +546,6 @@ class OracleTypeDDLMixin(UserDefinedTypeMixin):
             expr.definition, _ResolvedFlagView
         ) and expr.definition.force:
             raise ValueError("CREATE TYPE IF NOT EXISTS cannot be combined with FORCE")
-        if not self.supports_type_definition(type(expr.definition)):
-            raise UnsupportedFeatureError(
-                self.name,
-                f"TYPE definition {expr.definition.definition_kind}",
-            )
         definition_sql, definition_params = expr.definition.to_sql()
         if definition_params:
             raise ValueError("CREATE TYPE must render without bind parameters")
@@ -635,11 +572,6 @@ class OracleTypeDDLMixin(UserDefinedTypeMixin):
         return " ".join(parts), tuple(definition_params)
 
     def _format_single_action(self, action: TypeAlterAction) -> Tuple[str, tuple]:
-        if not self.supports_type_alter_action(type(action)):
-            raise UnsupportedFeatureError(
-                self.name,
-                f"ALTER TYPE action {action.action_kind}",
-            )
         action_sql, params = action.to_sql()
         return action_sql, tuple(params)
 
@@ -723,11 +655,6 @@ class OracleTypeDDLMixin(UserDefinedTypeMixin):
         return cast(str, family)
 
     def format_type_alter_action(self, expr: TypeAlterAction) -> Tuple[str, tuple]:
-        if not self.supports_type_alter_action(type(expr)):
-            raise UnsupportedFeatureError(
-                self.name,
-                f"ALTER TYPE action {expr.action_kind}",
-            )
         if isinstance(expr, OracleAlterTypeInstantiableAction):
             value = "INSTANTIABLE" if expr.resolved_instantiable else "NOT INSTANTIABLE"
             suffix = self._format_dependent_clause(expr)
@@ -805,20 +732,7 @@ class OracleTypeDDLMixin(UserDefinedTypeMixin):
                 "ALTER TYPE IF EXISTS",
                 _TYPE_IF_EXISTS_ALTER_ALTERNATIVE,
             )
-        actions = list(expr.actions)
-        if len(actions) > 1 and not self.supports_multiple_type_alter_actions():
-            raise UnsupportedFeatureError(self.name, "multiple ALTER TYPE actions")
-        if len(actions) == 1:
-            action_sql, action_params = self._format_single_action(actions[0])
-        else:
-            family = self._validate_alter_action_sequence(actions)
-            if family.startswith("attribute."):
-                action_sql, action_params = self._format_attribute_action_group(
-                    actions,
-                    family.rsplit(".", 1)[1].upper(),
-                )
-            else:
-                action_sql, action_params = self._format_method_action_group(actions)
+        action_sql, action_params = self._format_single_action(expr.action)
         parts = ["ALTER TYPE"]
         if expr.if_exists:
             parts.append("IF EXISTS")
@@ -892,7 +806,7 @@ class OracleTypeDDLMixin(UserDefinedTypeMixin):
 
     def format_drop_type_body_statement(
         self,
-        expr: DropTypeBodyStatement,
+        expr: OracleDropTypeBodyStatement,
     ) -> Tuple[str, tuple]:
         if not self.supports_type_objects() or not self.supports_drop_type_body():
             raise UnsupportedFeatureError(self.name, "DROP TYPE BODY")

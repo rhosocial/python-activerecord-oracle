@@ -1,0 +1,1 @@
+{"kind":"oracle_comment_on_statement","params":{"object_type":"TABLE","object":{"kind":"table","params":{"name":"t","catalog_name":null,"schema_name":null,"catalog_need_quote":true,"schema_need_quote":true,"name_need_quote":true}},"comment":"x","column":null}}

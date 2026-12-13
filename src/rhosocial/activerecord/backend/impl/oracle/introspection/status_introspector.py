@@ -20,9 +20,10 @@ from rhosocial.activerecord.backend.introspection.status import (
     AbstractStatusIntrospector,
     AsyncAbstractStatusIntrospector,
 )
-from rhosocial.activerecord.backend.expression.core import Column, Literal
+from rhosocial.activerecord.backend.expression.column_types import Column
+from rhosocial.activerecord.backend.expression.value_types import Parameter
 from rhosocial.activerecord.backend.expression.predicates import InPredicate
-from rhosocial.activerecord.backend.expression.statements.dql import QueryStatement
+from rhosocial.activerecord.backend.expression.statements import QueryStatement
 
 
 def _parameter_query(dialect) -> QueryStatement:
@@ -54,12 +55,12 @@ def _parameter_query(dialect) -> QueryStatement:
         where=InPredicate(
             dialect,
             Column(dialect, "name"),
-            # The list travels as one tuple-valued Literal, which is the
+            # The list travels as one tuple-valued Parameter, which is the
             # spelling core's own ``in_`` helper uses: a tuple rather than a
             # list, because the tuple is what survives the round-trip and a
             # list is what an IN clause from hand-joined SQL would have
             # produced.
-            Literal(
+            Parameter(
                 dialect,
                 tuple(name for name, *_ in ORACLE_CONFIG_PARAMS),
             ),

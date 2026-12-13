@@ -1,0 +1,1 @@
+{"kind":"oracle_create_database_link_statement","params":{"link_name":"conn_str","user":null,"identified_by":null,"using":null,"public":false,"shared":false}}

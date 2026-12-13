@@ -5,6 +5,9 @@ from typing import Any, List, Tuple
 class OracleJSONFunctionMixin(object):
     """Oracle JSON function implementation."""
 
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     def supports_json_type(self) -> bool:
         """Native JSON type is supported since Oracle 21c."""
         return getattr(self, 'version', (21, 0, 0)) >= (21, 0, 0)
@@ -21,11 +24,11 @@ class OracleJSONFunctionMixin(object):
         """JSON Relational Duality is supported since Oracle 23ai."""
         return getattr(self, 'version', (23, 0, 0)) >= (23, 0, 0)
 
-    def format_json_extract(self, col_expr: str, path: str) -> Tuple[str, tuple]:
+    def build_json_extract(self, col_expr: str, path: str) -> Tuple[str, tuple]:
         """Format JSON_VALUE function for scalar extraction."""
         return f"JSON_VALUE({col_expr}, '$.{path}')", ()
 
-    def format_json_query(self, col_expr: str, path: str) -> Tuple[str, tuple]:
+    def build_json_query(self, col_expr: str, path: str) -> Tuple[str, tuple]:
         """Format JSON_QUERY function for object/array extraction."""
         return f"JSON_QUERY({col_expr}, '$.{path}')", ()
 
@@ -66,11 +69,11 @@ class OracleJSONFunctionMixin(object):
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, col_params
 
-    def format_json_exists(self, col_expr: str, path: str) -> Tuple[str, tuple]:
+    def build_json_exists(self, col_expr: str, path: str) -> Tuple[str, tuple]:
         """Format JSON_EXISTS function for existence check."""
         return f"JSON_EXISTS({col_expr}, '$.{path}')", ()
 
-    def format_json_table(self, alias: str, col_expr: str,
+    def build_json_table(self, alias: str, col_expr: str,
                           columns: List[Tuple[str, str]]) -> Tuple[str, tuple]:
         """Format JSON_TABLE function with an external alias.
 
@@ -89,7 +92,7 @@ class OracleJSONFunctionMixin(object):
         cols_sql = ", ".join(col_parts)
         return f"JSON_TABLE({col_expr}, '$' COLUMNS ({cols_sql})) {alias}", ()
 
-    def format_json_merge_patch(self, col_expr: str, patch_json: str,
+    def build_json_merge_patch(self, col_expr: str, patch_json: str,
                                 params: Any) -> Tuple[str, tuple]:
         """Format JSON_MERGE_PATCH function.
 
@@ -107,11 +110,11 @@ class OracleJSONFunctionMixin(object):
         existing: Tuple = tuple(params) if params else ()
         return f"JSON_MERGE_PATCH({col_expr}, {self.p()})", existing + (patch_json,)
 
-    def format_json_array(self, *elements: Any) -> Tuple[str, tuple]:
+    def build_json_array(self, *elements: Any) -> Tuple[str, tuple]:
         """Format JSON_ARRAY function."""
         return f"JSON_ARRAY({', '.join(str(e) for e in elements)})", ()
 
-    def format_json_object(self, *pairs: Tuple[str, str]) -> Tuple[str, tuple]:
+    def build_json_object(self, *pairs: Tuple[str, str]) -> Tuple[str, tuple]:
         """Format JSON_OBJECT function using Oracle KEY/VALUE syntax."""
         parts = [f"KEY {k} VALUE {v}" for k, v in pairs]
         return f"JSON_OBJECT({', '.join(parts)})", ()

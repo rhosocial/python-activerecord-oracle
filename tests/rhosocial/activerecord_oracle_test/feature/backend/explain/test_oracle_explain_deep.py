@@ -6,9 +6,10 @@ pins what is genuinely backend-specific, using the expression system only:
 
 * Capability gates and the exact SQL rendered by ``format_explain_statement``
   are checked construction-level. Oracle's ``EXPLAIN PLAN FOR`` writes to
-  ``PLAN_TABLE`` and yields no client result set, so this backend renders a
-  ``SELECT 1 AS EXPLAIN_PLAN FROM DUAL`` fallback and advertises ANALYZE / FORMAT
-  as unsupported. The wrapped statement is always built from expression objects
+  ``PLAN_TABLE`` and yields no client result set; the dialect renders that
+  statement, and the CLI adapter reads the plan back from ``PLAN_TABLE``. The
+  dialect advertises ANALYZE / FORMAT and PostgreSQL-style option words as
+  unsupported. The wrapped statement is always built from expression objects
   (``QueryStatement`` / ``NamedRelationRef`` / ``Table`` / ``Column`` / ...) --
   never from a SQL string.
 * PLAN_TABLE result *interpretation* is checked through the production
@@ -16,13 +17,10 @@ pins what is genuinely backend-specific, using the expression system only:
   OBJECT_NAME / ID / PARENT_ID rows into a tree and exposes scan / index / join
   / aggregate evidence.
 
-A live-DB PLAN_TABLE test is deliberately absent. Oracle has no expression type
-for the ``EXPLAIN PLAN SET STATEMENT_ID ... FOR`` + ``PLAN_TABLE`` flow, and
-neither ``OracleBackend`` nor ``AsyncOracleBackend`` implements ``explain()``;
-the local renderer only produces the SELECT-from-DUAL fallback. There is
-therefore no way to obtain real plan rows through the public expression API,
-and hand-built SQL is forbidden. Real EXPLAIN acceptance against a partitioned
-table is already covered by the ``execute/partition`` tests.
+A live-DB PLAN_TABLE test is deliberately absent. The CLI adapter performs the
+``EXPLAIN PLAN ... FOR`` + ``PLAN_TABLE`` read at runtime; here the renderer and
+the result parser are pinned separately. Real EXPLAIN acceptance against a
+partitioned table is already covered by the ``execute/partition`` tests.
 """
 
 from typing import Any, Dict, Optional, Tuple
@@ -30,6 +28,7 @@ from typing import Any, Dict, Optional, Tuple
 import pytest
 
 from rhosocial.activerecord.backend.dialect import protocols as dialect_protocols
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression import (
     AllColumnsWildcard,
     Column,
@@ -38,7 +37,7 @@ from rhosocial.activerecord.backend.expression import (
     ExplainOptions,
     ExplainStatement,
     ExplainType,
-    Literal,
+    Parameter,
     QueryStatement,
 )
 from rhosocial.activerecord.backend.expression.objects import Table
@@ -52,7 +51,7 @@ from rhosocial.activerecord.backend.impl.oracle.explain import (
 
 # --- helpers ---------------------------------------------------------------
 
-_FALLBACK_SQL = "SELECT 1 AS EXPLAIN_PLAN FROM DUAL"
+_EXPLAIN_FOR = "EXPLAIN PLAN FOR "
 
 
 def _dialect() -> oracle_dialect.OracleDialect:
@@ -71,7 +70,7 @@ def _query(dialect: oracle_dialect.OracleDialect) -> QueryStatement:
                 dialect,
                 ">",
                 Column(dialect, "price"),
-                Literal(dialect, 100),
+                Parameter(dialect, 100),
             ),
         ),
     )
@@ -124,7 +123,7 @@ def _plan_row(
 
 
 class TestOracleExplainCapabilities:
-    """Oracle advertises EXPLAIN PLAN but no ANALYZE / FORMAT options."""
+    """Oracle advertises EXPLAIN PLAN but no ANALYZE / FORMAT / option clauses."""
 
     def test_supports_explain_plan(self) -> None:
         dialect = _dialect()
@@ -135,49 +134,107 @@ class TestOracleExplainCapabilities:
         """Oracle has no EXPLAIN ANALYZE equivalent."""
         assert _dialect().supports_explain_analyze() is False
 
+    def test_text_format_is_the_default_plan(self) -> None:
+        """The plan is text; ``TEXT`` names the default, other formats do not exist."""
+        assert _dialect().supports_explain_format_text() is True
+
     @pytest.mark.parametrize(
-        "format_type",
-        [f.value for f in ExplainFormat] + ["DOT", "BASIC", "TREE"],
+        "probe",
+        [
+            "supports_explain_format_json",
+            "supports_explain_format_xml",
+            "supports_explain_format_yaml",
+            "supports_explain_format_tree",
+            "supports_explain_format_traditional",
+        ],
     )
-    def test_supports_explain_format_is_false_for_every_format(self, format_type) -> None:
-        """No FORMAT option is part of Oracle's EXPLAIN PLAN grammar."""
-        assert _dialect().supports_explain_format(format_type) is False
+    def test_no_explain_format_switch_is_on(self, probe: str) -> None:
+        """No other FORMAT option is part of Oracle's EXPLAIN PLAN grammar."""
+        assert getattr(_dialect(), probe)() is False, probe
+
+    @pytest.mark.parametrize(
+        "probe",
+        [
+            "supports_explain_verbose",
+            "supports_explain_costs",
+            "supports_explain_buffers",
+            "supports_explain_timing",
+            "supports_explain_settings",
+            "supports_explain_wal",
+        ],
+    )
+    def test_no_explain_option_switch_is_on(self, probe: str) -> None:
+        """Oracle's EXPLAIN PLAN statement carries none of these option clauses."""
+        assert getattr(_dialect(), probe)() is False, probe
+
+    def test_the_old_format_probe_is_gone(self) -> None:
+        """``supports_explain_format`` took a format name; the switches replace it."""
+        assert not hasattr(_dialect(), "supports_explain_format")
 
 
 class TestOracleExplainRendering:
-    """Exact fallback SQL for expression-built EXPLAIN statements."""
+    """Exact EXPLAIN PLAN SQL for expression-built statements."""
+
+    @pytest.mark.parametrize(
+        "options",
+        [None, ExplainOptions()],
+        ids=["none", "default"],
+    )
+    def test_format_explain_statement_emits_explain_plan_for(self, options) -> None:
+        """An EXPLAIN that asks for no option renders ``EXPLAIN PLAN FOR``."""
+        dialect = _dialect()
+        inner_sql, inner_params = _query(dialect).to_sql()
+        sql, params = _render(dialect, options)
+        assert sql == _EXPLAIN_FOR + inner_sql
+        assert params == inner_params
 
     @pytest.mark.parametrize(
         "options",
         [
-            None,
-            ExplainOptions(),
             ExplainOptions(analyze=True),
+            ExplainOptions(type=ExplainType.ANALYZE),
             ExplainOptions(format=ExplainFormat.JSON),
-            ExplainOptions(type=ExplainType.ANALYZE, verbose=True, buffers=True, timing=True),
+            ExplainOptions(costs=False),
+            ExplainOptions(buffers=True),
+            ExplainOptions(verbose=True),
+            ExplainOptions(timing=True),
+            ExplainOptions(settings=True),
+            ExplainOptions(wal=True),
         ],
-        ids=["none", "default", "analyze", "json", "analyze-verbose"],
+        ids=[
+            "analyze",
+            "type-analyze",
+            "json",
+            "costs-off",
+            "buffers",
+            "verbose",
+            "timing",
+            "settings",
+            "wal",
+        ],
     )
-    def test_format_explain_statement_emits_exact_fallback(self, options) -> None:
-        """Every option combination renders the same SELECT-from-DUAL fallback."""
-        sql, params = _render(_dialect(), options)
-        assert sql == _FALLBACK_SQL, "Oracle EXPLAIN must render the SELECT 1 fallback"
-        assert params == (), "the fallback has no parameters"
+    def test_format_explain_statement_refuses_unsupported_options(self, options) -> None:
+        """An option Oracle's grammar has no clause for is refused, not dropped."""
+        with pytest.raises(UnsupportedFeatureError):
+            _render(_dialect(), options)
 
-    def test_explain_statement_to_sql_uses_fallback(self) -> None:
+    def test_explain_statement_to_sql_uses_explain_plan_for(self) -> None:
         """Expression.to_sql() dispatches through format_explain_statement."""
         dialect = _dialect()
+        inner_sql, inner_params = _query(dialect).to_sql()
         expr = ExplainStatement(dialect, statement=_query(dialect))
         sql, params = expr.to_sql()
-        assert sql == _FALLBACK_SQL
-        assert params == ()
+        assert sql == _EXPLAIN_FOR + inner_sql
+        assert params == inner_params
 
-    def test_fallback_is_independent_of_wrapped_statement(self) -> None:
-        """Two different expression-built queries render the identical fallback."""
+    def test_explain_sql_tracks_the_wrapped_statement(self) -> None:
+        """Two different queries render two different EXPLAIN statements."""
         dialect = _dialect()
-        assert _render(dialect, statement=_query(dialect)) == _render(
-            dialect, statement=_wildcard_query(dialect)
-        )
+        first = _render(dialect, statement=_query(dialect))
+        second = _render(dialect, statement=_wildcard_query(dialect))
+        assert first != second
+        assert first[0].startswith(_EXPLAIN_FOR)
+        assert second[0].startswith(_EXPLAIN_FOR)
 
 
 # --- result interpretation, synthetic PLAN_TABLE rows (no DB) --------------

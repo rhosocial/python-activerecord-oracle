@@ -9,7 +9,6 @@ native driver, so the async handlers are exercised with ``AsyncMock`` too.
 
 import argparse
 import asyncio
-import json
 from dataclasses import dataclass
 from enum import Enum
 from types import SimpleNamespace
@@ -21,13 +20,18 @@ import pytest
 from rhosocial.activerecord.backend.dialect.exceptions import DialectNotAdaptedException
 from rhosocial.activerecord.backend.errors import ConnectionError, QueryError
 from rhosocial.activerecord.backend.impl.oracle.cli import (
-    info,
     introspect,
     named_expression,
     query,
 )
-from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
 from rhosocial.activerecord.backend.options import StatementType
+
+from support.rich_env import no_rich
+
+#: Content assertions belong to the no-rich run: with rich the same command
+#: renders a table, so asserting the text there would only re-read the renderer.
+#: The style-only side is ``test_cli_rich_smoke.py``.
+pytestmark = no_rich
 
 
 # ---------------------------------------------------------------------------
@@ -42,6 +46,7 @@ def _make_parser(module: Any) -> argparse.ArgumentParser:
 
 
 def _info_args(**overrides: Any) -> SimpleNamespace:
+    """A namespace carrying every flag the query handlers read."""
     values = dict(
         output="json",
         rich_ascii=False,
@@ -58,276 +63,6 @@ def _info_args(**overrides: Any) -> SimpleNamespace:
     )
     values.update(overrides)
     return SimpleNamespace(**values)
-
-
-# ===========================================================================
-# info.py
-# ===========================================================================
-
-
-class TestInfoHelpers:
-    @pytest.mark.parametrize(
-        "raw,expected",
-        [
-            ("19.0.0", (19, 0, 0)),
-            ("21", (21, 0, 0)),
-            ("21.3", (21, 3, 0)),
-            ("23.1.4", (23, 1, 4)),
-            ("19.0.0.7", (19, 0, 0)),
-        ],
-    )
-    def test_parse_version(self, raw: str, expected: tuple) -> None:
-        assert info.parse_version(raw) == expected
-
-    def test_get_protocol_support_methods(self) -> None:
-        class FakeProtocol:
-            constant = "not callable"
-
-            def supports_widgets(self) -> bool:
-                return True
-
-            def is_gadgets_available(self) -> bool:
-                return True
-
-            def unrelated(self) -> None:
-                pass
-
-        assert info.get_protocol_support_methods(FakeProtocol) == [
-            "is_gadgets_available",
-            "supports_widgets",
-        ]
-
-    def test_check_protocol_support(self) -> None:
-        class FakeProtocol:
-            def supports_bool(self) -> bool:
-                return True
-
-            def supports_explain_format(self, fmt: str) -> bool:
-                return True
-
-            def supports_needs_arg(self, value: str) -> bool:
-                return True
-
-            def is_thing_available(self) -> bool:
-                return True
-
-            def supports_raises(self) -> bool:
-                raise RuntimeError("boom")
-
-        class FakeDialect:
-            def supports_bool(self) -> bool:
-                return True
-
-            def supports_explain_format(self, fmt: str) -> bool:
-                return fmt == "JSON"
-
-            def is_thing_available(self) -> bool:
-                return False
-
-            def supports_raises(self) -> bool:
-                raise RuntimeError("boom")
-
-        result = info.check_protocol_support(FakeDialect(), FakeProtocol)
-        assert result["supports_bool"] is True
-        assert result["is_thing_available"] is False
-        assert result["supports_raises"] is False
-        assert result["supports_needs_arg"] is False
-        fmt = result["supports_explain_format"]
-        assert fmt["supported"] == 1
-        assert fmt["total"] == 6
-        assert fmt["args"]["JSON"] is True
-        assert fmt["args"]["TEXT"] is False
-
-    def test_check_protocol_support_missing_method(self) -> None:
-        class FakeProtocol:
-            def supports_missing(self) -> bool:
-                return True
-
-        assert info.check_protocol_support(object(), FakeProtocol) == {
-            "supports_missing": False
-        }
-
-    @pytest.mark.parametrize(
-        "support,expected",
-        [
-            ({"a": True, "b": False}, (1, 2)),
-            ({"a": {"supported": 2, "total": 5, "args": {}}}, (2, 5)),
-            ({}, (0, 0)),
-        ],
-    )
-    def test_calculate_protocol_stats(self, support: dict, expected: tuple) -> None:
-        assert info._calculate_protocol_stats(support) == expected
-
-    @pytest.mark.parametrize(
-        "pct,expected",
-        [
-            (100.0, ("green", "[OK]")),
-            (75.0, ("yellow", "[~]")),
-            (50.0, ("yellow", "[~]")),
-            (25.0, ("red", "[~]")),
-            (0.0, ("red", "[X]")),
-        ],
-    )
-    def test_status_style(self, pct: float, expected: tuple) -> None:
-        assert info._get_status_style(pct) == expected
-
-    @pytest.mark.parametrize(
-        "method,expected",
-        [
-            ("supports_native_json", "native json"),
-            ("is_vector_available", "is vector available"),
-            ("supports_for_update_nowait", "for update nowait"),
-        ],
-    )
-    def test_format_method_display(self, method: str, expected: str) -> None:
-        assert info._format_method_display(method) == expected
-
-    def test_display_method_details_bool(self) -> None:
-        console = MagicMock()
-        info._display_method_details(console, "supports_pivot", True)
-        text = " ".join(str(c) for c in console.print.call_args_list)
-        assert "pivot" in text
-        assert "[OK]" in text
-
-    def test_display_method_details_dict(self) -> None:
-        console = MagicMock()
-        info._display_method_details(
-            console,
-            "supports_explain_format",
-            {"supported": 1, "total": 2, "args": {"JSON": True, "TEXT": False}},
-        )
-        text = " ".join(str(c) for c in console.print.call_args_list)
-        assert "JSON" in text and "TEXT" in text
-
-    def test_build_protocol_info_verbose_levels(self) -> None:
-        class FakeProtocol:
-            def supports_one(self) -> bool:
-                return True
-
-        brief = info._build_protocol_info(FakeProtocol(), "g", [FakeProtocol], 0)
-        detailed = info._build_protocol_info(FakeProtocol(), "g", [FakeProtocol], 2)
-        assert brief["FakeProtocol"] == {"supported": 1, "total": 1, "percentage": 100.0}
-        assert "methods" in detailed["FakeProtocol"]
-
-    def test_display_protocol_item_and_group(self) -> None:
-        console = MagicMock()
-        stats = {"percentage": 50.0, "supported": 1, "total": 2}
-        info._display_protocol_item(console, "P", stats, 0)
-        text = " ".join(str(c) for c in console.print.call_args_list)
-        assert "P:" in text and "50%" in text and "1/2" in text
-
-        console.reset_mock()
-        info._display_protocol_group(console, "Query Features", {"P": stats}, 0)
-        assert console.print.called
-
-    def test_display_info_rich(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        console = MagicMock()
-        fake_console_module = SimpleNamespace(Console=lambda **kwargs: console)
-        monkeypatch.setitem(__import__("sys").modules, "rich", SimpleNamespace())
-        monkeypatch.setitem(
-            __import__("sys").modules, "rich.console", fake_console_module
-        )
-        monkeypatch.setattr(
-            info, "_display_protocol_group", lambda *a: None
-        )
-        info._display_info_rich(
-            {"protocols": {}}, 0, "19.0.0", is_connected=False
-        )
-        text = " ".join(str(c) for c in console.print.call_args_list)
-        assert "Oracle Environment Information" in text
-        assert "no database connection" in text
-
-
-class TestInfoParser:
-    def test_defaults(self) -> None:
-        args = _make_parser(info).parse_args(["info"])
-        assert args.output == "table"
-        assert args.verbose == 0
-        assert args.rich_ascii is False
-        assert args.version is None
-
-    def test_choices_and_version(self) -> None:
-        parser = _make_parser(info)
-        args = parser.parse_args(["info", "-o", "json", "-vv", "--version", "21.0.0"])
-        assert args.output == "json"
-        assert args.verbose == 2
-        assert args.version == "21.0.0"
-        with pytest.raises(SystemExit):
-            parser.parse_args(["info", "-o", "yaml"])
-
-
-class TestInfoHandle:
-    def test_offline_with_version(self, capsys: pytest.CaptureFixture) -> None:
-        result = info.handle(_info_args(version="19.0.0"))
-        assert result["database"] == {
-            "type": "oracle",
-            "version": "19.0.0",
-            "version_tuple": [19, 0, 0],
-            "connected": False,
-        }
-        assert result["pagination"]["fetch_first"] is True
-        assert result["pagination"]["rownum"] is True
-        assert set(result["features"]) == {
-            "hierarchical_queries",
-            "pivot",
-            "unpivot",
-            "query_hints",
-            "native_json",
-            "boolean_type",
-            "vector_type",
-            "json_duality",
-        }
-        assert set(result["locking"]) == {
-            "for_update",
-            "for_update_nowait",
-            "for_update_wait",
-            "for_update_skip_locked",
-        }
-        assert result["protocols"]
-        assert json.loads(capsys.readouterr().out)["database"]["version"] == "19.0.0"
-
-    def test_offline_without_version_marks_unknown(self) -> None:
-        result = info.handle(_info_args(version=None))
-        assert result["database"]["version"] == "unknown"
-        assert result["database"]["version_tuple"] is None
-        assert result["pagination"]["fetch_first"] is None
-        assert result["locking"]["for_update_skip_locked"] is None
-
-    def test_connected_mode(self) -> None:
-        backend = MagicMock()
-        backend.dialect = OracleDialect(version=(21, 0, 0))
-        backend.get_server_version.return_value = (21, 3, 0)
-        with (
-            patch.object(info, "connection_named", return_value=True),
-            patch.object(info, "resolve_connection_config_from_args", return_value=object()),
-            patch(
-                "rhosocial.activerecord.backend.impl.oracle.backend.OracleBackend",
-                return_value=backend,
-            ),
-        ):
-            result = info.handle(_info_args())
-        assert result["database"]["version"] == "21.3.0"
-        assert result["database"]["connected"] is True
-        assert result["database"]["version_tuple"] == [21, 0, 0]
-        backend.connect.assert_called_once()
-        backend.introspect_and_adapt.assert_called_once()
-        backend.disconnect.assert_called_once()
-
-    def test_connection_failure_falls_back_to_offline(self) -> None:
-        backend = MagicMock()
-        backend.connect.side_effect = ConnectionError("ORA-01017")
-        with (
-            patch.object(info, "connection_named", return_value=True),
-            patch.object(info, "resolve_connection_config_from_args", return_value=object()),
-            patch(
-                "rhosocial.activerecord.backend.impl.oracle.backend.OracleBackend",
-                return_value=backend,
-            ),
-        ):
-            result = info.handle(_info_args(version="12.2.0"))
-        assert result["database"]["connected"] is False
-        assert result["database"]["version"] == "12.2.0"
-        backend.disconnect.assert_not_called()
 
 
 # ===========================================================================
@@ -358,6 +93,33 @@ class TestQueryParser:
     def test_invalid_output_rejected(self) -> None:
         with pytest.raises(SystemExit):
             _make_parser(query).parse_args(["query", "x", "-o", "excel"])
+
+
+class TestQueryStatementType:
+    @pytest.mark.parametrize(
+        "sql,expected",
+        [
+            ("SELECT 1 FROM DUAL", StatementType.DQL),
+            ("  select * from t", StatementType.DQL),
+            ("INSERT INTO t VALUES (1)", StatementType.DQL),
+            ("CREATE TABLE t (id NUMBER)", StatementType.DDL),
+            ("create table t (id NUMBER)", StatementType.DDL),
+            ("ALTER TABLE t ADD (x NUMBER)", StatementType.DDL),
+            ("DROP TABLE t CASCADE CONSTRAINTS", StatementType.DDL),
+            ("TRUNCATE TABLE t", StatementType.DDL),
+            ("COMMENT ON TABLE t IS 'x'", StatementType.DDL),
+            ("RENAME t TO u", StatementType.DDL),
+            ("GRANT SELECT ON t TO u", StatementType.DDL),
+            ("REVOKE SELECT ON t FROM u", StatementType.DDL),
+            ("-- leading comment\nCREATE TABLE t (id NUMBER)", StatementType.DDL),
+            ("/* block comment */ DROP TABLE t", StatementType.DDL),
+            ("/* unterminated", StatementType.DQL),
+            ("-- only a comment", StatementType.DQL),
+            ("", StatementType.DQL),
+        ],
+    )
+    def test_statement_type(self, sql: str, expected: StatementType) -> None:
+        assert query._statement_type(sql) is expected
 
 
 class TestQueryHandle:
@@ -470,6 +232,18 @@ class TestQueryExecution:
         backend.disconnect.assert_called_once()
         provider.display_disconnect.assert_called_once_with(is_async=False)
 
+    def test_sync_ddl_is_executed_as_ddl(self) -> None:
+        backend = self._sync_backend()
+        query._execute_query_sync("DROP TABLE t CASCADE CONSTRAINTS", backend, MagicMock())
+        options = backend.execute.call_args.kwargs["options"]
+        assert options.stmt_type is StatementType.DDL
+
+    def test_sync_select_is_executed_as_dql(self) -> None:
+        backend = self._sync_backend()
+        query._execute_query_sync("SELECT 1 FROM DUAL", backend, MagicMock())
+        options = backend.execute.call_args.kwargs["options"]
+        assert options.stmt_type is StatementType.DQL
+
     def test_sync_no_result(self) -> None:
         backend = self._sync_backend(result=None)
         backend.execute.return_value = None
@@ -519,6 +293,16 @@ class TestQueryExecution:
         provider.display_results.assert_called_once_with([{"ID": 2}], use_ascii=True)
         backend.disconnect.assert_awaited_once()
         provider.display_disconnect.assert_called_once_with(is_async=True)
+
+    async def test_async_ddl_is_executed_as_ddl(self) -> None:
+        backend = MagicMock()
+        backend._connection = object()
+        backend.connect = AsyncMock()
+        backend.execute = AsyncMock(return_value=self._result())
+        backend.disconnect = AsyncMock()
+        await query._execute_query_async("CREATE TABLE t (id NUMBER)", backend, MagicMock())
+        options = backend.execute.call_args.kwargs["options"]
+        assert options.stmt_type is StatementType.DDL
 
     async def test_async_no_result(self) -> None:
         backend = MagicMock()

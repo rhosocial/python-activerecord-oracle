@@ -4,7 +4,7 @@
 Oracle rejects a bound path outright -- ORA-40454, "path expression not a
 literal" -- so the factory path and the expression path have to agree. They did
 not: ``mixins/json.py`` inlined the path and worked, while
-``functions/json.py`` wrapped it in a Literal and produced a statement the
+``functions/json.py`` wrapped it in a Parameter and produced a statement the
 server refuses. Both are the same feature, and only one of them ran.
 
 These tests exist because the difference is invisible in the rendered SQL
@@ -14,7 +14,7 @@ working statement. It binds ``'$.a'`` and fails at execution.
 
 import pytest
 
-from rhosocial.activerecord.backend.expression.core import Column
+from rhosocial.activerecord.backend.expression.column_types.column import Column
 from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
 from rhosocial.activerecord.backend.impl.oracle.functions.json import (
     json_exists,

@@ -15,27 +15,27 @@ class TestHierarchicalExpressions:
     def test_import_hierarchical(self):
         """Test importing hierarchical expressions."""
         from rhosocial.activerecord.backend.impl.oracle.expression import (
-            ConnectByExpression, PriorExpression,
-            ConnectByRootExpression, SysConnectByPathExpression,
-            ConnectByIsLeafExpression, ConnectByIsCycleExpression,
-            LevelExpression, SiblingsExpression
+            OracleConnectByExpression, OraclePriorExpression,
+            OracleConnectByRootExpression, OracleSysConnectByPathExpression,
+            OracleConnectByIsLeafExpression, OracleConnectByIsCycleExpression,
+            OracleLevelExpression, OracleSiblingsExpression
         )
-        assert ConnectByExpression is not None
-        assert PriorExpression is not None
-        assert ConnectByRootExpression is not None
-        assert SysConnectByPathExpression is not None
-        assert ConnectByIsLeafExpression is not None
-        assert ConnectByIsCycleExpression is not None
-        assert LevelExpression is not None
-        assert SiblingsExpression is not None
+        assert OracleConnectByExpression is not None
+        assert OraclePriorExpression is not None
+        assert OracleConnectByRootExpression is not None
+        assert OracleSysConnectByPathExpression is not None
+        assert OracleConnectByIsLeafExpression is not None
+        assert OracleConnectByIsCycleExpression is not None
+        assert OracleLevelExpression is not None
+        assert OracleSiblingsExpression is not None
 
     def test_connect_by_root(self):
         """Test CONNECT_BY_ROOT expression."""
-        from rhosocial.activerecord.backend.impl.oracle.expression import ConnectByRootExpression
+        from rhosocial.activerecord.backend.impl.oracle.expression import OracleConnectByRootExpression
         from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
 
         dialect = OracleDialect(version=(19, 0, 0))
-        expr = ConnectByRootExpression(dialect, column="employee_id")
+        expr = OracleConnectByRootExpression(dialect, column="employee_id")
         sql, params = expr.to_sql()
         assert "CONNECT_BY_ROOT" in sql
         assert "EMPLOYEE_ID" in sql  # Oracle uppercase
@@ -43,11 +43,11 @@ class TestHierarchicalExpressions:
 
     def test_sys_connect_by_path(self):
         """Test SYS_CONNECT_BY_PATH expression."""
-        from rhosocial.activerecord.backend.impl.oracle.expression import SysConnectByPathExpression
+        from rhosocial.activerecord.backend.impl.oracle.expression import OracleSysConnectByPathExpression
         from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
 
         dialect = OracleDialect(version=(19, 0, 0))
-        expr = SysConnectByPathExpression(dialect, column="name", separator="/")
+        expr = OracleSysConnectByPathExpression(dialect, column="name", separator="/")
         sql, params = expr.to_sql()
         assert "SYS_CONNECT_BY_PATH" in sql
         assert "'/'" in sql
@@ -55,44 +55,44 @@ class TestHierarchicalExpressions:
 
     def test_level_expression(self):
         """Test LEVEL pseudo-column."""
-        from rhosocial.activerecord.backend.impl.oracle.expression import LevelExpression
+        from rhosocial.activerecord.backend.impl.oracle.expression import OracleLevelExpression
         from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
 
         dialect = OracleDialect(version=(19, 0, 0))
-        expr = LevelExpression(dialect)
+        expr = OracleLevelExpression(dialect)
         sql, params = expr.to_sql()
         assert sql == "LEVEL"
         assert params == ()
 
     def test_connect_by_isleaf(self):
         """Test CONNECT_BY_ISLEAF pseudo-column."""
-        from rhosocial.activerecord.backend.impl.oracle.expression import ConnectByIsLeafExpression
+        from rhosocial.activerecord.backend.impl.oracle.expression import OracleConnectByIsLeafExpression
         from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
 
         dialect = OracleDialect(version=(19, 0, 0))
-        expr = ConnectByIsLeafExpression(dialect)
+        expr = OracleConnectByIsLeafExpression(dialect)
         sql, params = expr.to_sql()
         assert sql == "CONNECT_BY_ISLEAF"
         assert params == ()
 
     def test_connect_by_iscycle(self):
         """Test CONNECT_BY_ISCYCLE pseudo-column."""
-        from rhosocial.activerecord.backend.impl.oracle.expression import ConnectByIsCycleExpression
+        from rhosocial.activerecord.backend.impl.oracle.expression import OracleConnectByIsCycleExpression
         from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
 
         dialect = OracleDialect(version=(19, 0, 0))
-        expr = ConnectByIsCycleExpression(dialect)
+        expr = OracleConnectByIsCycleExpression(dialect)
         sql, params = expr.to_sql()
         assert sql == "CONNECT_BY_ISCYCLE"
         assert params == ()
 
     def test_prior_expression(self):
         """Test PRIOR expression."""
-        from rhosocial.activerecord.backend.impl.oracle.expression import PriorExpression
+        from rhosocial.activerecord.backend.impl.oracle.expression import OraclePriorExpression
         from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
 
         dialect = OracleDialect(version=(19, 0, 0))
-        expr = PriorExpression(dialect, column="employee_id")
+        expr = OraclePriorExpression(dialect, column="employee_id")
         sql, params = expr.to_sql()
         assert "PRIOR" in sql
         assert "EMPLOYEE_ID" in sql
@@ -100,11 +100,11 @@ class TestHierarchicalExpressions:
 
     def test_siblings_expression(self):
         """Test ORDER SIBLINGS BY expression."""
-        from rhosocial.activerecord.backend.impl.oracle.expression import SiblingsExpression
+        from rhosocial.activerecord.backend.impl.oracle.expression import OracleSiblingsExpression
         from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
 
         dialect = OracleDialect(version=(19, 0, 0))
-        expr = SiblingsExpression(dialect, columns=["name", "id"], ascending=[True, False])
+        expr = OracleSiblingsExpression(dialect, columns=["name", "id"], ascending=[True, False])
         sql, params = expr.to_sql()
         assert "ORDER SIBLINGS BY" in sql
         assert "NAME" in sql
@@ -445,50 +445,76 @@ class TestDialectSupport:
         dialect = OracleDialect(version=(19, 0, 0))
         assert dialect.supports_for_update_wait() is True
 
-    def test_legacy_self_rendering_expressions_render(self):
-        """The hierarchical / pivot / hint expressions render themselves.
+    def test_legacy_expressions_now_render_through_dispatch(self):
+        """The hierarchical / pivot / hint nodes render through their formatters.
 
-        These nodes predate the format_method dispatch and override
-        ``to_sql`` directly, so the dialect declares no ``format_connect_by``
-        / ``format_pivot`` / ``format_unpivot`` / ``format_hint`` for them --
-        the stubs that used to sit here called ``expr.to_sql()`` back, which
-        is not a formatter (an infinite loop for any node that does dispatch,
-        dead code for ones that do not). What is asserted instead is what
-        the callers actually rely on: the classes render, and the loop
-        formatters are gone.
+        These nodes predate the format_method dispatch and used to override
+        ``to_sql`` directly, so the dialect declared no formatter for them. The
+        self-rendering overrides are gone: each node now declares a single
+        ``format_method`` and the Oracle dialect spells the SQL. The old
+        loop-shaped names (``format_connect_by`` / ``format_hint`` /
+        ``format_for_update``) stay removed -- calling ``expr.to_sql()`` back
+        from a formatter is not a formatter.
         """
         from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
         from rhosocial.activerecord.backend.impl.oracle.expression import (
-            ConnectByExpression,
+            OracleConnectByExpression,
             OracleHintExpression,
             OraclePivot,
             OracleUnpivot,
         )
-        from rhosocial.activerecord.backend.impl.oracle.expression.hierarchical import (
-            PriorExpression,
+        from rhosocial.activerecord.backend.impl.oracle.expression.functions.hierarchical import (
+            OraclePriorExpression,
         )
-        from rhosocial.activerecord.backend.expression.core import Column
+        from rhosocial.activerecord.backend.expression.column_types.column import Column
         from rhosocial.activerecord.backend.expression.predicates import IsNullPredicate
 
         dialect = OracleDialect(version=(19, 0, 0))
-        assert "CONNECT BY" in ConnectByExpression(
+        connect_by = OracleConnectByExpression(
             dialect,
-            condition=PriorExpression(dialect, column="employee_id"),
+            condition=OraclePriorExpression(dialect, column="employee_id"),
             start_with=IsNullPredicate(dialect, Column(dialect, "manager_id")),
-        ).to_sql()[0]
-        assert "PIVOT" in OraclePivot(
+        )
+        assert "CONNECT BY" in connect_by.to_sql()[0]
+        assert connect_by.format_method == "format_connect_by_expression"
+        pivot = OraclePivot(
             dialect, aggregate_function="SUM", value_column="amount",
             pivot_column="month", values=["Jan"],
-        ).to_sql()[0]
-        assert "UNPIVOT" in OracleUnpivot(
+        )
+        assert "PIVOT" in pivot.to_sql()[0]
+        assert pivot.format_method == "format_oracle_pivot"
+        unpivot = OracleUnpivot(
             dialect, value_column="amount", pivot_column="month",
             columns=["jan_sales"],
-        ).to_sql()[0]
-        assert "/*+" in OracleHintExpression(
-            dialect, hints=["FULL(t)"]
-        ).to_sql()[0]
+        )
+        assert "UNPIVOT" in unpivot.to_sql()[0]
+        assert unpivot.format_method == "format_oracle_unpivot"
+        hint = OracleHintExpression(dialect, hints=["FULL(t)"])
+        assert "/*+" in hint.to_sql()[0]
+        assert hint.format_method == "format_oracle_hint_expression"
         for gone in (
-            "format_connect_by", "format_pivot", "format_unpivot",
-            "format_hint", "format_for_update",
+            "format_connect_by", "format_hint", "format_for_update",
         ):
             assert not hasattr(dialect, gone), gone
+
+    def test_dialect_free_construction_renders_through_explicit_dialect(self):
+        """A node built with no dialect renders when one is passed to ``to_sql``.
+
+        Rendering is a dialect operation, so a node assembled before a backend
+        exists (a declaration-time tree, for example) must render once the
+        caller supplies the dialect at the render call rather than at
+        construction.
+        """
+        from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
+        from rhosocial.activerecord.backend.impl.oracle.expression import (
+            OracleConnectByIsLeafExpression,
+        )
+
+        dialect = OracleDialect(version=(19, 0, 0))
+        expr = OracleConnectByIsLeafExpression()
+        sql, params = expr.to_sql(dialect)
+
+        assert sql == "CONNECT_BY_ISLEAF"
+        assert params == ()
+        assert expr._dialect is None
+

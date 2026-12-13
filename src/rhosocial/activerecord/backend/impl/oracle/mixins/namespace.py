@@ -1,7 +1,7 @@
 # src/rhosocial/activerecord/backend/impl/oracle/mixins/namespace.py
 """Oracle's override of the one place a qualified name becomes SQL.
 
-The core :class:`~rhosocial.activerecord.backend.dialect.mixins.object_table_name.TableNameMixin`
+The core :class:`~rhosocial.activerecord.backend.dialect.mixins.object_table_name.TableObjectMixin`
 already does everything Oracle needs for a table: render the namespace slots the
 object carries, then append its own name. Oracle's whole difference is one extra
 token on the end of the name, the ``@"DBLINK"`` suffix, so the override is
@@ -32,7 +32,7 @@ against a different object, and the caller would never learn why.
 from typing import List, Tuple, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.mixins.object_table_name import (
-    TableNameMixin,
+    TableObjectMixin,
 )
 from rhosocial.activerecord.backend.expression.objects import Table
 
@@ -44,8 +44,11 @@ if TYPE_CHECKING:  # pragma: no cover
 __all__ = ["OracleNamespaceMixin"]
 
 
-class OracleNamespaceMixin(TableNameMixin):
+class OracleNamespaceMixin(TableObjectMixin):
     """Renders schema objects, including the Oracle ``@dblink`` name suffix."""
+
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
 
     def supports_schema_qualification(self) -> bool:
         """Whether a name may carry an owner: ``"SCOTT"."ORDERS"``.
@@ -84,7 +87,7 @@ class OracleNamespaceMixin(TableNameMixin):
         parts.append(self.format_identifier(expr.name, expr.name_need_quote))
         return self.separator.join(parts), ()
 
-    def format_table_object(self, obj: Table) -> Tuple[str, tuple]:
+    def format_table_object(self, expr: Table) -> Tuple[str, tuple]:
         """Render a table name, adding ``@"DBLINK"`` when the table is remote.
 
         Args:
@@ -107,14 +110,14 @@ class OracleNamespaceMixin(TableNameMixin):
                 :class:`~...dialect.protocols.NamespaceSupport` and declares
                 ``supports_catalog()`` false, which is how it says so.
         """
-        if not isinstance(obj, Table):
+        if not isinstance(expr, Table):
             raise TypeError(
                 f"format_table_object expects a Table, "
-                f"got {type(obj).__name__}"
+                f"got {type(expr).__name__}"
             )
-        name_sql, params = super().format_table_object(obj)
-        if isinstance(obj, OracleRemoteName) and obj.dblink:
+        name_sql, params = super().format_table_object(expr)
+        if isinstance(expr, OracleRemoteName) and expr.dblink:
             name_sql = (
-                f"{name_sql}@{self.format_identifier(obj.dblink, obj.dblink_need_quote)}"
+                f"{name_sql}@{self.format_identifier(expr.dblink, expr.dblink_need_quote)}"
             )
         return name_sql, params

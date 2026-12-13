@@ -6,7 +6,7 @@ from typing import Tuple, TYPE_CHECKING
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ..expression.flashback import (
+    from ..expression.statements.flashback import (
         OracleAsOfClause,
         OracleFlashbackTableStatement,
         OraclePurgeStatement,
@@ -22,6 +22,9 @@ class OracleFlashbackMixin:
     10g, so the formatters gate on ``(10, 0, 0)``.
     """
 
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     def supports_flashback_query(self) -> bool:
         return True
 
@@ -32,16 +35,16 @@ class OracleFlashbackMixin:
         return True
 
     @staticmethod
-    def format_flashback_value(value) -> Tuple[str, tuple]:
+    def format_flashback_value(expr) -> Tuple[str, tuple]:
         """Render a flashback value as a SQL fragment.
 
         ``BaseExpression`` values are rendered through ``to_sql()``; plain
         values (typically strings such as ``SYSTIMESTAMP - INTERVAL '1' DAY``)
         are treated as raw SQL fragments.
         """
-        if hasattr(value, "to_sql"):
-            return value.to_sql()
-        return str(value), ()
+        if hasattr(expr, "to_sql"):
+            return expr.to_sql()
+        return str(expr), ()
 
     def format_as_of_clause(self, expr: "OracleAsOfClause") -> Tuple[str, tuple]:
         if self.version < (10, 0, 0):

@@ -1,4 +1,4 @@
-# tests/rhosocial/activerecord_oracle_test/feature/backend/execute/oracle/property_graph/test_property_graph_query_scenarios.py
+# tests/rhosocial/activerecord_oracle_test/feature/backend/execute/oracle/property_graph/test_property_graph_query_scenarios.py  # noqa: E501
 """
 Real-world PGQ scenario tests for Oracle 23c+ using the expression system.
 
@@ -16,7 +16,7 @@ from rhosocial.activerecord.backend.expression import (
     CreatePropertyGraphStatement, DropPropertyGraphStatement,
     CreateTableStatement, DropTableStatement, ColumnDefinition,
     ColumnConstraint, ColumnForeignKeyConstraint, ColumnPrimaryKeyConstraint,
-    InsertStatement, ValuesSource, Literal,
+    InsertStatement, ValuesSource, Parameter,
     QueryStatement, AllColumnsWildcard,
     FunctionCall,
 )
@@ -24,7 +24,7 @@ from rhosocial.activerecord.backend.expression.types import IntegerType, VarChar
 from rhosocial.activerecord.backend.expression.query_parts import (
     WhereClause, OrderByClause, GroupByHavingClause, JoinClause,
 )
-from rhosocial.activerecord.backend.expression.core import Column
+from rhosocial.activerecord.backend.expression.column_types.column import Column
 from rhosocial.activerecord.backend.expression.predicates import ComparisonPredicate
 from rhosocial.activerecord.backend.expression.objects import (
     EdgeTable as EdgeTableObject,
@@ -54,8 +54,9 @@ def social_graph_data(oracle_backend):
     dialect = backend.dialect
     _skip_if_unsupported(dialect)
 
-    # Oracle does not support DROP TABLE ... IF EXISTS syntax directly.
-    # Wrap drops in a PL/SQL anonymous block to silently ignore missing tables.
+    # DROP TABLE IF EXISTS is native from 19c RU 19.28 / 23ai, but this PGQ
+    # fixture also runs against servers where an existing table must be
+    # removed defensively, so the PL/SQL block stays the portable spelling.
     drop_block_tpl = (
         "BEGIN EXECUTE IMMEDIATE 'DROP TABLE {t} CASCADE CONSTRAINTS'; "
         "EXCEPTION WHEN OTHERS THEN NULL; END;"
@@ -121,37 +122,44 @@ def social_graph_data(oracle_backend):
     backend.execute(*CreateTableStatement(dialect, Table(dialect, "likes"), likes_cols).to_sql())
 
     people_data = ValuesSource(dialect, [
-        [Literal(dialect, 1), Literal(dialect, "Alice"), Literal(dialect, "alice@x.com"), Literal(dialect, "NYC")],
-        [Literal(dialect, 2), Literal(dialect, "Bob"), Literal(dialect, "bob@x.com"), Literal(dialect, "NYC")],
-        [Literal(dialect, 3), Literal(dialect, "Charlie"), Literal(dialect, "charlie@x.com"), Literal(dialect, "LA")],
-        [Literal(dialect, 4), Literal(dialect, "Diana"), Literal(dialect, "diana@x.com"), Literal(dialect, "NYC")],
-        [Literal(dialect, 5), Literal(dialect, "Eve"), Literal(dialect, "eve@x.com"), Literal(dialect, "LA")],
+        [Parameter(dialect, 1), Parameter(dialect, "Alice"), Parameter(dialect, "alice@x.com"),
+         Parameter(dialect, "NYC")],
+        [Parameter(dialect, 2), Parameter(dialect, "Bob"), Parameter(dialect, "bob@x.com"), Parameter(dialect, "NYC")],
+        [Parameter(dialect, 3), Parameter(dialect, "Charlie"), Parameter(dialect, "charlie@x.com"),
+         Parameter(dialect, "LA")],
+        [Parameter(dialect, 4), Parameter(dialect, "Diana"), Parameter(dialect, "diana@x.com"),
+         Parameter(dialect, "NYC")],
+        [Parameter(dialect, 5), Parameter(dialect, "Eve"), Parameter(dialect, "eve@x.com"), Parameter(dialect, "LA")],
     ])
     backend.execute(*InsertStatement(dialect, Table(dialect, "people"), source=people_data).to_sql())
 
     follows_data = ValuesSource(dialect, [
-        [Literal(dialect, 1), Literal(dialect, 1), Literal(dialect, 2), Literal(dialect, "2024-01-01")],
-        [Literal(dialect, 2), Literal(dialect, 2), Literal(dialect, 3), Literal(dialect, "2024-02-01")],
-        [Literal(dialect, 3), Literal(dialect, 1), Literal(dialect, 3), Literal(dialect, "2024-03-01")],
-        [Literal(dialect, 4), Literal(dialect, 4), Literal(dialect, 1), Literal(dialect, "2024-04-01")],
-        [Literal(dialect, 5), Literal(dialect, 3), Literal(dialect, 5), Literal(dialect, "2024-05-01")],
+        [Parameter(dialect, 1), Parameter(dialect, 1), Parameter(dialect, 2), Parameter(dialect, "2024-01-01")],
+        [Parameter(dialect, 2), Parameter(dialect, 2), Parameter(dialect, 3), Parameter(dialect, "2024-02-01")],
+        [Parameter(dialect, 3), Parameter(dialect, 1), Parameter(dialect, 3), Parameter(dialect, "2024-03-01")],
+        [Parameter(dialect, 4), Parameter(dialect, 4), Parameter(dialect, 1), Parameter(dialect, "2024-04-01")],
+        [Parameter(dialect, 5), Parameter(dialect, 3), Parameter(dialect, 5), Parameter(dialect, "2024-05-01")],
     ])
     backend.execute(*InsertStatement(dialect, Table(dialect, "follows"), source=follows_data).to_sql())
 
     posts_data = ValuesSource(dialect, [
-        [Literal(dialect, 1), Literal(dialect, 2), Literal(dialect, "Hello world"), Literal(dialect, "2024-06-01")],
-        [Literal(dialect, 2), Literal(dialect, 2), Literal(dialect, "PGQ is cool"), Literal(dialect, "2024-06-02")],
-        [Literal(dialect, 3), Literal(dialect, 3), Literal(dialect, "Graph databases"), Literal(dialect, "2024-06-03")],
-        [Literal(dialect, 4), Literal(dialect, 1), Literal(dialect, "My first post"), Literal(dialect, "2024-06-04")],
+        [Parameter(dialect, 1), Parameter(dialect, 2), Parameter(dialect, "Hello world"),
+         Parameter(dialect, "2024-06-01")],
+        [Parameter(dialect, 2), Parameter(dialect, 2), Parameter(dialect, "PGQ is cool"),
+         Parameter(dialect, "2024-06-02")],
+        [Parameter(dialect, 3), Parameter(dialect, 3), Parameter(dialect, "Graph databases"),
+         Parameter(dialect, "2024-06-03")],
+        [Parameter(dialect, 4), Parameter(dialect, 1), Parameter(dialect, "My first post"),
+         Parameter(dialect, "2024-06-04")],
     ])
     backend.execute(*InsertStatement(dialect, Table(dialect, "posts"), source=posts_data).to_sql())
 
     likes_data = ValuesSource(dialect, [
-        [Literal(dialect, 1), Literal(dialect, 1), Literal(dialect, 1), Literal(dialect, "2024-06-02")],
-        [Literal(dialect, 2), Literal(dialect, 3), Literal(dialect, 1), Literal(dialect, "2024-06-02")],
-        [Literal(dialect, 3), Literal(dialect, 1), Literal(dialect, 2), Literal(dialect, "2024-06-03")],
-        [Literal(dialect, 4), Literal(dialect, 4), Literal(dialect, 4), Literal(dialect, "2024-06-05")],
-        [Literal(dialect, 5), Literal(dialect, 5), Literal(dialect, 1), Literal(dialect, "2024-06-06")],
+        [Parameter(dialect, 1), Parameter(dialect, 1), Parameter(dialect, 1), Parameter(dialect, "2024-06-02")],
+        [Parameter(dialect, 2), Parameter(dialect, 3), Parameter(dialect, 1), Parameter(dialect, "2024-06-02")],
+        [Parameter(dialect, 3), Parameter(dialect, 1), Parameter(dialect, 2), Parameter(dialect, "2024-06-03")],
+        [Parameter(dialect, 4), Parameter(dialect, 4), Parameter(dialect, 4), Parameter(dialect, "2024-06-05")],
+        [Parameter(dialect, 5), Parameter(dialect, 5), Parameter(dialect, 1), Parameter(dialect, "2024-06-06")],
     ])
     backend.execute(*InsertStatement(dialect, Table(dialect, "likes"), source=likes_data).to_sql())
 
@@ -210,7 +218,7 @@ class TestOracleSocialGraph:
         a = GraphVertex(dialect, "a", NodeTable(dialect, "person"),
                         where=WhereClause(
     dialect,
-    condition=ComparisonPredicate(dialect, "=", Column(dialect, "name"), Literal(dialect, "Alice")),
+    condition=ComparisonPredicate(dialect, "=", Column(dialect, "name"), Parameter(dialect, "Alice")),
 ))
         f = GraphEdge(dialect, "f", EdgeTableObject(dialect, "follows"), GraphEdgeDirection.RIGHT)
         b = GraphVertex(dialect, "b", NodeTable(dialect, "person"))
@@ -234,7 +242,7 @@ class TestOracleSocialGraph:
         a = GraphVertex(dialect, "a", NodeTable(dialect, "person"),
                         where=WhereClause(
     dialect,
-    condition=ComparisonPredicate(dialect, "=", Column(dialect, "name"), Literal(dialect, "Alice")),
+    condition=ComparisonPredicate(dialect, "=", Column(dialect, "name"), Parameter(dialect, "Alice")),
 ))
         f1 = GraphEdge(dialect, "f1", EdgeTableObject(dialect, "follows"), GraphEdgeDirection.RIGHT)
         b = GraphVertex(dialect, "b", NodeTable(dialect, "person"))
@@ -248,7 +256,7 @@ class TestOracleSocialGraph:
             select=[Column(dialect, "c_name")],
             from_=gt,
             where=WhereClause(dialect, condition=ComparisonPredicate(
-                dialect, "!=", Column(dialect, "c_name"), Literal(dialect, "Alice")
+                dialect, "!=", Column(dialect, "c_name"), Parameter(dialect, "Alice")
             )),
             order_by=OrderByClause(dialect, [Column(dialect, "c_name")]))
         sql, params = query.to_sql()
@@ -262,7 +270,7 @@ class TestOracleSocialGraph:
         a = GraphVertex(dialect, "a", NodeTable(dialect, "person"),
                         where=WhereClause(
     dialect,
-    condition=ComparisonPredicate(dialect, "=", Column(dialect, "name"), Literal(dialect, "Alice")),
+    condition=ComparisonPredicate(dialect, "=", Column(dialect, "name"), Parameter(dialect, "Alice")),
 ))
         p = GraphEdge(dialect, "p", EdgeTableObject(dialect, "posts"), GraphEdgeDirection.RIGHT)
         post = GraphVertex(dialect, "post", NodeTable(dialect, "posts"))
@@ -298,7 +306,7 @@ class TestOracleSocialGraph:
         query = QueryStatement(dialect,
             select=[
                 Column(dialect, "author"),
-                FunctionCall(dialect, "COUNT", Literal(dialect, 1), alias="like_count"),
+                FunctionCall(dialect, "COUNT", Parameter(dialect, 1), alias="like_count"),
             ],
             from_=gt,
             group_by_having=GroupByHavingClause(dialect, group_by=[Column(dialect, "author")]),
@@ -315,7 +323,7 @@ class TestOracleSocialGraph:
         a = GraphVertex(dialect, "a", NodeTable(dialect, "person"),
                         where=WhereClause(
     dialect,
-    condition=ComparisonPredicate(dialect, "=", Column(dialect, "name"), Literal(dialect, "Alice")),
+    condition=ComparisonPredicate(dialect, "=", Column(dialect, "name"), Parameter(dialect, "Alice")),
 ))
         e = GraphEdge(dialect, direction=GraphEdgeDirection.RIGHT)
         b = GraphVertex(dialect, "b", NodeTable(dialect, "person"))
@@ -339,7 +347,7 @@ class TestOracleSocialGraph:
         a = GraphVertex(dialect, "a", NodeTable(dialect, "person"),
                         where=WhereClause(
     dialect,
-    condition=ComparisonPredicate(dialect, "=", Column(dialect, "name"), Literal(dialect, "Alice")),
+    condition=ComparisonPredicate(dialect, "=", Column(dialect, "name"), Parameter(dialect, "Alice")),
 ))
         f = GraphEdge(dialect, "f", EdgeTableObject(dialect, "follows"), GraphEdgeDirection.RIGHT)
         anon = GraphVertex(dialect, "", NodeTable(dialect, "person"))
@@ -408,7 +416,7 @@ class TestOracleSocialGraph:
         a = GraphVertex(dialect, "a", NodeTable(dialect, "person"),
                         where=WhereClause(
     dialect,
-    condition=ComparisonPredicate(dialect, "=", Column(dialect, "name"), Literal(dialect, "Alice")),
+    condition=ComparisonPredicate(dialect, "=", Column(dialect, "name"), Parameter(dialect, "Alice")),
 ))
         f = GraphEdge(dialect, "f", EdgeTableObject(dialect, "follows"), GraphEdgeDirection.RIGHT)
         b = GraphVertex(dialect, "b", NodeTable(dialect, "person"))
@@ -476,13 +484,13 @@ class TestAsyncOracleSocialGraph:
         await backend.execute(*CreateTableStatement(dialect, Table(dialect, "follows"), follows_cols).to_sql())
 
         people_data = ValuesSource(dialect, [
-            [Literal(dialect, 1), Literal(dialect, "Alice")],
-            [Literal(dialect, 2), Literal(dialect, "Bob")],
+            [Parameter(dialect, 1), Parameter(dialect, "Alice")],
+            [Parameter(dialect, 2), Parameter(dialect, "Bob")],
         ])
         await backend.execute(*InsertStatement(dialect, Table(dialect, "people"), source=people_data).to_sql())
 
         follows_data = ValuesSource(dialect, [
-            [Literal(dialect, 1), Literal(dialect, 1), Literal(dialect, 2)],
+            [Parameter(dialect, 1), Parameter(dialect, 1), Parameter(dialect, 2)],
         ])
         await backend.execute(*InsertStatement(dialect, Table(dialect, "follows"), source=follows_data).to_sql())
 
@@ -519,7 +527,7 @@ class TestAsyncOracleSocialGraph:
         a = GraphVertex(dialect, "a", NodeTable(dialect, "person"),
                         where=WhereClause(
     dialect,
-    condition=ComparisonPredicate(dialect, "=", Column(dialect, "name"), Literal(dialect, "Alice")),
+    condition=ComparisonPredicate(dialect, "=", Column(dialect, "name"), Parameter(dialect, "Alice")),
 ))
         f = GraphEdge(dialect, "f", EdgeTableObject(dialect, "follows"), GraphEdgeDirection.RIGHT)
         b = GraphVertex(dialect, "b", NodeTable(dialect, "person"))

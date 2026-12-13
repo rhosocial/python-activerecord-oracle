@@ -8,7 +8,8 @@ except ImportError:
 import pytest
 
 from rhosocial.activerecord.backend.expression import ColumnDefinition, ComparisonPredicate
-from rhosocial.activerecord.backend.expression.core import Column, Literal
+from rhosocial.activerecord.backend.expression.column_types.column import Column
+from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnCheckConstraint,
     ColumnDefaultConstraint,
@@ -26,11 +27,10 @@ from rhosocial.activerecord.backend.expression.statements import (
     TableUniqueConstraint,
 )
 from rhosocial.activerecord.backend.expression.statements.ddl_partition import (
-    PartitionClause,
-    PartitionStrategy,
+    PartitionByRangeClause,
 )
 from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
-from rhosocial.activerecord.backend.impl.oracle.expression.column import (
+from rhosocial.activerecord.backend.impl.oracle.expression.column_types.column import (
     OracleColumnOptions,
 )
 from rhosocial.activerecord.backend.expression.types import (
@@ -42,8 +42,8 @@ from rhosocial.activerecord.base import (
     CollationAttribute,
     DDLAnnotation,
     DDLAnnotationHandler,
-    DDLSourceMixin,
-    DDLSource,
+    ModelDDLDeclarationMixin,
+    ModelDDLDeclaration,
     IdentityAttribute,
     UseColumn,
     UseColumnAttributes,
@@ -70,17 +70,17 @@ class ColumnOptionsHandler(DDLAnnotationHandler):
 
 
 def check_condition(dialect):
-    return ComparisonPredicate(dialect, "=", Column(dialect, "value_col"), Literal(dialect, "active"))
+    return ComparisonPredicate(dialect, "=", Column(dialect, "value_col"), Parameter(dialect, "active"))
 
 
 def index_condition(dialect):
-    return ComparisonPredicate(dialect, "=", Column(dialect, "value_col"), Literal(dialect, "active"))
+    return ComparisonPredicate(dialect, "=", Column(dialect, "value_col"), Parameter(dialect, "active"))
 
 
 PRIMARY_TYPE = VarCharType(length=64)
 FALLBACK_TYPE = CharType(length=8)
 TYPE_MARKER = UseSqlType(PRIMARY_TYPE, FALLBACK_TYPE)
-DEFAULT_VALUE = Literal(None, "model-default", inline=True)
+DEFAULT_VALUE = Parameter(None, "model-default", inline=True)
 DEFAULT_CONSTRAINT = UseConstraint(
     ColumnDefaultConstraint,
     name="df_value",
@@ -160,11 +160,7 @@ TABLE_CONSTRAINTS = [
 TABLE_OPTIONS = CreateTableOptions(None, or_replace=True)
 STORAGE_OPTIONS = StorageOptionsExpression(None, {"fillfactor": 80})
 PARTITION_KEY = Column(None, "id")
-TABLE_PARTITION = PartitionClause(
-    None,
-    PartitionStrategy.RANGE,
-    [PARTITION_KEY],
-)
+TABLE_PARTITION = PartitionByRangeClause(None, [PARTITION_KEY])
 INHERITED_TABLES = ["parent_a", "parent_b"]
 TABLE_SPACE = "ts_data"
 BATCH_METHODS = (
@@ -317,8 +313,8 @@ def _index_signature(index):
 
 @pytest.mark.parametrize("model", [SyncModel, AsyncModel], ids=("sync", "async"))
 def test_field_declarations_are_collected_in_declaration_order(model):
-    assert issubclass(model, DDLSourceMixin)
-    assert isinstance(model, DDLSource)
+    assert issubclass(model, ModelDDLDeclarationMixin)
+    assert isinstance(model, ModelDDLDeclaration)
     assert ColumnOptionsHandler in model.get_feature_handlers()
     assert model.ddl_field_names() == (
         "pk_field",
@@ -411,7 +407,7 @@ def test_table_declarations_are_returned_unchanged(model):
     assert model.table_options().or_replace is True
     assert model.table_storage_options() is STORAGE_OPTIONS
     assert model.table_partition() is TABLE_PARTITION
-    assert model.table_partition().method == PartitionStrategy.RANGE.value
+    assert model.table_partition().method == PartitionByRangeClause.WORD
     assert model.table_partition().keys[0] is PARTITION_KEY
     assert model.table_inherits() is INHERITED_TABLES
     assert model.table_inherits() == ["parent_a", "parent_b"]

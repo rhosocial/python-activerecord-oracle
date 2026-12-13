@@ -1,0 +1,1 @@
+{"kind":"oracle_enable_trigger_statement","params":{"trigger":{"kind":"trigger","params":{"name":"tr","catalog_name":null,"schema_name":null,"catalog_need_quote":true,"schema_need_quote":true,"name_need_quote":true}},"table":null}}

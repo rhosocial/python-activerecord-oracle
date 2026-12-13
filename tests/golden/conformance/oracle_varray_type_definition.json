@@ -1,0 +1,1 @@
+{"kind":"oracle_varray_type_definition","params":{"element_type":"NUMBER","size_limit":10,"force":false,"not_null":false,"persistable":null,"not_persistable":null,"max_size":null,"max_length":null,"size":null}}

@@ -23,7 +23,7 @@ what the dictionary calls it.
 from typing import Optional, Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ..expression.show import (
+    from ..expression.introspection.show import (
         OracleQuerySessionsExpression,
         OracleQueryRunningSQLExpression,
         OracleQueryDatabaseInfoExpression,
@@ -47,6 +47,8 @@ class OracleShowDialectMixin:
     with the binds in the order they appear in the SQL.
     """
 
+    __capability_kind__ = "container"
+
     # ============================================================
     # Shared building blocks
     # ============================================================
@@ -68,7 +70,7 @@ class OracleShowDialectMixin:
     def _show_relation(self, name: str, alias: Optional[str] = None):
         """A dynamic/dictionary view as a ``FROM`` source, named bare."""
         from rhosocial.activerecord.backend.expression import NamedRelationRef
-        from rhosocial.activerecord.backend.expression.objects.relation import Table
+        from rhosocial.activerecord.backend.expression.objects import Table
 
         return NamedRelationRef(
             self,
@@ -103,13 +105,13 @@ class OracleShowDialectMixin:
         The format string is inline: it is a format declaration in a syntax
         position, not a value the caller supplied.
         """
-        from rhosocial.activerecord.backend.expression import FunctionCall, Literal
+        from rhosocial.activerecord.backend.expression import FunctionCall, Parameter
 
         return FunctionCall(
             self,
             "TO_CHAR",
             self._show_column(column, table),
-            Literal(self, _TIMESTAMP_FORMAT, inline=True),
+            Parameter(self, _TIMESTAMP_FORMAT, inline=True),
             alias=alias,
         )
 
@@ -121,7 +123,7 @@ class OracleShowDialectMixin:
         self, expr: "OracleQuerySessionsExpression"
     ) -> Tuple[str, tuple]:
         from rhosocial.activerecord.backend.expression import (
-            Literal, OrderByClause, QueryStatement,
+            Parameter, OrderByClause, QueryStatement,
         )
         from rhosocial.activerecord.backend.expression.predicates import IsNullPredicate
 
@@ -132,7 +134,7 @@ class OracleShowDialectMixin:
             # A named-session filter: the caller asked for the sessions that are
             # actually working, so the state is compared to a bound value.
             condition = self._show_equals(
-                self._show_column("status", "s"), Literal(self, "ACTIVE")
+                self._show_column("status", "s"), Parameter(self, "ACTIVE")
             )
         else:
             # Everything the current user can see, which excludes the background
@@ -185,7 +187,7 @@ class OracleShowDialectMixin:
         self, expr: "OracleQueryRunningSQLExpression"
     ) -> Tuple[str, tuple]:
         from rhosocial.activerecord.backend.expression import (
-            ArithmeticOperation, LimitOffsetClause, Literal, OrderByClause,
+            ArithmeticOperation, LimitOffsetClause, Parameter, OrderByClause,
             QueryStatement,
         )
 
@@ -200,7 +202,7 @@ class OracleShowDialectMixin:
                 self,
                 "div",
                 self._show_column(column),
-                Literal(self, 1000000, inline=True),
+                Parameter(self, 1000000, inline=True),
             ).as_(alias)
 
         return QueryStatement(
@@ -221,7 +223,7 @@ class OracleShowDialectMixin:
             from_=self._show_relation("v$sql"),
             where=self._show_where(
                 self._show_greater_than(
-                    self._show_column("executions"), Literal(self, 0, inline=True)
+                    self._show_column("executions"), Parameter(self, 0, inline=True)
                 )
             ),
             order_by=OrderByClause(
@@ -285,7 +287,7 @@ class OracleShowDialectMixin:
         self, expr: "OracleQueryObjectsExpression"
     ) -> Tuple[str, tuple]:
         from rhosocial.activerecord.backend.expression import (
-            LikePredicate, LikeOperator, Literal, OrderByClause, QueryStatement,
+            LikePredicate, LikeOperator, Parameter, OrderByClause, QueryStatement,
         )
 
         params = expr.get_params()
@@ -303,19 +305,19 @@ class OracleShowDialectMixin:
             # ``VALID`` is a fixed state name, not caller data.
             conditions.append(
                 self._show_equals(
-                    self._show_column("status"), Literal(self, "VALID", inline=True)
+                    self._show_column("status"), Parameter(self, "VALID", inline=True)
                 )
             )
         if params.get("owner") is not None:
             conditions.append(
                 self._show_equals(
-                    self._show_column("owner"), Literal(self, params["owner"])
+                    self._show_column("owner"), Parameter(self, params["owner"])
                 )
             )
         if object_type is not None:
             conditions.append(
                 self._show_equals(
-                    self._show_column("object_type"), Literal(self, object_type)
+                    self._show_column("object_type"), Parameter(self, object_type)
                 )
             )
         if name_pattern is not None:
@@ -324,7 +326,7 @@ class OracleShowDialectMixin:
                     self,
                     LikeOperator.LIKE,
                     self._show_column("object_name"),
-                    Literal(self, name_pattern),
+                    Parameter(self, name_pattern),
                 )
             )
 
@@ -433,6 +435,63 @@ class OracleShowDialectMixin:
             from_=self._show_relation(view),
             order_by=OrderByClause(self, [self._show_column("parameter")]),
         ).to_sql()
+
+    # ============================================================
+    # Dispatch entry points
+    # ============================================================
+    #
+    # Every ``OracleQuery*Expression`` node declares one of these as its
+    # ``format_method``; each composes the read through the matching
+    # ``compose_query_*`` method above. The node names the query it is, and the
+    # formatter is where that choice becomes SQL.
+
+    def format_oracle_query_sessions_expression(
+        self, expr: "OracleQuerySessionsExpression"
+    ) -> Tuple[str, tuple]:
+        """Render the ``V$SESSION`` read for a sessions query node."""
+        return self.compose_query_sessions_sql(expr)
+
+    def format_oracle_query_running_sql_expression(
+        self, expr: "OracleQueryRunningSQLExpression"
+    ) -> Tuple[str, tuple]:
+        """Render the ``V$SQL`` read for a running-SQL query node."""
+        return self.compose_query_running_sql_sql(expr)
+
+    def format_oracle_query_database_info_expression(
+        self, expr: "OracleQueryDatabaseInfoExpression"
+    ) -> Tuple[str, tuple]:
+        """Render the ``V$DATABASE`` read for a database-info query node."""
+        return self.compose_query_database_info_sql(expr)
+
+    def format_oracle_query_instance_info_expression(
+        self, expr: "OracleQueryInstanceInfoExpression"
+    ) -> Tuple[str, tuple]:
+        """Render the ``V$INSTANCE`` read for an instance-info query node."""
+        return self.compose_query_instance_info_sql(expr)
+
+    def format_oracle_query_objects_expression(
+        self, expr: "OracleQueryObjectsExpression"
+    ) -> Tuple[str, tuple]:
+        """Render the object-catalogue read for an objects query node."""
+        return self.compose_query_objects_sql(expr)
+
+    def format_oracle_query_locks_expression(
+        self, expr: "OracleQueryLocksExpression"
+    ) -> Tuple[str, tuple]:
+        """Render the ``V$LOCK`` read for a locks query node."""
+        return self.compose_query_locks_sql(expr)
+
+    def format_oracle_query_wait_events_expression(
+        self, expr: "OracleQueryWaitEventsExpression"
+    ) -> Tuple[str, tuple]:
+        """Render the ``V$SESSION_WAIT`` read for a wait-events query node."""
+        return self.compose_query_wait_events_sql(expr)
+
+    def format_oracle_query_nls_parameters_expression(
+        self, expr: "OracleQueryNlsParametersExpression"
+    ) -> Tuple[str, tuple]:
+        """Render the NLS parameter read for an NLS query node."""
+        return self.compose_query_nls_parameters_sql(expr)
 
     def _select_objects_view(self, owner: Optional[str]) -> str:
         """Choose USER_/ALL_/DBA_OBJECTS based on filter intent.

@@ -1,15 +1,17 @@
 # src/rhosocial/activerecord/backend/impl/oracle/mixins/features.py
 """Oracle feature-capability mixin.
 
-Collects remaining ``supports_*`` capability switches that are not
+Collects remaining ``supports_*`` support switches that are not
 already covered by a dedicated per-domain mixin.  Follows the pattern
 of ``PostgresFeaturesMixin``.
 """
 
-from typing import Dict
+from ..suggestion.function_suggestion import OracleFunctionSuggestionMixin
 
 
-class OracleFeaturesMixin:
+class OracleFeaturesMixin(OracleFunctionSuggestionMixin):
+    __capability_kind__ = "container"
+
     def _ddl_bind_parameter_reason(self, feature: str) -> str:
         """Why Oracle refuses bind parameters in a DDL body.
 
@@ -172,21 +174,78 @@ class OracleFeaturesMixin:
         return True
 
     # --- EXPLAIN ------------------------------------------------------
+    #
+    # Oracle spells EXPLAIN as ``EXPLAIN PLAN [SET STATEMENT_ID ...] [INTO
+    # table] FOR <statement>``: the plan is written to PLAN_TABLE as rows and
+    # the statement itself carries no ANALYZE, FORMAT, VERBOSE, COSTS, BUFFERS,
+    # TIMING, SETTINGS or WAL clause. Text is the only output and has no
+    # keyword, so ``supports_explain_format_text`` is True while the other
+    # format switches answer False; ``format_explain_statement`` refuses a
+    # statement that asks for one of them rather than dropping it silently.
     def supports_explain_analyze(self) -> bool:
         """Oracle does not support EXPLAIN ANALYZE in the standard sense."""
         return False
 
-    def supports_explain_format(self, format_type: str) -> bool:
-        """Oracle EXPLAIN PLAN writes rows to PLAN_TABLE; format options are not part of the SQL grammar."""
+    def supports_explain_verbose(self) -> bool:
+        """Oracle's EXPLAIN PLAN statement has no VERBOSE clause."""
+        return False
+
+    def supports_explain_costs(self) -> bool:
+        """Oracle's EXPLAIN PLAN statement has no COSTS clause."""
+        return False
+
+    def supports_explain_buffers(self) -> bool:
+        """Oracle's EXPLAIN PLAN statement has no BUFFERS clause."""
+        return False
+
+    def supports_explain_timing(self) -> bool:
+        """Oracle's EXPLAIN PLAN statement has no TIMING clause."""
+        return False
+
+    def supports_explain_settings(self) -> bool:
+        """Oracle's EXPLAIN PLAN statement has no SETTINGS clause."""
+        return False
+
+    def supports_explain_wal(self) -> bool:
+        """Oracle's EXPLAIN PLAN statement has no WAL clause."""
+        return False
+
+    def supports_explain_format_text(self) -> bool:
+        """Oracle's ``EXPLAIN PLAN`` output is text; it has no FORMAT clause."""
+        return True
+
+    def supports_explain_format_json(self) -> bool:
+        """Oracle's EXPLAIN PLAN statement has no ``FORMAT JSON`` clause."""
+        return False
+
+    def supports_explain_format_xml(self) -> bool:
+        """Oracle's EXPLAIN PLAN statement has no ``FORMAT XML`` clause."""
+        return False
+
+    def supports_explain_format_yaml(self) -> bool:
+        """Oracle's EXPLAIN PLAN statement has no ``FORMAT YAML`` clause."""
+        return False
+
+    def supports_explain_format_tree(self) -> bool:
+        """Oracle's EXPLAIN PLAN statement has no ``FORMAT TREE`` clause."""
+        return False
+
+    def supports_explain_format_traditional(self) -> bool:
+        """Oracle's EXPLAIN PLAN statement has no ``FORMAT TRADITIONAL`` clause."""
         return False
 
     # --- Locking ------------------------------------------------------
     def supports_for_update(self) -> bool:
-        """Oracle does support SELECT ... FOR UPDATE natively, but the
-        ActiveRecord query builder emits composite SELECT shapes (with
-        DISTINCT / GROUP BY) that Oracle rejects for FOR UPDATE
-        (ORA-02014)."""
-        return False
+        """Oracle 23ai and newer can lock a row-limiting read.
+
+        A plain single-table ``SELECT ... FOR UPDATE`` works on every supported
+        release, but the query API appends a row-limiting clause for ``one()``
+        and turns that into ``... FETCH FIRST 1 ROWS ... FOR UPDATE``. Oracle
+        18c and 21c reject this combination with ORA-02014; 23ai accepts it. The
+        dialect has one flag for the whole shape, so it reports support only
+        where the row-limiting form runs.
+        """
+        return self.version_at_least((23, 0, 0))
 
     # --- DQL: ordering / pagination -----------------------------------
     def supports_nulls_first_last(self) -> bool:
@@ -461,20 +520,6 @@ class OracleFeaturesMixin:
         """
         return False
 
-    def supports_fk_match(self) -> bool:
-        """Oracle has no ``MATCH { SIMPLE | PARTIAL | FULL }`` clause.
-
-        ``references_clause`` has no MATCH branch.  Measured on 21c XE: the
-        inline form (``col NUMBER REFERENCES t(c) MATCH FULL``) is refused
-        with ``ORA-00907: missing right parenthesis`` -- the parser reads
-        ``MATCH`` as the start of a column definition -- while the
-        out-of-line form (``ADD CONSTRAINT c CHECK (...) MATCH FULL``) is
-        refused with ``ORA-01735: invalid ALTER TABLE option``.  Same on 18c
-        and 23c.  Oracle also has no partial-match semantics to fall back
-        on, so the clause is refused by name and never silently dropped.
-        """
-        return False
-
     # --- FK referential actions (SQL-92) -------------------------------
     # Oracle's action set is narrower than the SQL-standard five: only
     # CASCADE and SET NULL can be spelled, the other three are refused by
@@ -597,6 +642,14 @@ class OracleFeaturesMixin:
         ``AlterTableConstraintSupport`` spelling and may rename it.
         """
         return False
+
+    def supports_alter_column_default(self) -> bool:
+        """Oracle expresses defaults through ``MODIFY (col DEFAULT ...)``."""
+        return True
+
+    def supports_alter_column_nullability(self) -> bool:
+        """Oracle expresses nullability through ``MODIFY (col [NOT] NULL)``."""
+        return True
 
     def supports_alter_constraint_enforced(self) -> bool:
         """Oracle has no ``ALTER CONSTRAINT ... [NOT] ENFORCED`` statement.
@@ -934,6 +987,16 @@ class OracleFeaturesMixin:
         ``IF EXISTS``, which Oracle does not spell (see
         :meth:`supports_drop_constraint_if_exists`, ``False``, measured
         ``ORA-01735``).
+
+        Only the *name* form is composed here: ``supports_drop_constraint_by_kind()``
+        stays at core's default ``False``, and
+        :meth:`OracleModifyColumnMixin.format_drop_table_constraint_action`
+        resolves the address through core's shared rule.  A declaration alone
+        has no address this dialect can spell and is refused there by naming
+        ``DROP CONSTRAINT by kind``; a declaration beside a name is accepted
+        only when it carries that same name, and refused as an ambiguous
+        ``DROP CONSTRAINT address`` otherwise.  The probe answers for a path
+        this dialect renders, not for a server spelling nobody wired in.
         """
         return True
 
@@ -971,40 +1034,3 @@ class OracleFeaturesMixin:
     # --- Truncate -----------------------------------------------------
     def supports_truncate_cascade(self) -> bool:
         return False
-
-    # --- SQL functions ------------------------------------------------
-    def supports_functions(self) -> Dict[str, bool]:
-        from rhosocial.activerecord.backend.impl.oracle.function_versions import (
-            ORACLE_FUNCTION_VERSIONS,
-        )
-        expression_constructors = {
-            "xmlagg",
-            "xmlattributes",
-            "xmlcomment",
-            "xmlconcat",
-            "xmlelement",
-            "xmlexists",
-            "xmlforest",
-            "xmlparse",
-            "xmlpi",
-            "xmlquery",
-            "xmlroot",
-            "xmlserialize",
-            "xmltable",
-        }
-        result: Dict[str, bool] = {}
-        # One read of the version for the whole table. A range is not a
-        # "reaches this floor" question, so it is answered against
-        # ``version_or_none`` directly; an unmeasured version fails both
-        # branches, which is the same answer ``version_at_least`` gives.
-        known_version = self.version_or_none
-        for func_name, (min_ver, max_ver) in ORACLE_FUNCTION_VERSIONS.items():
-            if func_name in expression_constructors:
-                continue
-            if max_ver is None:
-                result[func_name] = self.version_at_least(min_ver)
-            else:
-                result[func_name] = (
-                    known_version is not None and min_ver <= known_version <= max_ver
-                )
-        return result

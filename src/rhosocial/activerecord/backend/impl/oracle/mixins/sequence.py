@@ -5,7 +5,10 @@ from typing import Tuple, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
+from .if_exists import supports_statement_if_exists
+
 if TYPE_CHECKING:  # pragma: no cover
+    from ..expression.statements.sequence import OracleSequenceValueExpression
     from rhosocial.activerecord.backend.expression.statements import (
         AlterSequenceStatement,
         CreateSequenceStatement,
@@ -25,7 +28,8 @@ class OracleSequenceMixin:
     Oracle 8i and earlier have no sequence object at all, so
     :meth:`supports_sequence` is a version check rather than an unconditional
     ``True``; ``CREATE`` / ``DROP`` / ``ALTER SEQUENCE`` inherit that answer.
-    ``IF NOT EXISTS`` / ``IF EXISTS`` arrived in 23ai. Every other option --
+    ``IF NOT EXISTS`` / ``IF EXISTS`` arrived with 19c Release Update 19.28
+    and are base syntax from 23ai. Every other option --
     ``START WITH``, ``INCREMENT BY``, ``MINVALUE``, ``MAXVALUE``, ``CYCLE``,
     ``CACHE`` and ``ORDER`` -- has been accepted since 9i. ``OWNED BY`` has no
     Oracle form at all.
@@ -38,6 +42,11 @@ class OracleSequenceMixin:
     :meth:`format_alter_sequence_statement` is where that spelling lives.
     """
 
+    #: Sequences are one object family with one master switch,
+    #: ``supports_sequence``; every formatter in the group goes through the
+    #: gate so a dialect without the object refuses before spelling anything.
+    __capability_gate__ = True
+
     def supports_sequence_introspection(self) -> bool:
         """Oracle answers for its sequences from ``ALL_SEQUENCES``.
 
@@ -49,6 +58,12 @@ class OracleSequenceMixin:
         """Oracle supports sequence objects from 9i onward."""
         return self.version_at_least((9, 0, 0))
 
+    def validate_sequence_gate(self, expr) -> bool:
+        """One check: the dialect has a sequence object. Returns True or raises."""
+        if not self.supports_sequence():
+            raise UnsupportedFeatureError(self.name, "SEQUENCE")
+        return True
+
     def supports_create_sequence(self) -> bool:
         return self.supports_sequence()
 
@@ -59,12 +74,21 @@ class OracleSequenceMixin:
         return self.supports_sequence()
 
     def supports_sequence_if_not_exists(self) -> bool:
-        """``CREATE SEQUENCE IF NOT EXISTS`` arrived in Oracle 23ai."""
-        return self.version_at_least((23, 0, 0))
+        """Whether CREATE SEQUENCE accepts the native ``IF NOT EXISTS``.
+
+        Oracle's statement-level ``IF [NOT] EXISTS`` family arrived with 19c
+        Release Update 19.28 and ships in the 23ai base release; the 21c line
+        has no such spelling. See
+        :func:`~.if_exists.supports_statement_if_exists`.
+        """
+        return supports_statement_if_exists(self)
 
     def supports_sequence_if_exists(self) -> bool:
-        """``DROP SEQUENCE IF EXISTS`` arrived in Oracle 23ai."""
-        return self.version_at_least((23, 0, 0))
+        """Whether DROP SEQUENCE accepts the native ``IF EXISTS``.
+
+        Same two anchors as :meth:`supports_sequence_if_not_exists`.
+        """
+        return supports_statement_if_exists(self)
 
     def supports_sequence_start(self) -> bool:
         """``START WITH`` is a ``CREATE SEQUENCE`` clause in Oracle.
@@ -121,6 +145,24 @@ class OracleSequenceMixin:
         """Oracle has no ``OWNED BY`` clause on sequences."""
         return False
 
+    def format_oracle_sequence_value_expression(
+        self, expr: "OracleSequenceValueExpression"
+    ) -> Tuple[str, tuple]:
+        """Render ``seq.NEXTVAL`` or ``seq.CURRVAL`` for the node's mode.
+
+        The two pseudo-columns are distinct spellings with their own version
+        gates, so the mode the node carries selects the formatter that answers
+        for it rather than duplicating either refusal here.
+        """
+        from ..expression.statements.sequence import OracleSequenceValueMode
+
+        if expr.mode is OracleSequenceValueMode.NEXTVAL:
+            sql = self.format_nextval(expr)
+        else:
+            sql = self.format_currval(expr)
+        self.validate_sequence_gate(expr)
+        return sql
+
     def format_nextval(self, expr) -> Tuple[str, tuple]:
         if self.version < (9, 0, 0):
             raise UnsupportedFeatureError(
@@ -131,6 +173,7 @@ class OracleSequenceMixin:
                     "pseudo-columns; NEXTVAL requires Oracle 9i or later."
                 ),
             )
+        self.validate_sequence_gate(expr)
         return f"{self.format_identifier(expr.sequence)}.NEXTVAL", ()
 
     def format_currval(self, expr) -> Tuple[str, tuple]:
@@ -143,6 +186,7 @@ class OracleSequenceMixin:
                     "pseudo-columns; CURRVAL requires Oracle 9i or later."
                 ),
             )
+        self.validate_sequence_gate(expr)
         return f"{self.format_identifier(expr.sequence)}.CURRVAL", ()
 
     def format_create_sequence_statement(
@@ -178,7 +222,9 @@ class OracleSequenceMixin:
                 f"got {type(expr.sequence).__name__}"
             )
 
-        if not self.supports_sequence():
+        expr.validate()
+
+        if self.version < (9, 0, 0):
             raise UnsupportedFeatureError(
                 self.name,
                 "CREATE SEQUENCE",
@@ -187,16 +233,14 @@ class OracleSequenceMixin:
                     "sequences require Oracle 9i or later."
                 ),
             )
+        self.validate_sequence_gate(expr)
         parts = ["CREATE SEQUENCE"]
         if expr.if_not_exists:
             if not self.supports_sequence_if_not_exists():
                 raise UnsupportedFeatureError(
                     self.name,
                     "CREATE SEQUENCE IF NOT EXISTS",
-                    suggestion=(
-                        f"{self.name} does not support CREATE SEQUENCE "
-                        "IF NOT EXISTS."
-                    ),
+                    suggestion=(f"{self.name} does not support CREATE SEQUENCE " "IF NOT EXISTS."),
                 )
             parts.append("IF NOT EXISTS")
         parts.append(expr.sequence.to_sql()[0])
@@ -205,10 +249,7 @@ class OracleSequenceMixin:
                 raise UnsupportedFeatureError(
                     self.name,
                     "CREATE SEQUENCE START",
-                    suggestion=(
-                        f"{self.name} does not support the START WITH "
-                        "sequence option."
-                    ),
+                    suggestion=(f"{self.name} does not support the START WITH " "sequence option."),
                 )
             parts.append(f"START WITH {expr.start}")
         if expr.increment is not None:
@@ -217,8 +258,7 @@ class OracleSequenceMixin:
                     self.name,
                     "CREATE SEQUENCE INCREMENT",
                     suggestion=(
-                        f"{self.name} does not support the INCREMENT BY "
-                        "sequence option."
+                        f"{self.name} does not support the INCREMENT BY " "sequence option."
                     ),
                 )
             parts.append(f"INCREMENT BY {expr.increment}")
@@ -227,10 +267,7 @@ class OracleSequenceMixin:
                 raise UnsupportedFeatureError(
                     self.name,
                     "CREATE SEQUENCE MINVALUE",
-                    suggestion=(
-                        f"{self.name} does not support the MINVALUE sequence "
-                        "option."
-                    ),
+                    suggestion=(f"{self.name} does not support the MINVALUE sequence " "option."),
                 )
             parts.append(f"MINVALUE {expr.minvalue}")
         if expr.maxvalue is not None:
@@ -238,10 +275,7 @@ class OracleSequenceMixin:
                 raise UnsupportedFeatureError(
                     self.name,
                     "CREATE SEQUENCE MAXVALUE",
-                    suggestion=(
-                        f"{self.name} does not support the MAXVALUE sequence "
-                        "option."
-                    ),
+                    suggestion=(f"{self.name} does not support the MAXVALUE sequence " "option."),
                 )
             parts.append(f"MAXVALUE {expr.maxvalue}")
         if expr.cycle or expr.no_cycle:
@@ -249,10 +283,7 @@ class OracleSequenceMixin:
                 raise UnsupportedFeatureError(
                     self.name,
                     "CREATE SEQUENCE CYCLE",
-                    suggestion=(
-                        f"{self.name} does not support the CYCLE sequence "
-                        "option."
-                    ),
+                    suggestion=(f"{self.name} does not support the CYCLE sequence " "option."),
                 )
             parts.append("CYCLE" if expr.cycle else "NOCYCLE")
         if expr.cache is not None:
@@ -260,10 +291,7 @@ class OracleSequenceMixin:
                 raise UnsupportedFeatureError(
                     self.name,
                     "CREATE SEQUENCE CACHE",
-                    suggestion=(
-                        f"{self.name} does not support the CACHE sequence "
-                        "option."
-                    ),
+                    suggestion=(f"{self.name} does not support the CACHE sequence " "option."),
                 )
             parts.append(f"CACHE {expr.cache}")
         if expr.no_cache:
@@ -271,10 +299,7 @@ class OracleSequenceMixin:
                 raise UnsupportedFeatureError(
                     self.name,
                     "CREATE SEQUENCE CACHE",
-                    suggestion=(
-                        f"{self.name} does not support the CACHE sequence "
-                        "option."
-                    ),
+                    suggestion=(f"{self.name} does not support the CACHE sequence " "option."),
                 )
             parts.append("NOCACHE")
         if expr.order or expr.no_order:
@@ -282,10 +307,7 @@ class OracleSequenceMixin:
                 raise UnsupportedFeatureError(
                     self.name,
                     "CREATE SEQUENCE ORDER",
-                    suggestion=(
-                        f"{self.name} does not support the ORDER sequence "
-                        "option."
-                    ),
+                    suggestion=(f"{self.name} does not support the ORDER sequence " "option."),
                 )
             parts.append("ORDER" if expr.order else "NOORDER")
         # ``owned_by`` is declared by the core CreateSequenceStatement alone;
@@ -308,9 +330,7 @@ class OracleSequenceMixin:
                 )
         return " ".join(parts), ()
 
-    def format_drop_sequence_statement(
-        self, expr: "DropSequenceStatement"
-    ) -> Tuple[str, tuple]:
+    def format_drop_sequence_statement(self, expr: "DropSequenceStatement") -> Tuple[str, tuple]:
         """Format ``DROP SEQUENCE`` for Oracle.
 
         Raises:
@@ -329,7 +349,7 @@ class OracleSequenceMixin:
                 f"got {type(expr.sequence).__name__}"
             )
 
-        if not self.supports_sequence():
+        if self.version < (9, 0, 0):
             raise UnsupportedFeatureError(
                 self.name,
                 "DROP SEQUENCE",
@@ -338,24 +358,20 @@ class OracleSequenceMixin:
                     "sequences require Oracle 9i or later."
                 ),
             )
+        self.validate_sequence_gate(expr)
         parts = ["DROP SEQUENCE"]
         if expr.if_exists:
             if not self.supports_sequence_if_exists():
                 raise UnsupportedFeatureError(
                     self.name,
                     "DROP SEQUENCE IF EXISTS",
-                    suggestion=(
-                        f"{self.name} does not support DROP SEQUENCE "
-                        "IF EXISTS."
-                    ),
+                    suggestion=(f"{self.name} does not support DROP SEQUENCE " "IF EXISTS."),
                 )
             parts.append("IF EXISTS")
         parts.append(expr.sequence.to_sql()[0])
         return " ".join(parts), ()
 
-    def format_alter_sequence_statement(
-        self, expr: "AlterSequenceStatement"
-    ) -> Tuple[str, tuple]:
+    def format_alter_sequence_statement(self, expr: "AlterSequenceStatement") -> Tuple[str, tuple]:
         """Format ``ALTER SEQUENCE`` for Oracle.
 
         Oracle's ALTER grammar differs from the SQL standard core renders in
@@ -396,7 +412,9 @@ class OracleSequenceMixin:
                 f"got {type(expr.sequence).__name__}"
             )
 
-        if not self.supports_sequence():
+        expr.validate()
+
+        if self.version < (9, 0, 0):
             raise UnsupportedFeatureError(
                 self.name,
                 "ALTER SEQUENCE",
@@ -405,6 +423,7 @@ class OracleSequenceMixin:
                     "sequences require Oracle 9i or later."
                 ),
             )
+        self.validate_sequence_gate(expr)
         parts = [f"ALTER SEQUENCE {expr.sequence.to_sql()[0]}"]
 
         if expr.restart is not None:
@@ -428,8 +447,7 @@ class OracleSequenceMixin:
                     self.name,
                     "ALTER SEQUENCE INCREMENT",
                     suggestion=(
-                        f"{self.name} does not support the INCREMENT BY "
-                        "sequence option."
+                        f"{self.name} does not support the INCREMENT BY " "sequence option."
                     ),
                 )
             parts.append(f"INCREMENT BY {expr.increment}")
@@ -438,10 +456,7 @@ class OracleSequenceMixin:
                 raise UnsupportedFeatureError(
                     self.name,
                     "ALTER SEQUENCE MINVALUE",
-                    suggestion=(
-                        f"{self.name} does not support the MINVALUE sequence "
-                        "option."
-                    ),
+                    suggestion=(f"{self.name} does not support the MINVALUE sequence " "option."),
                 )
             parts.append(f"MINVALUE {expr.minvalue}")
         if expr.maxvalue is not None:
@@ -449,10 +464,7 @@ class OracleSequenceMixin:
                 raise UnsupportedFeatureError(
                     self.name,
                     "ALTER SEQUENCE MAXVALUE",
-                    suggestion=(
-                        f"{self.name} does not support the MAXVALUE sequence "
-                        "option."
-                    ),
+                    suggestion=(f"{self.name} does not support the MAXVALUE sequence " "option."),
                 )
             parts.append(f"MAXVALUE {expr.maxvalue}")
         if expr.cycle or expr.no_cycle:
@@ -460,10 +472,7 @@ class OracleSequenceMixin:
                 raise UnsupportedFeatureError(
                     self.name,
                     "ALTER SEQUENCE CYCLE",
-                    suggestion=(
-                        f"{self.name} does not support the CYCLE sequence "
-                        "option."
-                    ),
+                    suggestion=(f"{self.name} does not support the CYCLE sequence " "option."),
                 )
             parts.append("CYCLE" if expr.cycle else "NOCYCLE")
         if expr.cache is not None:
@@ -471,10 +480,7 @@ class OracleSequenceMixin:
                 raise UnsupportedFeatureError(
                     self.name,
                     "ALTER SEQUENCE CACHE",
-                    suggestion=(
-                        f"{self.name} does not support the CACHE sequence "
-                        "option."
-                    ),
+                    suggestion=(f"{self.name} does not support the CACHE sequence " "option."),
                 )
             parts.append(f"CACHE {expr.cache}")
         if expr.no_cache:
@@ -482,10 +488,7 @@ class OracleSequenceMixin:
                 raise UnsupportedFeatureError(
                     self.name,
                     "ALTER SEQUENCE CACHE",
-                    suggestion=(
-                        f"{self.name} does not support the CACHE sequence "
-                        "option."
-                    ),
+                    suggestion=(f"{self.name} does not support the CACHE sequence " "option."),
                 )
             parts.append("NOCACHE")
         if expr.order or expr.no_order:
@@ -493,10 +496,7 @@ class OracleSequenceMixin:
                 raise UnsupportedFeatureError(
                     self.name,
                     "ALTER SEQUENCE ORDER",
-                    suggestion=(
-                        f"{self.name} does not support the ORDER sequence "
-                        "option."
-                    ),
+                    suggestion=(f"{self.name} does not support the ORDER sequence " "option."),
                 )
             parts.append("ORDER" if expr.order else "NOORDER")
         # ``owned_by`` is declared by the core AlterSequenceStatement alone;

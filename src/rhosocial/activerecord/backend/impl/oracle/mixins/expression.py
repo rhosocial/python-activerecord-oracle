@@ -23,9 +23,10 @@ import copy
 from typing import TYPE_CHECKING, Optional, Tuple
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-from rhosocial.activerecord.backend.expression.core import AllColumnsWildcard
+from rhosocial.activerecord.backend.expression.value_types import AllColumnsWildcard
+from rhosocial.activerecord.backend.expression.sources import Subquery
 from rhosocial.activerecord.backend.expression.objects import Table
-from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
+from rhosocial.activerecord.backend.expression.sources import NamedRelationRef, TableSource
 
 from ..expression.sources import OracleNamedRelationRef
 
@@ -36,7 +37,9 @@ if TYPE_CHECKING:
 class OracleExpressionMixin:
     """Oracle-specific expression formatting that delegates to ``to_sql``."""
 
-    def format_named_relation(self, ref: "BaseExpression") -> Tuple[str, tuple]:
+    __capability_kind__ = "container"
+
+    def format_named_relation(self, expr: "OracleNamedRelationRef") -> Tuple[str, tuple]:
         """Format a ``FROM`` reference to a named relation for Oracle.
 
         The relation's name, the ``@"DBLINK"`` suffix and the alias all come
@@ -60,15 +63,15 @@ class OracleExpressionMixin:
         Returns:
             Tuple of (SQL string, parameters tuple).
         """
-        if not isinstance(ref, OracleNamedRelationRef) or ref.flashback is None:
-            return super().format_named_relation(ref)
+        if not isinstance(expr, OracleNamedRelationRef) or expr.flashback is None:
+            return super().format_named_relation(expr)
 
-        name_sql, params = ref.relation.to_sql()
-        flashback_sql, flashback_params = ref.flashback.to_sql()
-        if ref.alias:
+        name_sql, params = expr.relation.to_sql()
+        flashback_sql, flashback_params = expr.flashback.to_sql()
+        if expr.alias:
             name_sql = (
                 f"{name_sql} {flashback_sql}{self.source_alias_separator()}"
-                f"{self.format_identifier(ref.alias, ref.alias_need_quote)}"
+                f"{self.format_identifier(expr.alias, expr.alias_need_quote)}"
             )
         else:
             name_sql = f"{name_sql} {flashback_sql}"
@@ -185,14 +188,22 @@ class OracleExpressionMixin:
         # Any other single source is still nameable through its alias: a
         # derived table, a VALUES list, a table function or an aliased join
         # renders as ``... <alias>`` and is referred to by that alias alone.
-        alias = getattr(from_, "alias", None)
-        if alias:
-            return NamedRelationRef(
-                dialect,
-                Table(dialect, alias),
-                alias=alias,
-                alias_need_quote=getattr(from_, "alias_need_quote", True),
-            )
+        # A table source declares both fields; a bare subquery declares only
+        # ``alias`` and takes the default quoting. Branch on those shapes
+        # instead of probing for a name.
+        if isinstance(from_, TableSource):
+            alias = from_.alias
+            if alias:
+                return NamedRelationRef(
+                    dialect,
+                    Table(dialect, alias),
+                    alias=alias,
+                    alias_need_quote=from_.alias_need_quote,
+                )
+        elif isinstance(from_, Subquery):
+            alias = from_.alias
+            if alias:
+                return NamedRelationRef(dialect, Table(dialect, alias), alias=alias)
 
         source = "no FROM source" if from_ is None else f"a {type(from_).__name__} source"
         raise UnsupportedFeatureError(

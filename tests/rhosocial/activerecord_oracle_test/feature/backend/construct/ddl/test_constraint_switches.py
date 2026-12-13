@@ -210,7 +210,11 @@ class TestConstraintSwitchesAreDeclaredLocally:
         ordering were disturbed the local values would silently lose to the
         inherited ones even though both classes define the switch.
         """
-        from rhosocial.activerecord.backend.dialect.mixins.ddl_table import (
+        # Core split ConstraintMixin out of the table domain into its own
+        # module (generic/dialect 5f72df41); the constraint capability now
+        # answers from mixins.constraint, not from the table module it used
+        # to share with the CREATE/DROP TABLE statements.
+        from rhosocial.activerecord.backend.dialect.mixins.constraint import (
             ConstraintMixin,
         )
 
@@ -457,6 +461,18 @@ class TestAlterConstraintLifecycle:
         """A missing constraint raises ``ORA-02443`` instead; there is no IF EXISTS."""
         assert _dialect().supports_drop_constraint_if_exists() is False
 
+    def test_drop_constraint_by_kind_is_not_advertised(self):
+        """The by-kind probe stays at core's default; the name form is all there is.
+
+        ``supports_drop_constraint_by_kind()`` answers whether the dialect renders
+        ``DROP PRIMARY KEY`` / ``DROP UNIQUE (<cols>)`` / ``DROP FOREIGN KEY
+        (<cols>)``. This backend composes none of them -- every drop goes through
+        ``DROP CONSTRAINT <name>`` -- so the probe must not claim one, and
+        :meth:`format_drop_table_constraint_action` refuses a declaration by
+        naming ``DROP CONSTRAINT by kind``.
+        """
+        assert _dialect().supports_drop_constraint_by_kind() is False
+
 
 class TestUsingIndexIsPerKindNotGlobal:
     """``USING INDEX`` is accepted for UNIQUE and PRIMARY KEY, refused for CHECK.
@@ -525,6 +541,110 @@ class TestRenderedDdlStillMatchesTheSwitches:
         assert "DROP CONSTRAINT" in sql
         assert "IF EXISTS" not in sql
         assert params == ()
+        # Byte-identical: core now lets an action carry a declaration as well,
+        # and this dialect still spells exactly the name form it always did.
+        assert sql == 'DROP CONSTRAINT "CK"'
+
+    def test_drop_table_constraint_refuses_a_declaration_by_name(self):
+        """A kind-addressed drop is refused by feature name, not rendered.
+
+        Core's action can carry the constraint's *declaration* so a dialect that
+        spells ``DROP PRIMARY KEY`` / ``DROP UNIQUE (<cols>)`` can honour it.
+        Oracle composes the name form only and advertises no kind drops, so the
+        shared resolver refuses a declaration-only action as
+        ``DROP CONSTRAINT by kind`` -- the refusal names the address that is
+        missing, rather than rendering a ``None`` name.
+        """
+        from rhosocial.activerecord.backend.dialect.exceptions import (
+            UnsupportedFeatureError,
+        )
+        from rhosocial.activerecord.backend.expression.statements import (
+            DropTableConstraintAction,
+            TableConstraint,
+            TableUniqueConstraint,
+        )
+
+        dialect = _dialect()
+        constraint = TableConstraint(
+            dialect, branch=TableUniqueConstraint(dialect, ["a"]), name="CK"
+        )
+        action = DropTableConstraintAction(dialect, constraint=constraint)
+        with pytest.raises(UnsupportedFeatureError, match="DROP CONSTRAINT by kind") as exc_info:
+            action.to_sql()
+        assert exc_info.value.feature_name == "DROP CONSTRAINT by kind"
+
+    def test_drop_table_constraint_renders_a_declaration_that_confirms_the_name(self):
+        """A declaration beside the *same* name only confirms it, so it renders.
+
+        The shared resolver answers ``"name"`` when ``constraint_name`` and the
+        declaration's own name agree: the declaration adds no second address,
+        it just agrees with the one being used. The SQL is byte-identical to
+        the name-only render -- the declaration is not spelled, and nothing
+        about it leaks into the clause.
+        """
+        from rhosocial.activerecord.backend.expression.statements import (
+            DropTableConstraintAction,
+            TableConstraint,
+            TableUniqueConstraint,
+        )
+
+        dialect = _dialect()
+        constraint = TableConstraint(
+            dialect, branch=TableUniqueConstraint(dialect, ["a"]), name="CK"
+        )
+        action = DropTableConstraintAction(dialect, "CK", constraint=constraint)
+        sql, params = action.to_sql()
+        assert sql == 'DROP CONSTRAINT "CK"'
+        assert params == ()
+
+    def test_drop_table_constraint_refuses_a_differing_declaration_name(self):
+        """Two addresses that disagree are ambiguous, never resolved by choice.
+
+        Core refuses this rather than preferring the name, and Oracle must not
+        paper over it: the caller made a declaration Oracle cannot verify
+        against the named constraint, so the honest answer is the resolver's
+        ``DROP CONSTRAINT address`` refusal.
+        """
+        from rhosocial.activerecord.backend.dialect.exceptions import (
+            UnsupportedFeatureError,
+        )
+        from rhosocial.activerecord.backend.expression.statements import (
+            DropTableConstraintAction,
+            TableConstraint,
+            TableUniqueConstraint,
+        )
+
+        dialect = _dialect()
+        constraint = TableConstraint(
+            dialect, branch=TableUniqueConstraint(dialect, ["a"]), name="CK_OTHER"
+        )
+        action = DropTableConstraintAction(dialect, "CK", constraint=constraint)
+        with pytest.raises(UnsupportedFeatureError) as exc_info:
+            action.to_sql()
+        assert exc_info.value.feature_name == "DROP CONSTRAINT address"
+        message = str(exc_info.value)
+        assert "'CK'" in message
+        assert "'CK_OTHER'" in message
+        assert "ambiguous address is refused" in message
+
+    def test_drop_table_constraint_refuses_an_unnamed_declaration_beside_a_name(self):
+        """An unnamed declaration cannot confirm a name, so it is ambiguous too."""
+        from rhosocial.activerecord.backend.dialect.exceptions import (
+            UnsupportedFeatureError,
+        )
+        from rhosocial.activerecord.backend.expression.statements import (
+            DropTableConstraintAction,
+            TableConstraint,
+            TableUniqueConstraint,
+        )
+
+        dialect = _dialect()
+        constraint = TableConstraint(dialect, branch=TableUniqueConstraint(dialect, ["a"]))
+        action = DropTableConstraintAction(dialect, "CK", constraint=constraint)
+        with pytest.raises(UnsupportedFeatureError) as exc_info:
+            action.to_sql()
+        assert exc_info.value.feature_name == "DROP CONSTRAINT address"
+        assert "ambiguous address is refused" in str(exc_info.value)
 
     def test_rename_constraint_has_no_core_render_path_yet(self):
         """Documents the gap instead of pretending it is closed.
@@ -581,20 +701,23 @@ class TestRenderedDdlStillMatchesTheSwitches:
             TableUniqueConstraint,
         )
 
-        dialect = _dialect()
+        class NoDeferrableDialect(OracleDialect):
+            def supports_deferrable_constraint(self) -> bool:
+                return False
+
+        dialect = NoDeferrableDialect(version=MEASURED_VERSION)
         constraint = TableConstraint(
             dialect,
             branch=TableUniqueConstraint(dialect, ["a"]),
             name="CK",
             deferrable=True,
         )
-        dialect.supports_deferrable_constraint = lambda: False
         with pytest.raises(UnsupportedFeatureError):
             dialect.format_table_constraint(constraint)
 
     def test_not_enforced_is_refused_by_name(self):
         """``supports_constraint_enforced`` is False, so the clause raises."""
-        from rhosocial.activerecord.backend.expression.core import Literal
+        from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
         from rhosocial.activerecord.backend.expression.statements import (
             TableCheckConstraint,
             TableConstraint,
@@ -603,7 +726,7 @@ class TestRenderedDdlStillMatchesTheSwitches:
         dialect = _dialect()
         constraint = TableConstraint(
             dialect,
-            branch=TableCheckConstraint(dialect, Literal(dialect, 1)),
+            branch=TableCheckConstraint(dialect, Parameter(dialect, 1)),
             name="CK",
             not_enforced=True,
         )

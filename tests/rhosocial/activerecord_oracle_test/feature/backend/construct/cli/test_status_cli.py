@@ -9,12 +9,18 @@ is needed.
 """
 from dataclasses import dataclass
 from enum import Enum
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 
 from rhosocial.activerecord.backend.impl.oracle.cli import status as mod
 from rhosocial.activerecord.backend.introspection.status import ServerOverview
+
+from support.rich_env import no_rich
+
+#: These cases assert rendered status text, so they belong to the no-rich run;
+#: the style-only side is ``test_cli_rich_smoke.py``.
+pytestmark = no_rich
 
 
 # ---------------------------------------------------------------------------
@@ -160,9 +166,9 @@ class _FakeConsole:
     def print(self, *a, **k):
         for item in a:
             if isinstance(item, _FakeTable):
-                for args, kwargs in item.columns:
+                for args, _kwargs in item.columns:
                     _FakeConsole.printed.extend(str(x) for x in args)
-                for args, kwargs in item.rows:
+                for args, _kwargs in item.rows:
                     _FakeConsole.printed.extend(str(x) for x in args)
             else:
                 _FakeConsole.printed.append(str(item))

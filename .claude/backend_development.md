@@ -317,12 +317,12 @@ Naming protocols are served by the `*NameMixin` family, not by the DDL mixins:
 | Protocol | Mixin | Per-object method |
 |----------|-------|-------------------|
 | `NamespaceSupport` | `NamespaceMixin` | `format_qualified_name`, `validate_namespace` |
-| `TableObjectSupport` | `TableNameMixin` | `format_table_object` |
-| `ViewObjectSupport` | `ViewNameMixin` | `format_view_object` |
-| `IndexObjectSupport` | `IndexNameMixin` | `format_index_object` |
-| `SequenceObjectSupport` | `SequenceNameMixin` | `format_sequence_object` |
-| `TriggerObjectSupport` | `TriggerNameMixin` | `format_trigger_object` |
-| `RoutineObjectSupport` | `FunctionNameMixin` | `format_function_object`, `format_procedure_object` |
+| `TableObjectSupport` | `TableObjectMixin` | `format_table_object` |
+| `ViewObjectSupport` | `ViewObjectMixin` | `format_view_object` |
+| `IndexObjectSupport` | `IndexObjectMixin` | `format_index_object` |
+| `SequenceObjectSupport` | `SequenceObjectMixin` | `format_sequence_object` |
+| `TriggerObjectSupport` | `TriggerObjectMixin` | `format_trigger_object` |
+| `RoutineObjectSupport` | `RoutineObjectMixin` | `format_function_object`, `format_procedure_object` |
 
 Each `*ObjectSupport` protocol declares the full namespace surface — `validate_catalog_name`,
 `validate_schema_name`, `supports_schema_qualification`, `supports_catalog`,
@@ -597,7 +597,7 @@ This checklist summarizes all the required and recommended steps for creating a 
     - [ ] Implement `get_default_adapter_suggestions` to define the conversion strategy.
 - [ ] Implement `Transaction Management`.
 - [ ] Implement `Error Handling` to map driver exceptions.
-- [ ] Implement the `supports_*` capability switches your dialect needs.
+- [ ] Implement the `supports_*` support switches your dialect needs.
 - [ ] If providing an `AsyncStorageBackend`, ensure it has **Functional Equivalence** with the sync version.
 
 ### Required Tests

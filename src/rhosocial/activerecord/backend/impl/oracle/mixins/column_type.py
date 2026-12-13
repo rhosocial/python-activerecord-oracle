@@ -18,7 +18,7 @@ not in operations.
 
 Nothing here answers ``None``
 -----------------------------
-All twenty-four of the framework's Python types get a column class on every Oracle
+All of the framework's committed Python types get a column class on every Oracle
 release this backend targets, including 18c. That is a measured claim rather
 than an optimistic one: the release whose storage genuinely lacks something is
 18c's JSON -- there is no ``JSON`` type before 21c and the value goes in a
@@ -43,14 +43,15 @@ import uuid
 from typing import Any, Dict, Type
 
 from rhosocial.activerecord.backend.adapters import (
+    AwareDatetime,
     BitString,
     Geometry,
+    IPAddress,
     MacAddress,
     Multirange,
     Range,
     Vector,
 )
-from rhosocial.activerecord.backend.dialect.mixins import ColumnTypeMixin
 from rhosocial.activerecord.backend.expression.column_types import (
     BinaryColumn,
     BitStringColumn,
@@ -59,6 +60,7 @@ from rhosocial.activerecord.backend.expression.column_types import (
     GeometryColumn,
     IntegerColumn,
     IntervalColumn,
+    IPAddressColumn,
     JSONColumn,
     MacAddressColumn,
     MultirangeColumn,
@@ -76,6 +78,7 @@ from ..column_types import (
     OracleVectorColumn,
     OracleXmlColumn,
 )
+from ..suggestion.column_type_suggestion import OracleColumnTypeSuggestionMixin
 from ..type_values import (
     IntervalDayToSecond,
     IntervalYearToMonth,
@@ -108,7 +111,7 @@ from ..type_values import (
 #:     and both must be a *named type* created first (``CREATE TYPE order_ids_t
 #:     AS VARRAY(10) OF NUMBER``) and then referred to by name -- so the
 #:     substitute for an array concept is the named-type door that
-#:     :meth:`~...types.OracleTypeSupportMixin.suggested_data_types` already
+#:     :meth:`~...types.OracleTypeSupportMixin.suggest_data_types` already
 #:     declares under ``"array"``, not a serialised list. This table answers
 #:     the other half of that same decision: the column a Python list means is
 #:     a JSON document, and the operations available on it are the JSON ones.
@@ -146,7 +149,7 @@ from ..type_values import (
 #:     **type** in any release either -- 23ai added the ``UUID()`` *function*
 #:     returning ``RAW(16)`` -- so the ``RAW(16)`` storage is the DDL layer's
 #:     answer
-#:     (:meth:`~...types.OracleTypeSupportMixin.suggested_data_types`,
+#:     (:meth:`~...types.OracleTypeSupportMixin.suggest_data_types`,
 #:     ``"uuid"``), and the column class says only that the value is a
 #:     comparable one.
 #:
@@ -165,6 +168,9 @@ ORACLE_COLUMN_TYPES: Dict[Any, Type[ColumnBase]] = {
     bytearray: BinaryColumn,
     datetime.date: TimestampColumn,
     datetime.time: TimestampColumn,
+    # Declared before ``datetime`` so the exact-match resolution step wins
+    # over the subclass walk; an instant is still a datetime column here.
+    AwareDatetime: TimestampColumn,
     datetime.datetime: TimestampColumn,
     datetime.timedelta: IntervalColumn,
     uuid.UUID: UUIDColumn,
@@ -189,6 +195,7 @@ ORACLE_COLUMN_TYPES: Dict[Any, Type[ColumnBase]] = {
     Range: RangeColumn,
     Multirange: MultirangeColumn,
     MacAddress: MacAddressColumn,
+    IPAddress: IPAddressColumn,
 }
 
 
@@ -196,10 +203,10 @@ ORACLE_COLUMN_TYPES: Dict[Any, Type[ColumnBase]] = {
 #:
 #: The protocol's second table, and the backend-owned half: a Python type this
 #: server models and the framework does not. The keys mirror
-#: ``ORACLE_EXTRA_DATA_TYPE_SUGGESTIONS``. ``OracleVector`` exists on 23ai and
+#: ``ORACLE_SPECIFIC_DATA_TYPE_SUGGESTIONS``. ``OracleVector`` exists on 23ai and
 #: later only; the mixin removes it on older servers, exactly as the adapter is
 #: registered only there.
-ORACLE_EXTRA_COLUMN_TYPES: Dict[Any, Type[ColumnBase]] = {
+ORACLE_SPECIFIC_COLUMN_TYPES: Dict[Any, Type[ColumnBase]] = {
     IntervalDayToSecond: OracleIntervalColumn,
     IntervalYearToMonth: OracleIntervalColumn,
     OracleRowID: OracleRowIdColumn,
@@ -210,8 +217,8 @@ ORACLE_EXTRA_COLUMN_TYPES: Dict[Any, Type[ColumnBase]] = {
 }
 
 
-class OracleColumnTypeMixin(ColumnTypeMixin):
-    """Oracle's 24-entry column-type table.
+class OracleColumnTypeMixin(OracleColumnTypeSuggestionMixin):
+    """Oracle's framework-committed column-type table.
 
     The table does not vary by version, which is a finding rather than a
     shortcut: on Oracle the version-dependent part of this protocol is *not*
@@ -221,38 +228,15 @@ class OracleColumnTypeMixin(ColumnTypeMixin):
     branch in the class table would make the answer depend on a version the
     caller has to supply before asking a question that does not have a version
     in it.
+
+    The two methods themselves live in
+    :mod:`~...suggestion.column_type_suggestion`; the tables stay here because
+    they are this backend's measured data.
     """
-
-    def suggested_column_types(self) -> Dict[Any, Type[ColumnBase]]:
-        """Oracle's answer for each of the common Python types.
-
-        Every entry is answered with a :class:`ColumnBase` subclass; no entry
-        is answered ``None``. See :data:`ORACLE_COLUMN_TYPES` for the reasons.
-
-        Returns:
-            A fresh copy of the table, so a caller mutating the answer cannot
-            reach the table every later resolution reads.
-        """
-        return dict(ORACLE_COLUMN_TYPES)
-
-    def suggested_extra_column_types(self) -> Dict[Any, Type[ColumnBase]]:
-        """This server's own value classes -> their column classes.
-
-        A field annotated with an Oracle value class (``SDOGeometry``,
-        ``OracleXMLType``, ``OracleRowID`` ...) resolves without a declaration.
-        ``OracleVector`` is gated on 23ai exactly as its adapter is: below that
-        server there is no value class to carry, so the entry is absent rather
-        than pointing at a class for a type the server does not have.
-        """
-        table = dict(ORACLE_EXTRA_COLUMN_TYPES)
-        version = self.version_or_none
-        if version is None or tuple(version) < (23, 0, 0):
-            table.pop(OracleVector, None)
-        return table
 
 
 __all__ = [
     "ORACLE_COLUMN_TYPES",
-    "ORACLE_EXTRA_COLUMN_TYPES",
+    "ORACLE_SPECIFIC_COLUMN_TYPES",
     "OracleColumnTypeMixin",
 ]

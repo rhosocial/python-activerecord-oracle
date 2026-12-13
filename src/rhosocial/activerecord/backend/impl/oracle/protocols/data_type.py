@@ -11,27 +11,32 @@ pattern the reader has to infer — is kept.
 
 from __future__ import annotations
 
-from typing import Dict, Protocol, Tuple, runtime_checkable
+from typing import Protocol, Tuple, runtime_checkable
 
 
 @runtime_checkable
 class OracleDataTypeSupport(Protocol):
-    """Protocol for the Oracle column data-type family.
+    """Protocol for the Oracle column data-type rendering family.
 
-    Two halves, and both are required for a type to be usable:
+    **Rendering** — ``format_data_type_<name>`` / ``supports_data_type_<name>``
+    for the concept's ``name``. For the core concepts that is the core
+    ``name`` (``varchar``, ``text``, ``interval``, ``xml``, ``custom``, …);
+    for Oracle's own spelling of a concept it is the ``oracle_``-prefixed
+    one (``oracle_nvarchar2``, ``oracle_raw``, …). The naming convention *is*
+    the dispatch: :meth:`DataTypeMixin.format_data_type` looks the method up
+    from ``type(data_type).name``, so a name without a formatter is a type
+    that cannot be written.
 
-    * **Rendering** — ``format_data_type_<name>`` / ``supports_data_type_<name>``
-      for the concept's ``name``. For the core concepts that is the core
-      ``name`` (``varchar``, ``text``, ``interval``, ``xml``, ``custom``, …);
-      for Oracle's own spelling of a concept it is the ``oracle_``-prefixed
-      one (``oracle_nvarchar2``, ``oracle_raw``, …). The naming convention *is*
-      the dispatch: :meth:`DataTypeMixin.format_data_type` looks the method up
-      from ``type(data_type).name``, so a name without a formatter is a type
-      that cannot be written.
-    * **Stance** — ``substitute_data_types()``, for the core concepts Oracle
-      stores some other way. A concept that is neither rendered nor named as a
-      substitute leaves the caller with "unsupported" and nothing to go on,
-      which is indistinguishable from never having considered it.
+    The suggestion half of the same question — ``suggest_substitute_types()``
+    for core concepts Oracle stores some other way — is declared once by core
+    (``DataTypeSuggestionSupport``) and answered in
+    ``impl/oracle/suggestion/substitute_type_suggestion.py``. It is
+    deliberately not restated here: a stub that repeats the core protocol adds
+    no contract, only a second place to keep in sync.
+
+    Parsing a server-reported type spelling back into a ``DataType`` is an
+    introspection-only concern; it lives in ``introspection/type_parser.py``
+    and is deliberately not a member of this (or any dialect) protocol.
 
     The ``oracle_*`` half is exactly the set of types **no core formatter here
     writes**, and that is the whole of the test it has to pass: a prefixed key is
@@ -55,69 +60,24 @@ class OracleDataTypeSupport(Protocol):
 
     # --- dispatch entry points ---
 
-    def format_data_type(self, data_type) -> Tuple[str, tuple]:
+    def format_data_type(self, expr) -> Tuple[str, tuple]:
         """Render any ``DataType`` through the ``format_data_type_<name>`` family."""
-        ...
-
-    def parse_type(self, raw: str):
-        """Parse a raw Oracle type string into the ``DataType`` that owns it."""
-        ...
-
-    def supports_data_types(self) -> Dict[str, type]:
-        """``{generic name: concrete DataType class}`` for everything rendered."""
-        ...
-
-    def substitute_data_types(self) -> Dict[str, type]:
-        """``{core concept name: the DataType Oracle stores instead}``."""
         ...
 
     # --- core concepts with a distinct Oracle spelling ---
 
-    def format_data_type_interval(self, data_type) -> Tuple[str, tuple]:
-        """``INTERVAL YEAR TO MONTH`` / ``INTERVAL DAY TO SECOND``."""
-        ...
 
-    def format_data_type_xml(self, data_type) -> Tuple[str, tuple]:
-        """``XMLTYPE`` — the native XML type, an infoset rather than text."""
-        ...
 
-    def format_data_type_custom(self, data_type) -> Tuple[str, tuple]:
-        """A type name the framework does not model, written verbatim."""
-        ...
 
     # --- Oracle-namespaced types ---
 
-    def format_data_type_oracle_nvarchar2(self, data_type) -> Tuple[str, tuple]:
-        """``NVARCHAR2(n)`` — variable-length, national character set."""
-        ...
 
-    def format_data_type_oracle_nclob(self, data_type) -> Tuple[str, tuple]:
-        """``NCLOB`` — unbounded character data, national character set."""
-        ...
 
-    def format_data_type_oracle_long(self, data_type) -> Tuple[str, tuple]:
-        """``LONG`` — deprecated, and not a CLOB."""
-        ...
 
-    def format_data_type_oracle_raw(self, data_type) -> Tuple[str, tuple]:
-        """``RAW(n)`` — a bounded byte string."""
-        ...
 
-    def format_data_type_oracle_long_raw(self, data_type) -> Tuple[str, tuple]:
-        """``LONG RAW`` — deprecated, and not a BLOB."""
-        ...
 
-    def format_data_type_oracle_binary_float(self, data_type) -> Tuple[str, tuple]:
-        """``BINARY_FLOAT`` — 32-bit IEEE, no parameters."""
-        ...
 
-    def format_data_type_oracle_binary_double(self, data_type) -> Tuple[str, tuple]:
-        """``BINARY_DOUBLE`` — 64-bit IEEE, no parameters."""
-        ...
 
-    def format_data_type_oracle_timestamp_ltz(self, data_type) -> Tuple[str, tuple]:
-        """``TIMESTAMP(n) WITH LOCAL TIME ZONE`` — no stored offset."""
-        ...
 
     # --- the capability half of each pair above ---
 

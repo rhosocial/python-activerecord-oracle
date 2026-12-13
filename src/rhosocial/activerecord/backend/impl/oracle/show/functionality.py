@@ -14,7 +14,7 @@ mixin and result shapes live in `.types`.
 
 from typing import Optional, TYPE_CHECKING
 
-from ..expression.show import (
+from ..expression.introspection.show import (
     OracleQuerySessionsExpression,
     OracleQueryRunningSQLExpression,
     OracleQueryDatabaseInfoExpression,

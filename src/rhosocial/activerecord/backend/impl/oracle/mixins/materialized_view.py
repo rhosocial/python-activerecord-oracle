@@ -5,12 +5,14 @@ from typing import Tuple, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
+from .if_exists import supports_statement_if_exists
+
 if TYPE_CHECKING:  # pragma: no cover
     from rhosocial.activerecord.backend.expression.statements import (
         CreateMaterializedViewStatement,
         DropMaterializedViewStatement,
     )
-    from ..expression.materialized_view import (
+    from ..expression.statements.materialized_view import (
         OracleCreateMaterializedViewLogStatement,
         OracleRefreshMaterializedViewStatement,
     )
@@ -25,6 +27,9 @@ class OracleMaterializedViewMixin:
     so that Oracle's ``REFRESH`` / ``QUERY REWRITE`` / ``BUILD`` option set
     is emitted.
     """
+
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
 
     def supports_materialized_view(self) -> bool:
         return True
@@ -76,10 +81,11 @@ class OracleMaterializedViewMixin:
                 A plain view would render its own name, producing a well-formed
                 CREATE MATERIALIZED VIEW over that view's name.
             UnsupportedFeatureError: The Oracle version is below 9i, or a
-                graceful-DDL option was asked for below 23ai.
+                graceful-DDL option was asked for below 19c Release Update
+                19.28 / 23ai.
         """
         from rhosocial.activerecord.backend.expression.objects import MaterializedView
-        from ..expression.materialized_view import OracleCreateMaterializedViewStatement
+        from ..expression.statements.materialized_view import OracleCreateMaterializedViewStatement
 
         if not isinstance(expr.view, MaterializedView):
             raise TypeError(
@@ -104,13 +110,13 @@ class OracleMaterializedViewMixin:
         # contract that declares it, dispatched by class rather than probed.
         if isinstance(expr, OracleCreateMaterializedViewStatement):
             if expr.if_not_exists:
-                if self.version < (23, 0, 0):
+                if not supports_statement_if_exists(self):
                     raise UnsupportedFeatureError(
                         self.name,
                         "CREATE MATERIALIZED VIEW IF NOT EXISTS",
                         suggestion=(
-                            f"Oracle {self.version} does not support IF NOT "
-                            "EXISTS; graceful DDL requires Oracle 23ai or later."
+                            "Oracle has no CREATE MATERIALIZED VIEW IF NOT "
+                            "EXISTS before 19c Release Update 19.28 / 23ai."
                         ),
                     )
                 parts.append("IF NOT EXISTS")
@@ -198,10 +204,10 @@ class OracleMaterializedViewMixin:
                 A plain view would render its own name, so the statement would
                 drop a view and name a materialized one.
             UnsupportedFeatureError: The Oracle version is below 9i, or IF
-                EXISTS was asked for below 23ai.
+                EXISTS was asked for below 19c Release Update 19.28 / 23ai.
         """
         from rhosocial.activerecord.backend.expression.objects import MaterializedView
-        from ..expression.materialized_view import OracleDropMaterializedViewStatement
+        from ..expression.statements.materialized_view import OracleDropMaterializedViewStatement
 
         if not isinstance(expr.view, MaterializedView):
             raise TypeError(
@@ -220,13 +226,13 @@ class OracleMaterializedViewMixin:
             )
         parts = ["DROP MATERIALIZED VIEW"]
         if expr.if_exists:
-            if self.version < (23, 0, 0):
+            if not supports_statement_if_exists(self):
                 raise UnsupportedFeatureError(
                     self.name,
                     "DROP MATERIALIZED VIEW IF EXISTS",
                     suggestion=(
-                        f"Oracle {self.version} does not support IF EXISTS; "
-                        "graceful DDL requires Oracle 23ai or later."
+                        "Oracle has no DROP MATERIALIZED VIEW IF EXISTS before "
+                        "19c Release Update 19.28 / 23ai."
                     ),
                 )
             parts.append("IF EXISTS")
@@ -290,7 +296,7 @@ class OracleMaterializedViewMixin:
                 ``no_data`` was requested.
         """
         from rhosocial.activerecord.backend.expression.objects import MaterializedView
-        from ..expression.materialized_view import OracleRefreshMaterializedViewStatement
+        from ..expression.statements.materialized_view import OracleRefreshMaterializedViewStatement
 
         if not isinstance(expr.view, MaterializedView):
             raise TypeError(

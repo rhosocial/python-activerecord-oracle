@@ -41,6 +41,12 @@ from rhosocial.activerecord.backend.introspection.types import (
     JoinCoverage,
 )
 
+from support.rich_env import no_rich
+
+#: These cases assert the text the CLI prints, so they belong to the no-rich
+#: run; the style-only side is ``test_cli_rich_smoke.py``.
+pytestmark = no_rich
+
 #: The eight families this change wires, and the switch that gates each.
 NEW_FAMILIES = {
     "unused-indexes": "supports_unused_indexes_detection",

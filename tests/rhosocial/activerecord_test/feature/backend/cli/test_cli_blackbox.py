@@ -10,7 +10,14 @@ import pytest
 from rhosocial.activerecord.backend.impl.oracle.__main__ import main
 from support.oracle import get_scenario_raw
 
+from support.rich_env import no_rich
+
 import socket
+
+#: This module asserts the text the CLI prints, so it belongs to the no-rich
+#: run; the style-only side is ``test_cli_rich_smoke.py``.
+pytestmark = no_rich
+
 COMMANDS = [
     "info", "query", "introspect", "status",
     "named-expression", "named-procedure", "named-procedure-graph",

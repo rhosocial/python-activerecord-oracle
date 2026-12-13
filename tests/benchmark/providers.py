@@ -117,7 +117,7 @@ class CrudBenchmarkImpl(BenchmarkImplementation):
         sc, cfg = _config_for_scenario(scenario_name, self.tag)
         BenchUser.configure(cfg, sc.backend_class)
         backend = BenchUser.backend()
-        backend.execute(*BenchUser.create_table_statement(backend=backend).to_sql(), options=DDL)
+        backend.execute(*BenchUser.migrator(backend=backend).create_statement().to_sql(), options=DDL)
         self._backends.append(backend)
         payloads = make_user_payloads(payload_count_for_size(size))
         ids = []
@@ -139,7 +139,7 @@ class CrudBenchmarkImpl(BenchmarkImplementation):
         await AsyncBenchUser.configure(cfg, sc.async_backend_class)
         backend = AsyncBenchUser.backend()
         await backend.execute(
-            *AsyncBenchUser.create_table_statement(backend=backend).to_sql(), options=DDL
+            *AsyncBenchUser.migrator(backend=backend).create_statement().to_sql(), options=DDL
         )
         self._backends.append(backend)
         payloads = make_user_payloads(payload_count_for_size(size))

@@ -8,7 +8,7 @@ from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeature
 from ..expression.objects import OraclePackage
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ..expression.ddl.routine import (
+    from ..expression.statements.ddl.routine import (
         OracleCreateFunctionStatement,
         OracleCreatePackageBodyStatement,
         OracleCreatePackageStatement,
@@ -25,6 +25,9 @@ class OracleRoutineMixin:
     per the backend implementation contract. Routine bodies are passed
     through verbatim as raw PL/SQL strings.
     """
+
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
 
     def supports_package_introspection(self) -> bool:
         """Oracle answers for its PL/SQL packages from ``ALL_OBJECTS``.
@@ -98,10 +101,10 @@ class OracleRoutineMixin:
         self.validate_namespace(expr)
         return self.format_qualified_name(expr)
 
-    def format_parameters(self, parameters: list) -> Tuple[str, tuple]:
+    def format_parameters(self, expr: list) -> Tuple[str, tuple]:
         """Render formal parameters as a comma-separated declaration list."""
         rendered = []
-        for param in parameters:
+        for param in expr:
             parts = [self.format_identifier(param.name)]
             if param.mode is not None:
                 parts.append(param.mode.value)

@@ -19,7 +19,7 @@ from rhosocial.activerecord.backend.expression import (
     QueryStatement,
     ValuesSource,
 )
-from rhosocial.activerecord.backend.expression.core import Literal
+from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
 from rhosocial.activerecord.backend.expression.objects import Sequence, Table
 from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
 from rhosocial.activerecord.backend.impl.oracle.expression import (
@@ -120,7 +120,7 @@ class TestSequenceValueExpression:
 
     def test_nextval_in_insert(self, dialect):
         value = OracleSequenceValueExpression(dialect, "user_seq")
-        source = ValuesSource(dialect, values_list=[[value, Literal(dialect, "x")]])
+        source = ValuesSource(dialect, values_list=[[value, Parameter(dialect, "x")]])
         expr = InsertStatement(dialect, into=Table(dialect, "t"), source=source, columns=["id", "name"])
         sql, params = expr.to_sql()
         assert sql == 'INSERT INTO "T" ("ID", "NAME") VALUES ("USER_SEQ".NEXTVAL, ?)'
@@ -196,6 +196,15 @@ class TestCreateSequenceExpression:
     def test_if_not_exists_23ai(self):
         d23 = OracleDialect(version=(23, 0, 0))
         expr = OracleCreateSequenceStatement(d23, sequence=Sequence(d23, "seq"), if_not_exists=True)
+        sql, params = expr.to_sql()
+        assert sql == 'CREATE SEQUENCE IF NOT EXISTS "SEQ"'
+        assert params == ()
+
+    def test_if_not_exists_19_28_ru(self):
+        d1928 = OracleDialect(version=(19, 0, 0), version_full=(19, 28, 0, 0, 0))
+        expr = OracleCreateSequenceStatement(
+            d1928, sequence=Sequence(d1928, "seq"), if_not_exists=True
+        )
         sql, params = expr.to_sql()
         assert sql == 'CREATE SEQUENCE IF NOT EXISTS "SEQ"'
         assert params == ()
@@ -383,6 +392,15 @@ class TestDropSequenceExpression:
     def test_if_exists_23ai(self):
         d23 = OracleDialect(version=(23, 0, 0))
         expr = OracleDropSequenceStatement(d23, sequence=Sequence(d23, "seq"), if_exists=True)
+        sql, params = expr.to_sql()
+        assert sql == 'DROP SEQUENCE IF EXISTS "SEQ"'
+        assert params == ()
+
+    def test_if_exists_19_28_ru(self):
+        d1928 = OracleDialect(version=(19, 0, 0), version_full=(19, 28, 0, 0, 0))
+        expr = OracleDropSequenceStatement(
+            d1928, sequence=Sequence(d1928, "seq"), if_exists=True
+        )
         sql, params = expr.to_sql()
         assert sql == 'DROP SEQUENCE IF EXISTS "SEQ"'
         assert params == ()

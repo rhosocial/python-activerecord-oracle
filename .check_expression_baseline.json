@@ -255,67 +255,67 @@
     },
     {
       "found": "getattr(expr, \"table_options\", None)",
-      "path": "src/rhosocial/activerecord/backend/impl/oracle/mixins/ddl.py",
+      "path": "src/rhosocial/activerecord/backend/impl/oracle/mixins/ddl_table.py",
       "rule": "ED-11.2"
     },
     {
       "found": "getattr(table_options, \"comment\", None)",
-      "path": "src/rhosocial/activerecord/backend/impl/oracle/mixins/ddl.py",
+      "path": "src/rhosocial/activerecord/backend/impl/oracle/mixins/ddl_table.py",
       "rule": "ED-11.2"
     },
     {
       "found": "getattr(expr, \"table_options\", None)",
-      "path": "src/rhosocial/activerecord/backend/impl/oracle/mixins/ddl.py",
+      "path": "src/rhosocial/activerecord/backend/impl/oracle/mixins/ddl_table.py",
       "rule": "ED-11.2"
     },
     {
       "found": "getattr(to, \"tablespace\", None)",
-      "path": "src/rhosocial/activerecord/backend/impl/oracle/mixins/ddl.py",
+      "path": "src/rhosocial/activerecord/backend/impl/oracle/mixins/ddl_table.py",
       "rule": "ED-11.2"
     },
     {
       "found": "getattr(col_def, \"comment\", None)",
-      "path": "src/rhosocial/activerecord/backend/impl/oracle/mixins/ddl.py",
+      "path": "src/rhosocial/activerecord/backend/impl/oracle/mixins/ddl_column.py",
       "rule": "ED-11.2"
     },
     {
       "found": "getattr(t_const, \"match_type\", None)",
-      "path": "src/rhosocial/activerecord/backend/impl/oracle/mixins/ddl.py",
+      "path": "src/rhosocial/activerecord/backend/impl/oracle/mixins/ddl_column.py",
       "rule": "ED-11.2"
     },
     {
       "found": "getattr(t_const, \"deferrable\", False)",
-      "path": "src/rhosocial/activerecord/backend/impl/oracle/mixins/ddl.py",
+      "path": "src/rhosocial/activerecord/backend/impl/oracle/mixins/ddl_column.py",
       "rule": "ED-11.2"
     },
     {
       "found": "getattr(t_const, \"not_deferrable\", False)",
-      "path": "src/rhosocial/activerecord/backend/impl/oracle/mixins/ddl.py",
+      "path": "src/rhosocial/activerecord/backend/impl/oracle/mixins/ddl_column.py",
       "rule": "ED-11.2"
     },
     {
       "found": "getattr(t_const, \"initially_deferred\", False)",
-      "path": "src/rhosocial/activerecord/backend/impl/oracle/mixins/ddl.py",
+      "path": "src/rhosocial/activerecord/backend/impl/oracle/mixins/ddl_column.py",
       "rule": "ED-11.2"
     },
     {
       "found": "getattr(t_const, \"initially_immediate\", False)",
-      "path": "src/rhosocial/activerecord/backend/impl/oracle/mixins/ddl.py",
+      "path": "src/rhosocial/activerecord/backend/impl/oracle/mixins/ddl_column.py",
       "rule": "ED-11.2"
     },
     {
       "found": "getattr(t_const, \"enforced\", False)",
-      "path": "src/rhosocial/activerecord/backend/impl/oracle/mixins/ddl.py",
+      "path": "src/rhosocial/activerecord/backend/impl/oracle/mixins/ddl_column.py",
       "rule": "ED-11.2"
     },
     {
       "found": "getattr(t_const, \"not_enforced\", False)",
-      "path": "src/rhosocial/activerecord/backend/impl/oracle/mixins/ddl.py",
+      "path": "src/rhosocial/activerecord/backend/impl/oracle/mixins/ddl_column.py",
       "rule": "ED-11.2"
     },
     {
       "found": "getattr(expr, \"purge\", False)",
-      "path": "src/rhosocial/activerecord/backend/impl/oracle/mixins/ddl_table_op.py",
+      "path": "src/rhosocial/activerecord/backend/impl/oracle/mixins/ddl_table.py",
       "rule": "ED-11.2"
     },
     {

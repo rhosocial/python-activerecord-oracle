@@ -6,7 +6,7 @@ from typing import Tuple, TYPE_CHECKING
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ..expression.ddl.synonym import (
+    from ..expression.statements.ddl.synonym import (
         OracleCreateSynonymStatement,
         OracleDropSynonymStatement,
     )
@@ -24,6 +24,9 @@ class OracleSynonymMixin:
     identifier would make the two halves of one statement follow different
     quoting rules.
     """
+
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
 
     def supports_synonym_introspection(self) -> bool:
         """Oracle answers for its synonyms from ``ALL_SYNONYMS``.

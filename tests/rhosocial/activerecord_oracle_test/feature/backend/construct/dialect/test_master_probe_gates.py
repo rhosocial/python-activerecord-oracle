@@ -30,12 +30,12 @@ import pytest
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.dialect.protocols import TransactionControlSupport
-from rhosocial.activerecord.backend.expression.core import Literal
+from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
 from rhosocial.activerecord.backend.expression.objects import (
     MaterializedView,
     Table,
 )
-from rhosocial.activerecord.backend.expression.query_sources import CTEClause
+from rhosocial.activerecord.backend.expression.sources.query_sources import CTEClause
 from rhosocial.activerecord.backend.expression.statements.ddl_table import (
     CreateTableAsStatement,
 )
@@ -47,7 +47,7 @@ from rhosocial.activerecord.backend.expression.statements.ddl_view import (
     RefreshMaterializedViewStatement,
 )
 from rhosocial.activerecord.backend.expression.statements.dql import QueryStatement
-from rhosocial.activerecord.backend.expression.transaction import (
+from rhosocial.activerecord.backend.expression.statements.transaction import (
     BeginTransactionStatement,
     SetTransactionStatement,
 )
@@ -64,7 +64,7 @@ def _query(dialect: OracleDialect) -> QueryStatement:
     An inlined literal: Oracle's DDL statements never carry bind variables,
     so a binding one would be refused before the server sees it (DPY-4009).
     """
-    return QueryStatement(dialect, select=[Literal(dialect, 1, inline=True)])
+    return QueryStatement(dialect, select=[Parameter(dialect, 1, inline=True)])
 
 
 def _refuse(expr, expected_feature: str) -> UnsupportedFeatureError:

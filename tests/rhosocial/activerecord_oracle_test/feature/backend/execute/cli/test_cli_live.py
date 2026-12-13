@@ -17,6 +17,12 @@ import json
 
 from rhosocial.activerecord.backend.impl.oracle.__main__ import main
 
+from support.rich_env import no_rich
+
+#: Live CLI assertions read the printed JSON, so they belong to the no-rich
+#: run; the style-only side is ``test_cli_rich_smoke.py``.
+pytestmark = no_rich
+
 
 def _connection_argv(config):
     """Connection flags for the scenario the fixture connected with."""
@@ -49,10 +55,10 @@ class TestCliLive:
         main(["info", "-o", "json", *_connection_argv(oracle_backend_single.config)])
         payload = _json_stdout(capsys)
         assert isinstance(payload, dict)
-        assert payload["database"]["type"] == "oracle"
-        assert payload["database"]["connected"] is True
-        assert payload["database"]["version"]
-        assert "features" in payload and "protocols" in payload
+        assert payload["backend"] == "Oracle"
+        assert payload["connection"]["connected"] is True
+        assert payload["version"]["source"] == "adapted"
+        assert payload["version"]["version"]
 
     def test_query_select_from_dual(self, oracle_backend_single, capsys):
         main(

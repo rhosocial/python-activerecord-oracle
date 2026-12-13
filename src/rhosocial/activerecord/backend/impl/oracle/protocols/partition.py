@@ -4,30 +4,30 @@
 This protocol extends the core ``PartitionSupport`` protocol with Oracle-
 specific partition strategies (INTERVAL, REFERENCE, composite
 subpartitioning) and Oracle partition maintenance statements
-(ADD / DROP / SPLIT / MERGE / EXCHANGE / MOVE / TRUNCATE PARTITION).
+(ADD / DROP / SPLIT / MERGE / EXCHANGE / COALESCE / MOVE / TRUNCATE
+PARTITION).
 
 All formatters are public (no leading underscore) and declared here per
 expression-dialect-architecture §8 (no pseudo-private SQL formatters).
 """
-from typing import TYPE_CHECKING, Tuple
+
+from typing import TYPE_CHECKING, Protocol, Tuple
 
 from rhosocial.activerecord.backend.dialect.protocols import PartitionSupport
 
 if TYPE_CHECKING:  # pragma: no cover
-    from rhosocial.activerecord.backend.expression.statements import PartitionClause
-    from ..expression.partition import (
-        OracleIntervalPartitionClause,
-        OraclePartitionByHash,
-        OraclePartitionByList,
-        OraclePartitionByRange,
-        OraclePartitionDefinition,
-        OraclePartitionValue,
-        OracleReferencePartitionClause,
-        OracleSubpartitionClause,
-        OracleSubpartitionDefinition,
+    from rhosocial.activerecord.backend.expression.statements import (
+        PartitionClause,
+        PartitionOptionsExpression,
     )
-    from ..expression.partition_lifecycle import (
+    from ..expression.query_parts.partition import (
+        OraclePartitionMaxValue,
+        OraclePartitionValue,
+        OracleSubpartitionClause,
+    )
+    from ..expression.operators.partition_lifecycle import (
         OracleAddPartitionStatement,
+        OracleCoalescePartitionExpression,
         OracleDropPartitionStatement,
         OracleExchangePartitionStatement,
         OracleMergePartitionsStatement,
@@ -37,7 +37,7 @@ if TYPE_CHECKING:  # pragma: no cover
     )
 
 
-class OraclePartitionSupport(PartitionSupport):
+class OraclePartitionSupport(PartitionSupport, Protocol):
     """Oracle table partitioning support protocol.
 
     Extends the generic ``PartitionSupport`` with Oracle-specific
@@ -56,21 +56,9 @@ class OraclePartitionSupport(PartitionSupport):
         """Whether REFERENCE partitioning (11g+) is supported."""
         ...  # pragma: no cover
 
-    def supports_split_partition(self) -> bool:
-        """Whether SPLIT PARTITION is supported."""
-        ...  # pragma: no cover
-
-    def supports_merge_partition(self) -> bool:
-        """Whether MERGE PARTITIONS is supported."""
-        ...  # pragma: no cover
-
-    def supports_exchange_partition(self) -> bool:
-        """Whether EXCHANGE PARTITION is supported."""
-        ...  # pragma: no cover
-
-    def supports_move_partition(self) -> bool:
-        """Whether MOVE PARTITION is supported."""
-        ...  # pragma: no cover
+    # Maintenance switches (ADD/DROP/SPLIT/MERGE/EXCHANGE/MOVE/COALESCE/...)
+    # are inherited from the generic PartitionMaintenanceSupport through
+    # PartitionSupport; Oracle's own answers live on the dialect mixins.
 
     # ------------------------------------------------------------------
     # Generic partition clause formatter (overrides PartitionSupport)
@@ -82,36 +70,6 @@ class OraclePartitionSupport(PartitionSupport):
     # ------------------------------------------------------------------
     # Oracle-specific strategy formatters
     # ------------------------------------------------------------------
-    def format_partition_by_range(
-        self, expr: "OraclePartitionByRange"
-    ) -> Tuple[str, tuple]:
-        """Format ``PARTITION BY RANGE(...) (...)``."""
-        ...  # pragma: no cover
-
-    def format_partition_by_list(
-        self, expr: "OraclePartitionByList"
-    ) -> Tuple[str, tuple]:
-        """Format ``PARTITION BY LIST(...) (...)``."""
-        ...  # pragma: no cover
-
-    def format_partition_by_hash(
-        self, expr: "OraclePartitionByHash"
-    ) -> Tuple[str, tuple]:
-        """Format ``PARTITION BY HASH(...) PARTITIONS N``."""
-        ...  # pragma: no cover
-
-    def format_interval_partition(
-        self, expr: "OracleIntervalPartitionClause"
-    ) -> Tuple[str, tuple]:
-        """Format ``PARTITION BY RANGE(...) INTERVAL(...) (...)`` (11g+)."""
-        ...  # pragma: no cover
-
-    def format_reference_partition(
-        self, expr: "OracleReferencePartitionClause"
-    ) -> Tuple[str, tuple]:
-        """Format ``PARTITION BY REFERENCE(fk)`` (11g+)."""
-        ...  # pragma: no cover
-
     def format_subpartition_by(
         self, expr: "OracleSubpartitionClause"
     ) -> Tuple[str, tuple]:
@@ -121,22 +79,18 @@ class OraclePartitionSupport(PartitionSupport):
     # ------------------------------------------------------------------
     # Definition / value formatters
     # ------------------------------------------------------------------
-    def format_partition_definition(
-        self, definition: "OraclePartitionDefinition", *, strategy: str
+    def format_partition_definition_options(
+        self, expr: "PartitionOptionsExpression"
     ) -> Tuple[str, tuple]:
-        """Format a single ``PARTITION ... VALUES ...`` definition."""
+        """Format the options node of a partition definition."""
         ...  # pragma: no cover
 
-    def format_subpartition_definition(
-        self, definition: "OracleSubpartitionDefinition"
-    ) -> Tuple[str, tuple]:
-        """Format a single ``SUBPARTITION ... VALUES ...`` definition."""
+    def format_partition_value(self, expr: "OraclePartitionValue") -> Tuple[str, tuple]:
+        """Format a partition boundary value (escaped literal)."""
         ...  # pragma: no cover
 
-    def format_partition_value(
-        self, expr: "OraclePartitionValue"
-    ) -> Tuple[str, tuple]:
-        """Format a partition boundary value (MAXVALUE or escaped literal)."""
+    def format_partition_max_value(self, expr: "OraclePartitionMaxValue") -> Tuple[str, tuple]:
+        """Format the unbounded ``MAXVALUE`` boundary keyword."""
         ...  # pragma: no cover
 
     # ------------------------------------------------------------------
@@ -176,6 +130,12 @@ class OraclePartitionSupport(PartitionSupport):
         self, expr: "OracleMovePartitionStatement"
     ) -> Tuple[str, tuple]:
         """Format ``ALTER TABLE ... MOVE PARTITION ...``."""
+        ...  # pragma: no cover
+
+    def format_coalesce_partition_statement(
+        self, expr: "OracleCoalescePartitionExpression"
+    ) -> Tuple[str, tuple]:
+        """Format count-less ``ALTER TABLE ... COALESCE PARTITION``."""
         ...  # pragma: no cover
 
     def format_truncate_partition_statement(

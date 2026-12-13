@@ -8,13 +8,16 @@ specific behaviors and SQL dialect.
 """
 import datetime
 import logging
-import re
+import threading
 from typing import List, Optional, Tuple, Type
 
 import oracledb
 from oracledb.exceptions import Error as OracleError
 
-from rhosocial.activerecord.backend.base import StorageBackend
+from rhosocial.activerecord.backend.base import (
+    StorageBackend,
+    ensure_reconnect_allowed,
+)
 from rhosocial.activerecord.backend.errors import (
     ConnectionError,
     DatabaseError,
@@ -39,6 +42,13 @@ from ..dialect import OracleDialect
 from ..error_mapping import map_oracle_error
 from ..transaction import OracleTransactionManager
 from ..mixins import OracleBackendMixin, OracleConcurrencyMixin
+from .._scan import (
+    PLSQL_BLOCK_CLOSERS,
+    PLSQL_BLOCK_OPENERS,
+    PLSQL_PUNCT,
+    PLSQL_WORD,
+    iter_plsql_tokens,
+)
 from ..version import (
     VERSION_FULL_QUERY,
     VERSION_QUERY,
@@ -121,6 +131,11 @@ class OracleBackend(IntrospectorBackendMixin, OracleConcurrencyMixin, OracleBack
             kwargs['connection_config'] = OracleConnectionConfig(**config_params)
 
         super().__init__(**kwargs)
+
+        # Serialises connect/disconnect/reconnect/ping.  Re-entrant because
+        # connect() closes a previous session through disconnect(), and
+        # _reconnect() is reached from ping() while it already holds the lock.
+        self._connection_lock = threading.RLock()
 
         # Store the expected Oracle server version. ``None`` when the caller did
         # not state one, which is the only honest value for a version that has
@@ -214,7 +229,14 @@ class OracleBackend(IntrospectorBackendMixin, OracleConcurrencyMixin, OracleBack
 
     @property
     def transaction_manager(self) -> OracleTransactionManager:
-        """Get the transaction manager."""
+        """Get the transaction manager, creating it on demand.
+
+        ``disconnect()`` discards the manager together with the connection it
+        belonged to, so a backend that reconnects starts a clean transaction
+        instead of inheriting a dead session's state.
+        """
+        if self._transaction_manager is None:
+            self._transaction_manager = OracleTransactionManager(self, self.logger)
         return self._transaction_manager
 
     def _handle_error(self, error: Exception) -> None:
@@ -248,93 +270,125 @@ class OracleBackend(IntrospectorBackendMixin, OracleConcurrencyMixin, OracleBack
         to the previous ``oracledb.Connection`` object, leaving the database
         session orphaned on the server and contributing to dispatcher/session
         exhaustion (ORA-12516 / DPY-6005) during long test runs.
+
+        Raises:
+            ConnectionLostError: if a transaction owns the current connection.
+                Replacing it would split the caller's work across two sessions.
         """
-        try:
-            if self._connection is not None:
-                # Already connected — close the previous session first so the
-                # server-side dispatcher slot is released before we consume a
-                # new one.
-                try:
-                    self.log(
-                        logging.DEBUG,
-                        "connect() called on an already-open backend; "
-                        "closing previous connection first.",
-                    )
-                    self.disconnect()
-                except Exception as e:
-                    self.log(logging.WARNING, f"Error closing previous connection: {e}")
+        with self._connection_lock:
+            ensure_reconnect_allowed(self, "connect")
+            try:
+                if self._connection is not None:
+                    # Already connected — close the previous session first so the
+                    # server-side dispatcher slot is released before we consume a
+                    # new one.
+                    try:
+                        self.log(
+                            logging.DEBUG,
+                            "connect() called on an already-open backend; "
+                            "closing previous connection first.",
+                        )
+                        self.disconnect()
+                    except Exception as e:
+                        self.log(logging.WARNING, f"Error closing previous connection: {e}")
 
-            # Build DSN
-            dsn = self.config.get_dsn() if hasattr(self.config, 'get_dsn') else None
-            if not dsn:
-                dsn = f"{self.config.host}:{self.config.port}/{self.config.database}"
+                # Build DSN
+                dsn = self.config.get_dsn() if hasattr(self.config, 'get_dsn') else None
+                if not dsn:
+                    dsn = f"{self.config.host}:{self.config.port}/{self.config.database}"
 
-            # Prepare connection parameters
-            conn_params = {
-                'user': self.config.username,
-                'password': self.config.password,
-                'dsn': dsn,
-            }
-
-            # Add optional parameters (note: oracledb 3.0+ thin mode doesn't support encoding)
-            if hasattr(self.config, 'edition') and self.config.edition:
-                conn_params['edition'] = self.config.edition
-            if hasattr(self.config, 'stmtcachesize'):
-                conn_params['stmtcachesize'] = self.config.stmtcachesize
-
-            # Add TLS parameters (protocol, wallet, ssl_context, ...)
-            conn_params.update(self.config.get_ssl_connection_params())
-
-            # Handle connection mode (SYSDBA, SYSOPER, etc.)
-            if hasattr(self.config, 'mode') and self.config.mode:
-                mode_map = {
-                    'SYSDBA': oracledb.SYSDBA,
-                    'SYSOPER': oracledb.SYSOPER,
-                    'SYSASM': oracledb.SYSASM,
-                    'SYSBKP': oracledb.SYSBKP,
-                    'SYSDGD': oracledb.SYSDGD,
-                    'SYSKMT': oracledb.SYSKMT,
-                    'SYSRAC': oracledb.SYSRAC,
+                # Prepare connection parameters
+                conn_params = {
+                    'user': self.config.username,
+                    'password': self.config.password,
+                    'dsn': dsn,
                 }
-                conn_params['mode'] = mode_map.get(self.config.mode.upper())
 
-            self._connection = oracledb.connect(**conn_params)
+                # Add optional parameters (note: oracledb 3.0+ thin mode doesn't support encoding)
+                if hasattr(self.config, 'edition') and self.config.edition:
+                    conn_params['edition'] = self.config.edition
+                if hasattr(self.config, 'stmtcachesize'):
+                    conn_params['stmtcachesize'] = self.config.stmtcachesize
 
-            # Set NLS date format to match ISO format for datetime string binding
-            cursor = self._connection.cursor()
-            cursor.execute("ALTER SESSION SET NLS_DATE_FORMAT = 'YYYY-MM-DD HH24:MI:SS'")
-            cursor.execute("ALTER SESSION SET NLS_TIMESTAMP_FORMAT = 'YYYY-MM-DD HH24:MI:SS.FF'")
-            cursor.execute("ALTER SESSION SET NLS_TIMESTAMP_TZ_FORMAT = 'YYYY-MM-DD HH24:MI:SS.FF TZH:TZM'")
-            cursor.close()
+                # Add TLS parameters (protocol, wallet, ssl_context, ...)
+                conn_params.update(self.config.get_ssl_connection_params())
 
-            self.log(
-                logging.INFO,
-                f"Connected to Oracle database: {dsn}"
-            )
-        except OracleError as e:
-            self.log(
-                logging.DEBUG,
-                f"Failed to connect to Oracle database (will re-raise): {str(e)}",
-            )
-            raise ConnectionError(f"Failed to connect to Oracle: {str(e)}") from e
+                # Handle connection mode (SYSDBA, SYSOPER, etc.)
+                if hasattr(self.config, 'mode') and self.config.mode:
+                    mode_map = {
+                        'SYSDBA': oracledb.SYSDBA,
+                        'SYSOPER': oracledb.SYSOPER,
+                        'SYSASM': oracledb.SYSASM,
+                        'SYSBKP': oracledb.SYSBKP,
+                        'SYSDGD': oracledb.SYSDGD,
+                        'SYSKMT': oracledb.SYSKMT,
+                        'SYSRAC': oracledb.SYSRAC,
+                    }
+                    conn_params['mode'] = mode_map.get(self.config.mode.upper())
+
+                self._connection = oracledb.connect(**conn_params)
+
+                # Set NLS date format to match ISO format for datetime string binding
+                cursor = self._connection.cursor()
+                cursor.execute("ALTER SESSION SET NLS_DATE_FORMAT = 'YYYY-MM-DD HH24:MI:SS'")
+                cursor.execute("ALTER SESSION SET NLS_TIMESTAMP_FORMAT = 'YYYY-MM-DD HH24:MI:SS.FF'")
+                cursor.execute("ALTER SESSION SET NLS_TIMESTAMP_TZ_FORMAT = 'YYYY-MM-DD HH24:MI:SS.FF TZH:TZM'")
+                cursor.close()
+
+                self.log(
+                    logging.INFO,
+                    f"Connected to Oracle database: {dsn}"
+                )
+            except OracleError as e:
+                self.log(
+                    logging.DEBUG,
+                    f"Failed to connect to Oracle database (will re-raise): {str(e)}",
+                )
+                raise ConnectionError(f"Failed to connect to Oracle: {str(e)}") from e
 
     def disconnect(self):
-        """Close connection to Oracle database."""
-        if self._connection:
-            conn = self._connection
-            self._connection = None
-            try:
-                # Rollback any active transaction
-                if self._transaction_manager and self.transaction_manager.is_active:
-                    try:
-                        self.transaction_manager.rollback()
-                    except Exception:
-                        pass
+        """Close connection to Oracle database.
 
-                conn.close()
+        An active transaction is rolled back first.  Whatever happens to that
+        rollback (it typically fails when the session already died), the
+        connection object and the transaction manager are cleared in
+        ``finally``: keeping a dead connection installed would let the next
+        statement silently run outside the caller's transaction.
+        """
+        with self._connection_lock:
+            connection = self._connection
+            manager = self._transaction_manager
+            if connection is None:
+                self._connection = None
+                self._cursor = None
+                self._transaction_manager = None
+                self.log(logging.DEBUG, "Disconnect called on already closed connection")
+                return
+
+            self.log(logging.INFO, "Disconnecting from Oracle database")
+            try:
+                # Rollback any active transaction while the connection is still
+                # installed: the manager reads it from the backend.
+                if manager is not None and manager.is_active:
+                    self.log(logging.WARNING, "Active transaction detected during disconnect, rolling back")
+                    try:
+                        manager.rollback()
+                    except Exception as exc:  # noqa: BLE001 - the close must still run
+                        self.log(
+                            logging.WARNING,
+                            f"Rollback during disconnect failed; the transaction outcome is "
+                            f"unknown and the manager is discarded: {exc}",
+                        )
+
+                connection.close()
                 self.log(logging.INFO, "Disconnected from Oracle database")
             except OracleError as e:
                 self.log(logging.WARNING, f"Error during disconnection (ignored): {str(e)}")
+            finally:
+                self._connection = None
+                self._cursor = None
+                self._transaction_manager = None
+
 
     def _close_cursor_quietly(self, cursor) -> None:
         """Close a cursor without letting a close failure mask the real error.
@@ -556,6 +610,34 @@ class OracleBackend(IntrospectorBackendMixin, OracleConcurrencyMixin, OracleBack
         if any(size is not None for size in sizes):
             cursor.setinputsizes(*sizes)
 
+    def _execute_explain_plan(
+        self,
+        parts: Tuple[str, str],
+        params: Optional[Tuple],
+    ) -> "QueryResult":
+        """Run EXPLAIN PLAN, read PLAN_TABLE, and forget the temporary plan."""
+        from rhosocial.activerecord.backend.options import (
+            ExecutionOptions,
+            StatementType,
+        )
+        from ..mixins.explain import PLAN_TABLE_QUERY
+
+        explain_sql, statement_id = parts
+        self.execute(
+            explain_sql,
+            params,
+            options=ExecutionOptions(
+                stmt_type=StatementType.EXPLAIN, process_result_set=False
+            ),
+        )
+        return self.execute(
+            PLAN_TABLE_QUERY,
+            (statement_id,),
+            options=ExecutionOptions(
+                stmt_type=StatementType.DQL, process_result_set=True
+            ),
+        )
+
     def execute(
         self, sql: str, params: Optional[Tuple] = None, *,
         options: Optional[ExecutionOptions] = None, **kwargs
@@ -574,6 +656,11 @@ class OracleBackend(IntrospectorBackendMixin, OracleConcurrencyMixin, OracleBack
             QueryResult with execution results
         """
         from rhosocial.activerecord.backend.options import ExecutionOptions, StatementType
+        from ..mixins.explain import explain_plan_parts
+
+        plan_parts = explain_plan_parts(sql)
+        if plan_parts is not None:
+            return self._execute_explain_plan(plan_parts, params)
 
         if options is None:
             options = ExecutionOptions(stmt_type=StatementType.DDL)
@@ -598,15 +685,22 @@ class OracleBackend(IntrospectorBackendMixin, OracleConcurrencyMixin, OracleBack
 
             duration = (datetime.datetime.now() - start_time).total_seconds()
 
-            # Determine if result set should be processed
+            # Determine if result set should be processed. An explicit request
+            # wins; otherwise a produced result set is processed even when the
+            # statement type is not DQL, matching the core execute contract.
             if options.process_result_set is not None:
                 is_select = options.process_result_set
             else:
-                # Check if stmt_type indicates a query (DQL or SELECT)
-                if hasattr(options, 'stmt_type'):
-                    is_select = options.stmt_type in (StatementType.DQL, StatementType.SELECT)
-                else:
-                    is_select = bool(cursor.description)
+                is_select = (
+                    options.stmt_type in (StatementType.DQL, StatementType.SELECT)
+                    or cursor.description is not None
+                )
+
+            # A statement classified as a query may still return no result set:
+            # an anonymous PL/SQL block, or DML sent through the generic query
+            # command. Fetching rows from it raises DPY-1003 and -- because the
+            # exception skips the auto-commit below -- rolls the statement back.
+            is_select = is_select and cursor.description is not None
 
             # Oracle returns uppercase column names, but column_adapters and column_mapping
             # use lowercase keys (Python field names). We need to remap them.
@@ -853,40 +947,78 @@ class OracleBackend(IntrospectorBackendMixin, OracleConcurrencyMixin, OracleBack
         return self._version_full
 
     def ping(self, reconnect: bool = True) -> bool:
-        """Ping the Oracle server to check if the connection is alive."""
-        try:
+        """Ping the Oracle server to check if the connection is alive.
+
+        A dead session is only replaced when no transaction owns it: the
+        transaction's uncommitted work lives in that session, and swapping in
+        a fresh connection would leave the manager active over a session that
+        no longer holds it.
+
+        Raises:
+            ConnectionLostError: if a reconnect is needed while a transaction
+                is active. Roll the transaction back or abort it first.
+        """
+        with self._connection_lock:
             if not self._connection:
-                if reconnect:
-                    self.connect()
-                    return True
-                else:
+                self.log(logging.DEBUG, "No active connection during ping")
+                if not reconnect:
                     return False
-
-            cursor = self._get_cursor()
-            cursor.execute("SELECT 1 FROM DUAL")
-            cursor.fetchone()
-            cursor.close()
-            return True
-
-        except OracleError as e:
-            self.log(logging.WARNING, f"Oracle connection ping failed: {str(e)}")
-            if reconnect:
+                ensure_reconnect_allowed(self, "ping")
                 try:
-                    self.disconnect()
+                    self.log(logging.INFO, "Reconnecting during ping")
                     self.connect()
                     return True
-                except Exception:
+                except ConnectionError as e:
+                    self.log(logging.WARNING, f"Reconnection failed during ping: {str(e)}")
                     return False
-            return False
 
-    # Compiled regex used by ``_split_sql_script`` to detect block-introducing
-    # and block-terminating keywords at word boundaries outside string/comment
-    # contexts.  Covers anonymous PL/SQL blocks (BEGIN ... END; / DECLARE ... END;)
-    # as well as nested control-flow blocks (IF, LOOP, CASE, FOR, WHILE).
-    _BLOCK_TOKEN_RE = re.compile(
-        r'\b(BEGIN|DECLARE|END|IF|LOOP|CASE|FOR|WHILE)\b',
-        re.IGNORECASE,
-    )
+            try:
+                self.log(logging.DEBUG, "Testing the connection with a liveness probe")
+                cursor = self._connection.cursor()
+                try:
+                    cursor.execute("SELECT 1 FROM DUAL")
+                    cursor.fetchone()
+                finally:
+                    cursor.close()
+                return True
+            except OracleError as e:
+                self.log(logging.WARNING, f"Oracle connection ping failed: {str(e)}")
+                if not reconnect:
+                    return False
+                # Raises ConnectionLostError instead of returning False when a
+                # transaction owns the connection.
+                if self._reconnect():
+                    return True
+                self.log(logging.WARNING, "Reconnection failed after ping")
+                return False
+
+    def _reconnect(self) -> bool:
+        """Replace the connection, unless a transaction owns it.
+
+        Returns:
+            True when this call, or a concurrent one, produced a live connection.
+
+        Raises:
+            ConnectionLostError: if a transaction owns the connection; the
+                caller must roll it back or abort it first.
+        """
+        stale = self._connection
+        with self._connection_lock:
+            # Another thread may have replaced the connection while this one
+            # waited for the lock; reconnecting again would kill a healthy one.
+            if self._connection is not None and self._connection is not stale:
+                return True
+            ensure_reconnect_allowed(self, "reconnect")
+            try:
+                self.log(logging.INFO, "Attempting to reconnect...")
+                self.disconnect()
+                self.connect()
+                self.log(logging.INFO, "Reconnection successful")
+                return True
+            except Exception as e:
+                self.log(logging.WARNING, f"Reconnection failed: {str(e)}")
+                return False
+
 
     @classmethod
     def _split_sql_script(cls, sql: str) -> List[str]:
@@ -898,12 +1030,14 @@ class OracleBackend(IntrospectorBackendMixin, OracleConcurrencyMixin, OracleBack
         because the inner ``;`` after ``EXECUTE IMMEDIATE`` and inside the
         ``EXCEPTION`` block are not statement terminators.
 
-        This state machine respects:
+        The script is scanned once, into lexical tokens, so quoted text and
+        comments cannot contribute a terminator:
+
           * Single-quoted string literals (``'...''...'``) where ``;`` is data
           * Double-quoted identifiers (``"NAME"``) where ``;`` is data
           * Line comments (``-- ...``) and block comments (``/* ... */``)
           * Nested PL/SQL block keywords (BEGIN / DECLARE / END / IF / LOOP /
-            CASE / FOR / WHILE) tracked at identifier boundaries
+            CASE / FOR / WHILE) counted only when they are a whole word
 
         Top-level ``;`` outside a block terminates a statement.  Inside a
         block, ``;`` is part of the block body.  The trailing ``;`` is stripped
@@ -911,95 +1045,26 @@ class OracleBackend(IntrospectorBackendMixin, OracleConcurrencyMixin, OracleBack
         present) but is preserved for PL/SQL blocks (which require ``END;``).
         """
         statements: List[str] = []
-        n = len(sql)
-        i = 0
         depth = 0
-        in_squote = False
-        in_dquote = False
-        in_line_cmt = False
-        in_block_cmt = False
         last_stmt_start = 0
-        while i < n:
-            c = sql[i]
-            nxt = sql[i + 1] if i + 1 < n else ''
-
-            # Skip while inside string/comment
-            if in_line_cmt:
-                if c == '\n':
-                    in_line_cmt = False
-                i += 1
-                continue
-            if in_block_cmt:
-                if c == '*' and nxt == '/':
-                    in_block_cmt = False
-                    i += 2
-                    continue
-                i += 1
-                continue
-            if in_squote:
-                if c == "'":
-                    if nxt == "'":
-                        i += 2
-                        continue
-                    in_squote = False
-                i += 1
-                continue
-            if in_dquote:
-                if c == '"':
-                    if nxt == '"':
-                        i += 2
-                        continue
-                    in_dquote = False
-                i += 1
-                continue
-
-            # State transitions: enter quote/comment
-            if c == "'":
-                in_squote = True
-                i += 1
-                continue
-            elif c == '"':
-                in_dquote = True
-                i += 1
-                continue
-            elif c == '-' and nxt == '-':
-                in_line_cmt = True
-                i += 2
-                continue
-            elif c == '/' and nxt == '*':
-                in_block_cmt = True
-                i += 2
-                continue
-            elif c == ';':
-                if depth == 0:
-                    stmt = sql[last_stmt_start:i + 1].strip()
-                    if stmt:
-                        # Strip trailing semicolon for plain SQL DDL/DML;
-                        # preserve it for PL/SQL blocks (BEGIN ... END;).
-                        head = stmt.lstrip().upper()
-                        if head.startswith("BEGIN ") or head.startswith("DECLARE "):
-                            statements.append(stmt)
-                        else:
-                            statements.append(stmt[:-1].rstrip())
-                    last_stmt_start = i + 1
-                i += 1
-                continue
-
-            # Identifier start outside quotes/comments: look for block keywords
-            if c.isalpha():
-                prev = sql[i - 1] if i > 0 else ''
-                if i == 0 or not (prev.isalnum() or prev == '_'):
-                    m = cls._BLOCK_TOKEN_RE.match(sql, i)
-                    if m:
-                        tok = m.group(1).upper()
-                        if tok in ("BEGIN", "DECLARE", "IF", "LOOP", "CASE", "FOR", "WHILE"):
-                            depth += 1
-                        elif tok == "END":
-                            if depth > 0:
-                                depth -= 1
-                        i = m.end()
-                        continue
-            i += 1
+        for token in iter_plsql_tokens(sql):
+            if token.kind == PLSQL_WORD:
+                keyword = token.text.upper()
+                if keyword in PLSQL_BLOCK_OPENERS:
+                    depth += 1
+                elif keyword in PLSQL_BLOCK_CLOSERS and depth > 0:
+                    depth -= 1
+            elif token.kind == PLSQL_PUNCT and token.text == ";" and depth == 0:
+                stmt = sql[last_stmt_start : token.end].strip()
+                if stmt:
+                    # Strip trailing semicolon for plain SQL DDL/DML;
+                    # preserve it for PL/SQL blocks (BEGIN ... END;).
+                    head = stmt.lstrip().upper()
+                    if head.startswith("BEGIN ") or head.startswith("DECLARE "):
+                        statements.append(stmt)
+                    else:
+                        statements.append(stmt[:-1].rstrip())
+                last_stmt_start = token.end
         rest = sql[last_stmt_start:].strip()
         if rest:
             statements.append(rest)
@@ -1158,13 +1223,13 @@ class OracleBackend(IntrospectorBackendMixin, OracleConcurrencyMixin, OracleBack
         This method uses the Expression-Dialect pattern to generate proper Oracle SQL.
         """
         from rhosocial.activerecord.backend.base.operations import is_sql_expression
-        from rhosocial.activerecord.backend.expression import InsertStatement, Literal
+        from rhosocial.activerecord.backend.expression import InsertStatement, Parameter
         from rhosocial.activerecord.backend.expression.objects import Table
         from rhosocial.activerecord.backend.expression.statements import ValuesSource, ReturningClause
         from rhosocial.activerecord.backend.expression import Column as ExprColumn
         from rhosocial.activerecord.backend.options import ExecutionOptions, StatementType
 
-        # Process values - wrap in Literal if not already an expression.
+        # Process values - wrap in Parameter if not already an expression.
         # Datetimes bound to a text-carrier column are serialized first so a
         # native TIMESTAMP bind never reaches a CLOB (ORA-00932).
         data = self._coerce_datetime_for_text_columns(options)
@@ -1173,7 +1238,7 @@ class OracleBackend(IntrospectorBackendMixin, OracleConcurrencyMixin, OracleBack
             if is_sql_expression(v):
                 processed_values.append(v)
             else:
-                processed_values.append(Literal(self.dialect, v))
+                processed_values.append(Parameter(self.dialect, v))
 
         # Create ValuesSource
         values_source = ValuesSource(self.dialect, [processed_values])
@@ -1252,7 +1317,7 @@ class OracleBackend(IntrospectorBackendMixin, OracleConcurrencyMixin, OracleBack
         This method uses the Expression-Dialect pattern to generate proper Oracle SQL.
         """
         from rhosocial.activerecord.backend.base.operations import is_sql_expression
-        from rhosocial.activerecord.backend.expression import UpdateStatement, Literal
+        from rhosocial.activerecord.backend.expression import UpdateStatement, Parameter
         from rhosocial.activerecord.backend.expression.objects import Table
         from rhosocial.activerecord.backend.expression.statements import ReturningClause
         from rhosocial.activerecord.backend.expression import Column as ExprColumn
@@ -1266,7 +1331,7 @@ class OracleBackend(IntrospectorBackendMixin, OracleConcurrencyMixin, OracleBack
             if is_sql_expression(v):
                 assignments[k] = v
             else:
-                assignments[k] = Literal(self.dialect, v)
+                assignments[k] = Parameter(self.dialect, v)
 
         # Create ReturningClause if specified
         returning_clause = None
@@ -1476,7 +1541,10 @@ class OracleBackend(IntrospectorBackendMixin, OracleConcurrencyMixin, OracleBack
             for i, col in enumerate(returning_columns):
                 col_key = col if isinstance(col, str) else str(col)
                 value = out_vars[i].getvalue()
-                # getvalue() returns a list for batch operations, single value otherwise
+                # A multi-row statement does not fail: every output bind comes
+                # back as one list inside a single row, and a zero-row statement
+                # leaves an empty list, never the bind's initial value. A single
+                # row is a one-element list.
                 if isinstance(value, list) and len(value) == 1:
                     value = value[0]
                 # Apply column adapter if available to convert types (e.g. str -> time)
@@ -1484,7 +1552,12 @@ class OracleBackend(IntrospectorBackendMixin, OracleConcurrencyMixin, OracleBack
                     adapter, target_type = column_adapters[col_key]
                     value = adapter.from_database(value, target_type)
                 row_data[col_key] = value
-            data = [row_data]
+            # No affected row means no row to hand back. The guard uses the
+            # affected count, not the bind's contents: a zero-row statement's
+            # bind is ``[]`` and a multi-row statement's bind is a list in one
+            # row, so neither value alone says how many rows the statement
+            # touched.
+            data = [row_data] if (cursor.rowcount > 0 or is_insert) else []
 
             summary_data = data if (cursor.rowcount > 0 or is_insert) else None
             stmt_type = options.stmt_type if options is not None else StatementType.DML

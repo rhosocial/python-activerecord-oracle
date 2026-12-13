@@ -1,0 +1,1 @@
+{"kind":"oracle_drop_partition_statement","params":{"table":{"kind":"table","params":{"name":"t","catalog_name":null,"schema_name":null,"catalog_need_quote":true,"schema_need_quote":true,"name_need_quote":true}},"partition_name":"p","update_indexes":false}}

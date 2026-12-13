@@ -32,7 +32,7 @@ from rhosocial.activerecord.backend.errors import (
     OperationalError,
     TransactionError,
 )
-from rhosocial.activerecord.backend.expression import Column, Literal
+from rhosocial.activerecord.backend.expression import Column, Parameter
 from rhosocial.activerecord.backend.expression.predicates import ComparisonPredicate
 from rhosocial.activerecord.backend.impl.oracle.async_transaction import (
     AsyncOracleTransactionManager,
@@ -249,7 +249,7 @@ def _predicate(backend, id_value=1):
         backend.dialect,
         "eq",
         Column(backend.dialect, "id", table="unit_table"),
-        Literal(backend.dialect, id_value),
+        Parameter(backend.dialect, id_value),
     )
 
 
@@ -1185,9 +1185,9 @@ class TestAsyncExecutionLogging:
 class TestOracleLoggingSurface:
     """Logger plumbing and error normalization shared across the package."""
 
-    def test_cli_info_uses_oracle_logger(self):
-        """The CLI module binds the same library logger as the backends."""
-        assert cli_info.logger.name == LOGGER_NAME
+    def test_cli_info_uses_the_shared_command(self):
+        """The thin CLI adapter delegates to the shared info command."""
+        assert cli_info.ADAPTER is not None
 
     def test_mixin_handle_error_normalizes_not_null(self):
         """The mixin's error normalizer treats ORA-01400/01407 alike."""

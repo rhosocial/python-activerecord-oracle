@@ -5,6 +5,7 @@ Oracle asynchronous backend implementation.
 This module provides the async implementation for interacting with Oracle databases
 using oracledb's async support (thin mode).
 """
+import asyncio
 import datetime
 import logging
 from typing import List, Optional, Tuple
@@ -12,7 +13,10 @@ from typing import List, Optional, Tuple
 import oracledb
 from oracledb.exceptions import Error as OracleError
 
-from rhosocial.activerecord.backend.base import AsyncStorageBackend
+from rhosocial.activerecord.backend.base import (
+    AsyncStorageBackend,
+    ensure_reconnect_allowed,
+)
 from rhosocial.activerecord.backend.errors import (
     ConnectionError,
     DatabaseError,
@@ -106,10 +110,20 @@ class AsyncOracleBackend(OracleBackendMixin, IntrospectorBackendMixin, AsyncStor
         )
         self._current_column_types = None
         self._dialect = None
-        self._transaction_manager = AsyncOracleTransactionManager(None, self.logger)
+        self._transaction_manager = AsyncOracleTransactionManager(self, self.logger)
+        # Serialises connect/disconnect/reconnect/ping across tasks. Created
+        # lazily: on Python 3.9 an asyncio.Lock() binds to the thread's current
+        # event loop, and a backend may be constructed before one exists.
+        self._connection_lock: Optional[asyncio.Lock] = None
 
         self._register_oracle_adapters()
         self.log(logging.INFO, f"AsyncOracleBackend initialized for version {self._version}")
+
+    def _lock(self) -> asyncio.Lock:
+        """The connection lock, created inside the running loop."""
+        if self._connection_lock is None:
+            self._connection_lock = asyncio.Lock()
+        return self._connection_lock
 
     def _create_introspector(self):
         """Create an Oracle async introspector."""
@@ -119,7 +133,15 @@ class AsyncOracleBackend(OracleBackendMixin, IntrospectorBackendMixin, AsyncStor
 
     @property
     def transaction_manager(self) -> AsyncOracleTransactionManager:
-        """Get the transaction manager."""
+        """Get the transaction manager, creating it on demand.
+
+        ``disconnect()`` discards the manager together with the connection it
+        belonged to, so a backend that reconnects starts a clean transaction
+        instead of inheriting a dead session's state. The manager reads the
+        backend's current connection at use time, so it never holds a stale one.
+        """
+        if self._transaction_manager is None:
+            self._transaction_manager = AsyncOracleTransactionManager(self, self.logger)
         return self._transaction_manager
 
     @property
@@ -210,7 +232,17 @@ class AsyncOracleBackend(OracleBackendMixin, IntrospectorBackendMixin, AsyncStor
         orphaning server-side sessions (which contributed to ORA-12516 /
         DPY-6005 dispatcher exhaustion during long test runs) when
         ``connect()`` is invoked more than once on the same backend.
+
+        Raises:
+            ConnectionLostError: if a transaction owns the current connection.
+                Replacing it would split the caller's work across two sessions.
         """
+        async with self._lock():
+            await self._connect_locked()
+
+    async def _connect_locked(self):
+        """Open the connection; the caller holds ``_connection_lock``."""
+        ensure_reconnect_allowed(self, "connect")
         try:
             if self._connection is not None:
                 try:
@@ -219,7 +251,7 @@ class AsyncOracleBackend(OracleBackendMixin, IntrospectorBackendMixin, AsyncStor
                         "connect() called on an already-open async backend; "
                         "closing previous connection first.",
                     )
-                    await self.disconnect()
+                    await self._disconnect_locked()
                 except Exception as e:
                     self.log(logging.WARNING, f"Error closing previous connection: {e}")
 
@@ -252,7 +284,11 @@ class AsyncOracleBackend(OracleBackendMixin, IntrospectorBackendMixin, AsyncStor
             await cursor.execute("ALTER SESSION SET NLS_TIMESTAMP_TZ_FORMAT = 'YYYY-MM-DD HH24:MI:SS.FF TZH:TZM'")
             cursor.close()
 
-            self._transaction_manager = AsyncOracleTransactionManager(self._connection, self.logger)
+            # The manager is discarded together with the connection it
+            # belonged to; only create one when there is none. It reads
+            # ``backend._connection`` at use time, so it is never stale.
+            if self._transaction_manager is None:
+                self._transaction_manager = AsyncOracleTransactionManager(self, self.logger)
 
             self.log(logging.INFO, f"Connected to Oracle database (async): {dsn}")
         except OracleError as e:
@@ -263,21 +299,52 @@ class AsyncOracleBackend(OracleBackendMixin, IntrospectorBackendMixin, AsyncStor
             raise ConnectionError(f"Failed to connect to Oracle: {str(e)}") from e
 
     async def disconnect(self):
-        """Close async connection to Oracle database."""
-        if self._connection:
-            conn = self._connection
-            self._connection = None
-            try:
-                if self._transaction_manager and self.transaction_manager.is_active:
-                    try:
-                        await self.transaction_manager.rollback()
-                    except Exception:
-                        pass
+        """Close async connection to Oracle database.
 
-                await conn.close()
-                self.log(logging.INFO, "Disconnected from Oracle database (async)")
-            except OracleError as e:
-                self.log(logging.WARNING, f"Error during disconnection (ignored): {str(e)}")
+        An active transaction is rolled back first.  Whatever happens to that
+        rollback (it typically fails when the session already died), the
+        connection object and the transaction manager are cleared in
+        ``finally``: keeping a dead connection installed would let the next
+        statement silently run outside the caller's transaction.
+        """
+        async with self._lock():
+            await self._disconnect_locked()
+
+    async def _disconnect_locked(self):
+        """Close the connection; the caller holds ``_connection_lock``."""
+        connection = self._connection
+        manager = self._transaction_manager
+        if connection is None:
+            self._connection = None
+            self._cursor = None
+            self._transaction_manager = None
+            self.log(logging.DEBUG, "Disconnect called on already closed connection")
+            return
+
+        self.log(logging.INFO, "Disconnecting from Oracle database (async)")
+        try:
+            # Rollback any active transaction while the connection is still
+            # installed: the manager reads it from the backend.
+            if manager is not None and manager.is_active:
+                self.log(logging.WARNING, "Active transaction detected during disconnect, rolling back")
+                try:
+                    await manager.rollback()
+                except Exception as exc:  # noqa: BLE001 - the close must still run
+                    self.log(
+                        logging.WARNING,
+                        f"Rollback during disconnect failed; the transaction outcome is "
+                        f"unknown and the manager is discarded: {exc}",
+                    )
+
+            await connection.close()
+            self.log(logging.INFO, "Disconnected from Oracle database (async)")
+        except OracleError as e:
+            self.log(logging.WARNING, f"Error during disconnection (ignored): {str(e)}")
+        finally:
+            self._connection = None
+            self._cursor = None
+            self._transaction_manager = None
+
 
     async def _close_cursor_quietly(self, cursor) -> None:
         """Close a cursor without letting a close failure mask the real error.
@@ -498,6 +565,34 @@ class AsyncOracleBackend(OracleBackendMixin, IntrospectorBackendMixin, AsyncStor
         if any(size is not None for size in sizes):
             cursor.setinputsizes(*sizes)
 
+    async def _execute_explain_plan(
+        self,
+        parts: Tuple[str, str],
+        params: Optional[Tuple],
+    ) -> "QueryResult":
+        """Run EXPLAIN PLAN, read PLAN_TABLE, and forget the temporary plan."""
+        from rhosocial.activerecord.backend.options import (
+            ExecutionOptions,
+            StatementType,
+        )
+        from ..mixins.explain import PLAN_TABLE_QUERY
+
+        explain_sql, statement_id = parts
+        await self.execute(
+            explain_sql,
+            params,
+            options=ExecutionOptions(
+                stmt_type=StatementType.EXPLAIN, process_result_set=False
+            ),
+        )
+        return await self.execute(
+            PLAN_TABLE_QUERY,
+            (statement_id,),
+            options=ExecutionOptions(
+                stmt_type=StatementType.DQL, process_result_set=True
+            ),
+        )
+
     async def execute(
         self, sql: str, params: Optional[Tuple] = None, *,
         options: Optional[ExecutionOptions] = None, **kwargs
@@ -516,6 +611,11 @@ class AsyncOracleBackend(OracleBackendMixin, IntrospectorBackendMixin, AsyncStor
             QueryResult with execution results
         """
         from rhosocial.activerecord.backend.options import StatementType
+        from ..mixins.explain import explain_plan_parts
+
+        plan_parts = explain_plan_parts(sql)
+        if plan_parts is not None:
+            return await self._execute_explain_plan(plan_parts, params)
 
         if options is None:
             from rhosocial.activerecord.backend.options import ExecutionOptions
@@ -541,15 +641,20 @@ class AsyncOracleBackend(OracleBackendMixin, IntrospectorBackendMixin, AsyncStor
 
             duration = (datetime.datetime.now() - start_time).total_seconds()
 
-            # Determine if result set should be processed
+            # Determine if result set should be processed. An explicit request
+            # wins; otherwise a produced result set is processed even when the
+            # statement type is not DQL, matching the core execute contract.
             if options.process_result_set is not None:
                 is_select = options.process_result_set
             else:
-                # Check if stmt_type indicates a query (DQL or SELECT)
-                if hasattr(options, 'stmt_type'):
-                    is_select = options.stmt_type in (StatementType.DQL, StatementType.SELECT)
-                else:
-                    is_select = bool(cursor.description)
+                is_select = (
+                    options.stmt_type in (StatementType.DQL, StatementType.SELECT)
+                    or cursor.description is not None
+                )
+
+            # See the sync backend: a query-classified statement with no result
+            # set must not be fetched, or DPY-1003 aborts the commit that follows.
+            is_select = is_select and cursor.description is not None
 
             # Oracle returns uppercase column names, but column_adapters and column_mapping
             # use lowercase keys (Python field names). We need to remap them.
@@ -779,29 +884,86 @@ class AsyncOracleBackend(OracleBackendMixin, IntrospectorBackendMixin, AsyncStor
         return self._version_full
 
     async def ping(self, reconnect: bool = True) -> bool:
-        """Ping the Oracle server asynchronously."""
-        try:
-            if not self._connection:
-                if reconnect:
-                    await self.connect()
-                    return True
+        """Ping the Oracle server asynchronously.
+
+        The whole probe-and-reconnect runs under the connection lock, so two
+        tasks can never reconnect over each other (the loser would close the
+        winner's connection). A dead session is only replaced when no
+        transaction owns it.
+
+        Raises:
+            ConnectionLostError: if a reconnect is needed while a transaction
+                is active. Roll the transaction back or abort it first.
+        """
+        async with self._lock():
+            return await self._ping_locked(reconnect)
+
+    async def _ping_locked(self, reconnect: bool) -> bool:
+        """Probe the connection; the caller holds ``_connection_lock``."""
+        if not self._connection:
+            self.log(logging.DEBUG, "No active connection during ping")
+            if not reconnect:
+                return False
+            ensure_reconnect_allowed(self, "ping")
+            try:
+                self.log(logging.INFO, "Reconnecting during ping")
+                await self._connect_locked()
+                return True
+            except ConnectionError as e:
+                self.log(logging.WARNING, f"Reconnection failed during ping: {str(e)}")
                 return False
 
-            cursor = await self._get_cursor()
-            await cursor.execute("SELECT 1 FROM DUAL")
-            await cursor.fetchone()
-            cursor.close()
+        connection = self._connection
+        try:
+            self.log(logging.DEBUG, "Testing the connection with a liveness probe")
+            cursor = connection.cursor()
+            try:
+                await cursor.execute("SELECT 1 FROM DUAL")
+                await cursor.fetchone()
+            finally:
+                cursor.close()
             return True
-
-        except OracleError:
-            if reconnect:
-                try:
-                    await self.disconnect()
-                    await self.connect()
-                    return True
-                except Exception:
-                    return False
+        except Exception as e:
+            self.log(logging.WARNING, f"Oracle connection ping failed: {str(e)}")
+            if not reconnect:
+                return False
+            # Raises ConnectionLostError instead of returning False when a
+            # transaction owns the connection.
+            if await self._reconnect_locked(connection):
+                return True
+            self.log(logging.WARNING, "Reconnection failed after ping")
             return False
+
+    async def _reconnect(self) -> bool:
+        """Replace the connection, unless a transaction owns it.
+
+        Returns:
+            True when this call, or a concurrent one, produced a live connection.
+
+        Raises:
+            ConnectionLostError: if a transaction owns the connection.
+        """
+        stale = self._connection
+        async with self._lock():
+            return await self._reconnect_locked(stale)
+
+    async def _reconnect_locked(self, stale=None) -> bool:
+        """Reconnect; the caller holds ``_connection_lock``."""
+        if self._connection is not None and self._connection is not stale:
+            # Another task replaced the connection while this one waited for
+            # the lock; reconnecting again would kill a healthy one.
+            return True
+        ensure_reconnect_allowed(self, "reconnect")
+        try:
+            self.log(logging.INFO, "Attempting to reconnect...")
+            await self._disconnect_locked()
+            await self._connect_locked()
+            self.log(logging.INFO, "Reconnection successful")
+            return True
+        except Exception as exc:
+            self.log(logging.WARNING, f"Reconnection failed: {str(exc)}")
+            return False
+
 
     async def executescript(self, sql_script: str) -> None:
         """Execute a multi-statement SQL script asynchronously.
@@ -983,13 +1145,13 @@ class AsyncOracleBackend(OracleBackendMixin, IntrospectorBackendMixin, AsyncStor
         This method uses the Expression-Dialect pattern to generate proper Oracle SQL.
         """
         from rhosocial.activerecord.backend.base.operations import is_sql_expression
-        from rhosocial.activerecord.backend.expression import InsertStatement, Literal
+        from rhosocial.activerecord.backend.expression import InsertStatement, Parameter
         from rhosocial.activerecord.backend.expression.objects import Table
         from rhosocial.activerecord.backend.expression.statements import ValuesSource, ReturningClause
         from rhosocial.activerecord.backend.expression import Column as ExprColumn
         from rhosocial.activerecord.backend.options import ExecutionOptions, StatementType
 
-        # Process values - wrap in Literal if not already an expression.
+        # Process values - wrap in Parameter if not already an expression.
         # Datetimes bound to a text-carrier column are serialized first so a
         # native TIMESTAMP bind never reaches a CLOB (ORA-00932).
         data = await self._coerce_datetime_for_text_columns(options)
@@ -998,7 +1160,7 @@ class AsyncOracleBackend(OracleBackendMixin, IntrospectorBackendMixin, AsyncStor
             if is_sql_expression(v):
                 processed_values.append(v)
             else:
-                processed_values.append(Literal(self.dialect, v))
+                processed_values.append(Parameter(self.dialect, v))
 
         # Create ValuesSource
         values_source = ValuesSource(self.dialect, [processed_values])
@@ -1083,7 +1245,7 @@ class AsyncOracleBackend(OracleBackendMixin, IntrospectorBackendMixin, AsyncStor
         This method uses the Expression-Dialect pattern to generate proper Oracle SQL.
         """
         from rhosocial.activerecord.backend.base.operations import is_sql_expression
-        from rhosocial.activerecord.backend.expression import UpdateStatement, Literal
+        from rhosocial.activerecord.backend.expression import UpdateStatement, Parameter
         from rhosocial.activerecord.backend.expression.objects import Table
         from rhosocial.activerecord.backend.expression.statements import ReturningClause
         from rhosocial.activerecord.backend.expression import Column as ExprColumn
@@ -1097,7 +1259,7 @@ class AsyncOracleBackend(OracleBackendMixin, IntrospectorBackendMixin, AsyncStor
             if is_sql_expression(v):
                 assignments[k] = v
             else:
-                assignments[k] = Literal(self.dialect, v)
+                assignments[k] = Parameter(self.dialect, v)
 
         # Create ReturningClause if specified
         returning_clause = None
@@ -1299,7 +1461,10 @@ class AsyncOracleBackend(OracleBackendMixin, IntrospectorBackendMixin, AsyncStor
             for i, col in enumerate(returning_columns):
                 col_key = col if isinstance(col, str) else str(col)
                 value = out_vars[i].getvalue()
-                # getvalue() returns a list for batch operations, single value otherwise
+                # A multi-row statement does not fail: every output bind comes
+                # back as one list inside a single row, and a zero-row statement
+                # leaves an empty list, never the bind's initial value. A single
+                # row is a one-element list.
                 if isinstance(value, list) and len(value) == 1:
                     value = value[0]
                 # Apply column adapter if available to convert types (e.g. str -> time)
@@ -1307,7 +1472,12 @@ class AsyncOracleBackend(OracleBackendMixin, IntrospectorBackendMixin, AsyncStor
                     adapter, target_type = column_adapters[col_key]
                     value = adapter.from_database(value, target_type)
                 row_data[col_key] = value
-            data = [row_data]
+            # No affected row means no row to hand back. The guard uses the
+            # affected count, not the bind's contents: a zero-row statement's
+            # bind is ``[]`` and a multi-row statement's bind is a list in one
+            # row, so neither value alone says how many rows the statement
+            # touched.
+            data = [row_data] if (cursor.rowcount > 0 or is_insert) else []
 
             summary_data = data if (cursor.rowcount > 0 or is_insert) else None
             stmt_type = options.stmt_type if options is not None else StatementType.DML

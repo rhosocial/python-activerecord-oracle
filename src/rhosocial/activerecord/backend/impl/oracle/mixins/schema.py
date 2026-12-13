@@ -19,6 +19,9 @@ class OracleSchemaMixin:
     names with -- is that same disagreement pointed the other way.
     """
 
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     def supports_schema(self) -> bool:
         """Oracle namespaces objects per user schema (schema.table qualification)."""
         return True

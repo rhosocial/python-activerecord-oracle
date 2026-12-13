@@ -170,6 +170,16 @@ class TestDialectOracleSpecificSupport:
         new_dialect = OracleDialect(version=(23, 0, 0))
         assert new_dialect.supports_vector_type() is True
 
+    def test_supports_vector_distance_metric_switches(self):
+        """Every accepted distance metric has its own no-argument switch."""
+        from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
+
+        dialect = OracleDialect(version=(23, 0, 0))
+        for metric in ("cosine", "euclidean", "dot", "manhattan", "hamming"):
+            probe = f"supports_vector_distance_metric_{metric}"
+            assert getattr(dialect, probe)() is True, probe
+        assert not hasattr(dialect, "supports_vector_distance_metric")
+
 
 class TestDialectExpressionFormatting:
     """Test dialect expression formatting methods."""
@@ -177,10 +187,10 @@ class TestDialectExpressionFormatting:
     def test_format_connect_by(self):
         """Test CONNECT BY formatting."""
         from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
-        from rhosocial.activerecord.backend.impl.oracle.expression import ConnectByRootExpression
+        from rhosocial.activerecord.backend.impl.oracle.expression import OracleConnectByRootExpression
 
         dialect = OracleDialect(version=(19, 0, 0))
-        expr = ConnectByRootExpression(dialect, column="id")
+        expr = OracleConnectByRootExpression(dialect, column="id")
         
         sql, params = expr.to_sql()
         assert "CONNECT_BY_ROOT" in sql
@@ -294,13 +304,15 @@ class TestProtocolCompliance:
         dialect = OracleDialect(version=(19, 0, 0))
         assert isinstance(dialect, TransactionControlSupport)
 
-    def test_sql_function_protocol(self):
-        """Test SQLFunctionSupport protocol compliance."""
+    def test_function_suggestion_protocol(self):
+        """Test FunctionSuggestionSupport protocol compliance."""
         from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
-        from rhosocial.activerecord.backend.dialect.protocols import SQLFunctionSupport
+        from rhosocial.activerecord.backend.suggestion.protocols import (
+            FunctionSuggestionSupport,
+        )
 
         dialect = OracleDialect(version=(19, 0, 0))
-        assert isinstance(dialect, SQLFunctionSupport)
+        assert isinstance(dialect, FunctionSuggestionSupport)
 
     def test_ora_native_json_protocol(self):
         """Test OracleNativeJSONSupport protocol compliance."""
@@ -407,10 +419,30 @@ class TestTransactionControl:
         dialect = OracleDialect(version=(19, 0, 0))
         assert dialect.supports_isolation_level_in_begin() is False
 
+    def test_isolation_level_switches(self):
+        """Five no-argument switches: Oracle accepts READ COMMITTED and SERIALIZABLE."""
+        from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
+        dialect = OracleDialect(version=(19, 0, 0))
+        assert dialect.supports_isolation_level_read_uncommitted() is False
+        assert dialect.supports_isolation_level_read_committed() is True
+        assert dialect.supports_isolation_level_repeatable_read() is False
+        assert dialect.supports_isolation_level_serializable() is True
+        assert dialect.supports_isolation_level_snapshot() is False
+
+    def test_isolation_level_suggestion(self):
+        """The derived set is exactly what SET TRANSACTION accepts."""
+        from rhosocial.activerecord.backend.transaction import IsolationLevel
+        from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
+        dialect = OracleDialect(version=(19, 0, 0))
+        assert dialect.suggest_isolation_levels().levels == (
+            IsolationLevel.READ_COMMITTED,
+            IsolationLevel.SERIALIZABLE,
+        )
+
     def test_format_commit(self):
         """Test COMMIT formatting."""
         from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
-        from rhosocial.activerecord.backend.expression.transaction import CommitStatement
+        from rhosocial.activerecord.backend.expression.statements.transaction import CommitStatement
         dialect = OracleDialect(version=(19, 0, 0))
         expr = CommitStatement(dialect)
         sql, params = expr.to_sql()
@@ -419,7 +451,7 @@ class TestTransactionControl:
     def test_format_rollback(self):
         """Test ROLLBACK formatting."""
         from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
-        from rhosocial.activerecord.backend.expression.transaction import RollbackStatement
+        from rhosocial.activerecord.backend.expression.statements.transaction import RollbackStatement
         dialect = OracleDialect(version=(19, 0, 0))
         expr = RollbackStatement(dialect)
         sql, params = expr.to_sql()
@@ -428,7 +460,7 @@ class TestTransactionControl:
     def test_format_savepoint(self):
         """Test SAVEPOINT formatting."""
         from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
-        from rhosocial.activerecord.backend.expression.transaction import SavepointStatement
+        from rhosocial.activerecord.backend.expression.statements.transaction import SavepointStatement
         dialect = OracleDialect(version=(19, 0, 0))
         expr = SavepointStatement(dialect, "sp1")
         sql, params = expr.to_sql()
@@ -453,69 +485,74 @@ class TestTruncateCapabilities:
 
 
 class TestFunctionSupport:
-    """Test Oracle dialect function support."""
+    """Test Oracle dialect function catalogue."""
 
-    def test_supports_functions_exists(self):
-        """Test supports_functions method exists."""
+    def test_suggest_functions_exists(self):
+        """Test suggest_functions method exists."""
         from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
+        from rhosocial.activerecord.backend.suggestion.definitions import FunctionSuggestion
+
         dialect = OracleDialect(version=(19, 0, 0))
-        funcs = dialect.supports_functions()
-        assert isinstance(funcs, dict)
+        suggestion = dialect.suggest_functions()
+        assert isinstance(suggestion, FunctionSuggestion)
+        funcs = suggestion.functions
+        assert isinstance(funcs, frozenset)
+        assert suggestion.state == "actions"
         assert len(funcs) > 0
 
     def test_common_functions_available(self):
         """Test that common SQL functions are reported as available."""
         from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
         dialect = OracleDialect(version=(19, 0, 0))
-        funcs = dialect.supports_functions()
-        assert funcs.get("count") is True
-        assert funcs.get("sum") is True
-        assert funcs.get("min") is True
-        assert funcs.get("max") is True
-        assert funcs.get("avg") is True
+        funcs = dialect.suggest_functions().functions
+        assert "count" in funcs
+        assert "sum" in funcs
+        assert "min" in funcs
+        assert "max" in funcs
+        assert "avg" in funcs
 
     def test_oracle_specific_functions(self):
         """Test Oracle-specific functions."""
         from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
         dialect = OracleDialect(version=(19, 0, 0))
-        funcs = dialect.supports_functions()
-        assert funcs.get("nvl") is True
-        assert funcs.get("decode") is True
-        assert funcs.get("to_date") is True
-        assert funcs.get("listagg") is True
+        funcs = dialect.suggest_functions().functions
+        assert "nvl" in funcs
+        assert "decode" in funcs
+        assert "to_date" in funcs
+        assert "listagg" in funcs
 
     def test_json_functions_version_dependent(self):
         """Test JSON functions require 12c+."""
         from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
         old_dialect = OracleDialect(version=(9, 0, 0))
-        old_funcs = old_dialect.supports_functions()
-        assert old_funcs.get("json_value") is False
+        old_funcs = old_dialect.suggest_functions().functions
+        assert "json_value" not in old_funcs
 
         new_dialect = OracleDialect(version=(12, 1, 0))
-        new_funcs = new_dialect.supports_functions()
-        assert new_funcs.get("json_value") is True
+        new_funcs = new_dialect.suggest_functions().functions
+        assert "json_value" in new_funcs
 
     def test_listagg_version_dependent(self):
         """Test LISTAGG requires 11g R2+."""
         from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
         old_dialect = OracleDialect(version=(10, 0, 0))
-        old_funcs = old_dialect.supports_functions()
-        assert old_funcs.get("listagg") is False
+        old_funcs = old_dialect.suggest_functions().functions
+        assert "listagg" not in old_funcs
 
         new_dialect = OracleDialect(version=(11, 2, 0))
-        new_funcs = new_dialect.supports_functions()
-        assert new_funcs.get("listagg") is True
+        new_funcs = new_dialect.suggest_functions().functions
+        assert "listagg" in new_funcs
 
     def test_regexp_count_version_dependent(self):
         """Test REGEXP_COUNT requires 12c R2+."""
         from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
         old_dialect = OracleDialect(version=(11, 0, 0))
-        old_funcs = old_dialect.supports_functions()
-        assert old_funcs.get("regexp_count") is False
+        old_funcs = old_dialect.suggest_functions().functions
+        assert "regexp_count" not in old_funcs
 
         new_dialect = OracleDialect(version=(12, 2, 0))
-        new_funcs = new_dialect.supports_functions()
-        assert new_funcs.get("regexp_count") is True
+        new_funcs = new_dialect.suggest_functions().functions
+        assert "regexp_count" in new_funcs
 
 
 class TestSetOperationCapabilities:

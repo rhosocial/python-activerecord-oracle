@@ -5,67 +5,30 @@ Assembles the full Oracle dialect surface by composing generic mixins
 (provided by the core framework) together with Oracle-specific mixins
 that override version-gated capability checks and syntax formatters.
 """
+
 from typing import Any, Optional, Tuple, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.base import SQLDialectBase
-from rhosocial.activerecord.backend.dialect.protocols import (
-    SQLXMLSupport,
-    SQLXMLParsingSupport,
-    SQLXMLSerializationSupport,
-    SQLXMLConstructionSupport,
-    SQLXMLAggregationSupport,
-    SQLXMLQueryingSupport,
-    CollationSupport,
-    CTESupport,
-    FilterClauseSupport,
-    WindowFunctionSupport,
-    JSONSupport,
-    ReturningSupport,
-    AdvancedGroupingSupport,
-    ArraySupport,
-    ExplainSupport,
-    GraphSupport,
-    GraphTableSupport,
-    LockingSupport,
-    MergeSupport,
-    OrderedSetAggregationSupport,
-    QualifyClauseSupport,
-    TemporalTableSupport,
-    UpsertSupport,
-    LateralJoinSupport,
-    WildcardSupport,
-    JoinSupport,
-    IntrospectionSupport,
-    SetOperationSupport,
-    TruncateSupport,
-    ConstraintSupport,
-    TransactionControlSupport,
-    SQLFunctionSupport,
-)
 from rhosocial.activerecord.backend.dialect.mixins import (
     SQLXMLMixin,
     CollationMixin,
     CTEMixin,
-
     WindowFunctionMixin,
     JSONMixin,
-
     # Named objects: each *NameMixin turns one catalogue object into SQL
     # through its format_<kind>_object, and each inherits NamespaceMixin, so
     # each must precede it. RelationSourceMixin renders the FROM side.
     RelationSourceMixin,
-    TableNameMixin,
-    ViewNameMixin,
-    MaterializedViewNameMixin,
-    ForeignTableNameMixin,
-    IndexNameMixin,
-    SequenceNameMixin,
-    TriggerNameMixin,
-    FunctionNameMixin,
-    ProcedureNameMixin,
-    TypeNameMixin,
-    DomainNameMixin,
-    SynonymNameMixin,
+    TableObjectMixin,
+    ViewObjectMixin,
+    MaterializedViewObjectMixin,
+    ForeignTableObjectMixin,
+    IndexObjectMixin,
+    SequenceObjectMixin,
+    TriggerObjectMixin,
+    RoutineObjectMixin,
+    TypeObjectMixin,
+    SynonymObjectMixin,
     SchemaNameMixin,
     DatabaseNameMixin,
     PropertyGraphNameMixin,
@@ -74,14 +37,13 @@ from rhosocial.activerecord.backend.dialect.mixins import (
     ExplainMixin,
     GraphMixin,
     GraphTableMixin,
-
     MergeMixin,
-
     TemporalTableMixin,
     UpsertMixin,
     LateralJoinMixin,
     JoinMixin,
     SetOperationMixin,
+    TransactionControlMixin,
     TruncateMixin,
     ViewMixin,
     SchemaMixin,
@@ -91,17 +53,20 @@ from rhosocial.activerecord.backend.dialect.mixins import (
     ConstraintMixin,
     IntrospectionMixin,
     DDLColumnMixin,
+    ColumnAttributeMixin,
     # Column mechanisms: the parameterised identity clause and the bare
     # AUTO_INCREMENT marker. Oracle declares the probes in
     # OracleFeaturesMixin, which precedes these generic formatters.
     IdentityColumnMixin,
-    AutoIncrementMixin,
+    AutoIncrementColumnMixin,
     PredicateMixin,
     ExpressionMixin,
     DateTimeMixin,
     DQLMixin,
     DMLMixin,
     PartitionMixin,
+    SubpartitionMaintenanceMixin,
+    PivotMixin,
     UserDefinedTypeMixin,
     # TRIM/LPAD/RPAD are nodes with default formatters, and Oracle spells all
     # three natively -- ``TRIM([LEADING|TRAILING|BOTH] [chars] FROM s)``
@@ -119,10 +84,12 @@ from .mixins import (
     OracleCollationMixin,
     OracleColumnTypeMixin,
     OracleCommentMixin,
-    OracleDataTypeSuggestionsMixin,
+    OracleConstraintMixin,
+    OracleConstraintStateMixin,
+    OracleDatabaseAssignedColumnMixin,
     OracleDatabaseLinkMixin,
     OracleDateTimeMixin,
-    OracleDDLMixin,
+    OracleDDLColumnMixin,
     OracleDMLOperationMixin,
     OracleExpressionMixin,
     OracleFeaturesMixin,
@@ -139,6 +106,8 @@ from .mixins import (
     OracleOptimizerHintMixin,
     OraclePaginationMixin,
     OraclePartitionMixin,
+    OraclePartitionMaintenanceMixin,
+    OraclePartitionSelectionMixin,
     OraclePivotMixin,
     OracleNamespaceMixin,
     OracleRoutineMixin,
@@ -148,7 +117,6 @@ from .mixins import (
     OracleSpatialMixin,
     OracleSynonymMixin,
     OracleTableMixin,
-    OracleTableCapabilityMixin,
     OracleTransactionMixin,
     OracleTriggerMixin,
     OracleTruncateMixin,
@@ -159,11 +127,42 @@ from .mixins import (
     OracleVectorMixin,
     OracleViewMixin,
     OracleExplainMixin,
-    OracleIntegerAutoIncrementColumnSuggestionMixin,
 )
-from .protocols.partition import OraclePartitionSupport
-from .protocols.data_type import OracleDataTypeSupport
-from .protocols.ddl_type import OracleTypeDDLSupport
+from .suggestion import (
+    OracleBatchLimitsSuggestionMixin,
+    OracleColumnReorderSuggestionMixin,
+    OracleCreateTableLayoutSuggestionMixin,
+    OracleCreateTableSuggestionMixin,
+    OracleAlterTableSuggestionMixin,
+    OracleStringConcatenationSuggestionMixin,
+    OracleDataTypeSuggestionsMixin,
+    OracleDMLReturningSuggestionMixin,
+    OracleDropTableSuggestionMixin,
+    OracleGeneratedKeySuggestionMixin,
+    OraclePartitionAddSuggestionMixin,
+    OraclePartitionAnalyzeSuggestionMixin,
+    OraclePartitionAttachSuggestionMixin,
+    OraclePartitionBuildSuggestionMixin,
+    OraclePartitionCheckSuggestionMixin,
+    OraclePartitionCoalesceSuggestionMixin,
+    OraclePartitionDetachSuggestionMixin,
+    OraclePartitionDropSuggestionMixin,
+    OraclePartitionExchangeSuggestionMixin,
+    OraclePartitionMergeSuggestionMixin,
+    OraclePartitionMoveSuggestionMixin,
+    OraclePartitionOptimizeSuggestionMixin,
+    OraclePartitionRebuildSuggestionMixin,
+    OraclePartitionRemovePartitioningSuggestionMixin,
+    OraclePartitionRepairSuggestionMixin,
+    OraclePartitionRetentionSuggestionMixin,
+    OraclePartitionSchemeChangeSuggestionMixin,
+    OraclePartitionSplitSuggestionMixin,
+    OraclePartitionTableDropSuggestionMixin,
+    OraclePartitionTruncateSuggestionMixin,
+    OracleTableConstraintChangeSuggestionMixin,
+    OracleTableIndexChangeSuggestionMixin,
+    OracleTableReshapeSuggestionMixin,
+)
 from .reserved_words import ORACLE_RESERVED_WORDS
 from .show import OracleShowDialectMixin
 
@@ -172,8 +171,47 @@ if TYPE_CHECKING:
 
 
 class OracleDialect(
-    # Backend suggestion first: no core mixin may shadow its answer.
-    OracleIntegerAutoIncrementColumnSuggestionMixin,
+    # Backend suggestions first: no core mixin may shadow their answers.
+    OracleCreateTableLayoutSuggestionMixin,
+    OracleStringConcatenationSuggestionMixin,
+    # The four migration change-point suggestions; each echoes the frozen point
+    # with its tri-state answer filled in. They reuse the partition nodes below
+    # for the one in-place scheme change Oracle can express (HASH coalesce).
+    OracleColumnReorderSuggestionMixin,
+    OracleTableConstraintChangeSuggestionMixin,
+    OracleTableIndexChangeSuggestionMixin,
+    OraclePartitionSchemeChangeSuggestionMixin,
+    # One mixin per answered partition operation; all inherit the shared
+    # base from ._common, so the common base lands last in their C3 merge.
+    OracleCreateTableSuggestionMixin,
+    OracleDropTableSuggestionMixin,
+    OracleAlterTableSuggestionMixin,
+    OracleTableReshapeSuggestionMixin,
+    OraclePartitionAddSuggestionMixin,
+    OraclePartitionAnalyzeSuggestionMixin,
+    OraclePartitionAttachSuggestionMixin,
+    OraclePartitionBuildSuggestionMixin,
+    OraclePartitionCheckSuggestionMixin,
+    OraclePartitionCoalesceSuggestionMixin,
+    OraclePartitionDetachSuggestionMixin,
+    OraclePartitionDropSuggestionMixin,
+    OraclePartitionExchangeSuggestionMixin,
+    OraclePartitionMergeSuggestionMixin,
+    OraclePartitionMoveSuggestionMixin,
+    OraclePartitionOptimizeSuggestionMixin,
+    OraclePartitionRebuildSuggestionMixin,
+    OraclePartitionRemovePartitioningSuggestionMixin,
+    OraclePartitionRepairSuggestionMixin,
+    OraclePartitionRetentionSuggestionMixin,
+    OraclePartitionSplitSuggestionMixin,
+    OraclePartitionTableDropSuggestionMixin,
+    OraclePartitionTruncateSuggestionMixin,
+    OracleGeneratedKeySuggestionMixin,
+    OracleDMLReturningSuggestionMixin,
+    # The universal statement budget: bulk operations are sized from the
+    # pre-23ai IN-list ceiling so no operation type can overflow (see the
+    # mixin's docstring for the measured bind ceiling).
+    OracleBatchLimitsSuggestionMixin,
     # The bases below come in bundles: a backend mixin, then the core bundle
     # it stands in for. The backend's answer has to come first -- a mixin
     # placed after the class it overrides never wins -- so a new mixin goes
@@ -200,10 +238,13 @@ class OracleDialect(
     OracleAnalyzeMixin,
     OracleCollationMixin,
     OracleColumnTypeMixin,
-    OracleDDLMixin,
+    OracleDDLColumnMixin,
+    OracleConstraintMixin,
     OracleTypeDDLMixin,
     UserDefinedTypeMixin,
     OracleCommentMixin,
+    OracleConstraintStateMixin,
+    OracleDatabaseAssignedColumnMixin,
     OracleDatabaseLinkMixin,
     OracleDateTimeMixin,
     OracleDMLOperationMixin,
@@ -222,6 +263,8 @@ class OracleDialect(
     OracleOptimizerHintMixin,
     OraclePaginationMixin,
     OraclePartitionMixin,
+    OraclePartitionMaintenanceMixin,
+    OraclePartitionSelectionMixin,
     OraclePivotMixin,
     # Qualified-name rendering must resolve before any generic mixin that
     # might render a name, so Oracle's @dblink suffix and its single-level
@@ -230,7 +273,7 @@ class OracleDialect(
     OracleRoutineMixin,
     OracleSchemaMixin,
     # The SHOW-style data dictionary composer: its ``compose_query_*``
-    # methods are what ``expression/show.py`` delegates to, so the mixin has
+    # methods are what ``expression/introspection/show.py`` delegates to, so the mixin has
     # to be composed for those expressions to render at all. It was exported
     # from ``.show`` and documented as composed here, but never listed, which
     # left every ``OracleQuery*Expression`` failing on a missing attribute.
@@ -240,7 +283,6 @@ class OracleDialect(
     OracleSpatialMixin,
     OracleSynonymMixin,
     OracleTableMixin,
-    OracleTableCapabilityMixin,
     OracleTransactionMixin,
     OracleTriggerMixin,
     OracleTruncateMixin,
@@ -260,41 +302,40 @@ class OracleDialect(
     SQLXMLMixin,
     CollationMixin,
     CTEMixin,
-
     WindowFunctionMixin,
     JSONMixin,
-
     ArrayMixin,
     ExplainMixin,
     GraphMixin,
-
     MergeMixin,
-
     TemporalTableMixin,
     UpsertMixin,
     LateralJoinMixin,
     JoinMixin,
     SetOperationMixin,
+    # Core's transaction defaults sit here so this dialect inherits the
+    # per-level switches it does not override (READ COMMITTED and SERIALIZABLE
+    # are True, SNAPSHOT is False) and the collection suggestion derived from
+    # them. OracleTransactionMixin above still wins every override.
+    TransactionControlMixin,
     TruncateMixin,
     # Named objects. Each *NameMixin turns one catalogue object into SQL
     # through its format_<kind>_object, and each inherits NamespaceMixin, so
     # each must precede it. RelationSourceMixin renders the FROM side. These
     # sit after the Oracle overrides above because OracleNamespaceMixin
-    # subclasses TableNameMixin to add the @dblink suffix and its own
+    # subclasses TableObjectMixin to add the @dblink suffix and its own
     # format_qualified_name, and a subclass must precede its base.
     RelationSourceMixin,
-    TableNameMixin,
-    ViewNameMixin,
-    MaterializedViewNameMixin,
-    ForeignTableNameMixin,
-    IndexNameMixin,
-    SequenceNameMixin,
-    TriggerNameMixin,
-    FunctionNameMixin,
-    ProcedureNameMixin,
-    TypeNameMixin,
-    DomainNameMixin,
-    SynonymNameMixin,
+    TableObjectMixin,
+    ViewObjectMixin,
+    MaterializedViewObjectMixin,
+    ForeignTableObjectMixin,
+    IndexObjectMixin,
+    SequenceObjectMixin,
+    TriggerObjectMixin,
+    RoutineObjectMixin,
+    TypeObjectMixin,
+    SynonymObjectMixin,
     SchemaNameMixin,
     DatabaseNameMixin,
     PropertyGraphNameMixin,
@@ -307,14 +348,17 @@ class OracleDialect(
     ConstraintMixin,
     IntrospectionMixin,
     DDLColumnMixin,
+    ColumnAttributeMixin,
     IdentityColumnMixin,
-    AutoIncrementMixin,
+    AutoIncrementColumnMixin,
     PredicateMixin,
     ExpressionMixin,
     DateTimeMixin,
     DQLMixin,
     DMLMixin,
     PartitionMixin,
+    SubpartitionMaintenanceMixin,
+    PivotMixin,
     GraphTableMixin,
     # TRIM/LPAD/RPAD are nodes with default formatters, and Oracle spells all
     # three natively -- ``TRIM([LEADING|TRAILING|BOTH] [chars] FROM s)``
@@ -327,44 +371,6 @@ class OracleDialect(
     LpadMixin,
     RpadMixin,
     TrimMixin,
-    # ================================================================
-    # Protocols (type-annotation guarantee only)
-    # ================================================================
-    SQLXMLSupport,
-    SQLXMLParsingSupport,
-    SQLXMLSerializationSupport,
-    SQLXMLConstructionSupport,
-    SQLXMLAggregationSupport,
-    SQLXMLQueryingSupport,
-    CollationSupport,
-    CTESupport,
-    FilterClauseSupport,
-    WindowFunctionSupport,
-    JSONSupport,
-    ReturningSupport,
-    AdvancedGroupingSupport,
-    ArraySupport,
-    ExplainSupport,
-    GraphSupport,
-    GraphTableSupport,
-    LockingSupport,
-    MergeSupport,
-    OrderedSetAggregationSupport,
-    QualifyClauseSupport,
-    TemporalTableSupport,
-    UpsertSupport,
-    LateralJoinSupport,
-    WildcardSupport,
-    JoinSupport,
-    SetOperationSupport,
-    TruncateSupport,
-    ConstraintSupport,
-    IntrospectionSupport,
-    TransactionControlSupport,
-    SQLFunctionSupport,
-    OraclePartitionSupport,
-    OracleDataTypeSupport,
-    OracleTypeDDLSupport,
 ):
     """Oracle dialect implementation that adapts to the Oracle version.
 
@@ -372,17 +378,14 @@ class OracleDialect(
     mixin classes (see ``.mixins`` package). This class is a thin
     composition skeleton that wires them together.
 
-    The protocol block at the foot of the base list is a type-annotation
-    guarantee only: nothing dispatches through those classes, and a protocol
-    earns its place there only when listing it keeps the MRO consistent. The
-    three user-defined-type protocols are deliberately absent even though
-    :class:`~.protocols.ddl_type.OracleTypeDDLSupport` composes them. A protocol
-    mixed in ahead of the concrete mixins cannot be linearised, and the failure
-    reads as an opaque "cannot create a consistent method resolution order"
-    naming every base rather than as anything to do with protocols. Their
-    contract is asserted by ``isinstance``, which is what a structural protocol
-    is for.
+    No protocol appears among the bases. A ``runtime_checkable`` protocol is
+    satisfied structurally, so the concrete mixins are what earn the
+    ``isinstance`` answers; inheriting a protocol would only add its
+    ellipsis-bodied members to the dialect and make ``isinstance`` pass for a
+    contract nothing implements.
     """
+
+    __capability_kind__ = "container"
 
     def __init__(
         self,
@@ -412,11 +415,7 @@ class OracleDialect(
         if value is None:
             return None
         if isinstance(value, str):
-            value = tuple(
-                int(part)
-                for part in value.strip().split(".")
-                if part.strip().isdigit()
-            )
+            value = tuple(int(part) for part in value.strip().split(".") if part.strip().isdigit())
         if not isinstance(value, (tuple, list)):
             raise TypeError("version_full must be a tuple or string")
         result = tuple(int(part) for part in value)
@@ -468,6 +467,7 @@ class OracleDialect(
             if self.is_reserved_word(identifier):
                 import warnings
                 from rhosocial.activerecord.backend.warnings import IdentifierQuotingWarning
+
                 warnings.warn(
                     f"Identifier '{identifier}' is a reserved word in {self.name} "
                     f"and may cause SQL errors without quoting.",
@@ -511,10 +511,7 @@ class OracleDialect(
         """
         sql = f"({expr.query_input})"
         if expr.alias:
-            sql = (
-                f"{sql}{self.source_alias_separator()}"
-                f"{self.format_identifier(expr.alias)}"
-            )
+            sql = f"{sql}{self.source_alias_separator()}" f"{self.format_identifier(expr.alias)}"
         return sql, expr.query_params
 
     def format_exists_predicate(self, expr: Any) -> Tuple[str, tuple]:
@@ -547,12 +544,3 @@ class OracleDialect(
         )
 
         return OracleSchemaDiffer()
-
-    def supports_database_assigned_integer_column(self) -> bool:
-        """Oracle assigns the value through its identity column.
-
-        Delegates to :meth:`supports_identity_column`: ``GENERATED ... AS
-        IDENTITY`` exists from 12c onward, which is the mechanism the dialect
-        renders.
-        """
-        return self.supports_identity_column()

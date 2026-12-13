@@ -22,6 +22,12 @@ import sys
 
 from .cli import register_commands, COMMAND_NAMES
 
+# Backward-compatible re-exports for existing tests
+from .cli.connection import resolve_connection_config_from_args  # noqa: F401
+from .cli.output import create_provider as get_provider, RICH_AVAILABLE  # noqa: F401
+from .cli.introspect import INTROSPECT_TYPES, _serialize_for_output  # noqa: F401
+from .cli.status import STATUS_TYPES, _format_size  # noqa: F401
+
 
 def _build_parser():
     """Build and return the argument parser with all subcommands registered."""
@@ -43,34 +49,6 @@ def parse_args(argv=None):
     """
     parser = _build_parser()
     return parser.parse_args(argv)
-
-
-# Backward-compatible re-exports for existing tests
-from .cli.connection import resolve_connection_config_from_args  # noqa: F401
-from .cli.info import parse_version  # noqa: F401
-from .cli.output import create_provider as get_provider, RICH_AVAILABLE  # noqa: F401
-from .cli.introspect import INTROSPECT_TYPES, _serialize_for_output  # noqa: F401
-from .cli.status import STATUS_TYPES, _format_size  # noqa: F401
-
-from .cli.info import handle as _info_handle
-
-
-def handle_info(args, provider=None):
-    """Backward-compatible handle_info wrapper.
-
-    Old signature: handle_info(args, provider)
-    New signature: handle_info(args) -- provider is created internally
-    """
-    if provider is not None:
-        # Old calling convention: tests pass provider explicitly.
-        # The new handle() creates its own provider, but we need to
-        # respect the caller's provider for backward compat.
-        # We call the new handle but the caller's provider is ignored
-        # since the new handle creates its own from args.output.
-        # This maintains backward compatibility for tests that pass
-        # a JsonOutputProvider with output="json" in args.
-        pass
-    return _info_handle(args)
 
 
 def main(argv=None):

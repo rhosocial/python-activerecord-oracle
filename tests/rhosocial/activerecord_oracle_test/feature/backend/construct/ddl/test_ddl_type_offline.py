@@ -3,7 +3,7 @@
 
 Everything here runs against a real but unbound :class:`OracleDialect`
 (no driver, no session).  The two production modules under test are the
-expression tree in ``expression/ddl/type.py`` and its capability/formatting
+expression tree in ``expression/statements/ddl/type.py`` and its capability/formatting
 half in ``mixins/ddl_type.py``.  Validation helpers, alias resolution,
 capability gates and SQL rendering are all exercised without a database.
 """
@@ -14,20 +14,22 @@ from typing import Any, Optional, Tuple
 import pytest
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-from rhosocial.activerecord.backend.expression.bases import BaseExpression
+from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression
 from rhosocial.activerecord.backend.expression.objects import Type
 from rhosocial.activerecord.backend.expression.statements import (
     AlterTypeStatement,
     CreateTypeStatement,
     DropTypeStatement,
+    TypeAlterAction,
+    TypeDefinition,
 )
 from rhosocial.activerecord.backend.expression.types import (
     IntegerType,
     VarCharType,
 )
 from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
-from rhosocial.activerecord.backend.impl.oracle.expression.ddl.type import (
-    DropTypeBodyStatement,
+from rhosocial.activerecord.backend.impl.oracle.expression.statements.ddl.type import (
+    OracleDropTypeBodyStatement,
     OracleAlterTypeAddAttributeAction,
     OracleAlterTypeAddMethodAction,
     OracleAlterTypeCompileAction,
@@ -102,7 +104,7 @@ class _BoundedType(BaseExpression):
 
 
 # ===========================================================================
-# expression/ddl/type.py -- validation helpers
+# expression/statements/ddl/type.py -- validation helpers
 # ===========================================================================
 
 
@@ -381,7 +383,7 @@ class TestCoercionHelpers:
 
 
 # ===========================================================================
-# expression/ddl/type.py -- expression classes
+# expression/statements/ddl/type.py -- expression classes
 # ===========================================================================
 
 
@@ -706,8 +708,8 @@ class TestStatementExpressions:
 
     def test_drop_type_body_validation(self, dialect: OracleDialect) -> None:
         with pytest.raises((TypeError, AttributeError)):
-            DropTypeBodyStatement(dialect, "not_a_type")
-        stmt = DropTypeBodyStatement(dialect, _type(dialect))
+            OracleDropTypeBodyStatement(dialect, "not_a_type")
+        stmt = OracleDropTypeBodyStatement(dialect, _type(dialect))
         assert stmt.format_method == "format_drop_type_body_statement"
 
 
@@ -754,7 +756,6 @@ class TestCapabilityGates:
         dialect = OracleDialect(version=version)
         for name in (
             "supports_create_type_or_replace",
-            "supports_multiple_type_alter_actions",
             "supports_create_type_body",
             "supports_drop_type_body",
             "supports_drop_type_force",
@@ -770,34 +771,36 @@ class TestCapabilityGates:
             assert getattr(dialect, name)() is expected, name
 
     def test_supports_type_definition(self, dialect: OracleDialect) -> None:
-        for defn_type in (
-            OracleObjectTypeDefinition,
-            OracleSqljTypeDefinition,
-            OracleVarrayTypeDefinition,
-            OracleNestedTableTypeDefinition,
-            OracleIncompleteTypeDefinition,
-        ):
-            assert dialect.supports_type_definition(defn_type) is True
-        assert dialect.supports_type_definition(str) is False
-        assert dialect.supports_type_definition(object) is False
+        """A kind vocabulary is not a capability switch; ``supported_type_definitions`` is the reminder."""
+        assert not hasattr(dialect, "supports_type_definition")
 
     def test_supports_type_alter_action(self, dialect: OracleDialect) -> None:
-        for action_type in (
-            OracleAlterTypeAddAttributeAction,
-            OracleAlterTypeModifyAttributeAction,
-            OracleAlterTypeDropAttributeAction,
-            OracleAlterTypeAddMethodAction,
-            OracleAlterTypeDropMethodAction,
-            OracleAlterTypeLimitAction,
-            OracleAlterTypeElementTypeAction,
-            OracleAlterTypeCompileAction,
-            OracleAlterTypeFinalAction,
-            OracleAlterTypeInstantiableAction,
-            OracleAlterTypeResetAction,
-        ):
-            assert dialect.supports_type_alter_action(action_type) is True
-        assert dialect.supports_type_alter_action(str) is False
-        assert dialect.supports_type_alter_action(object) is False
+        """The action vocabulary is answered by the formatter, not by a switch."""
+        assert not hasattr(dialect, "supports_type_alter_action")
+
+    def test_format_type_definition_fails_fast_on_an_unknown_node(
+        self, dialect: OracleDialect
+    ) -> None:
+        """An unrecognised definition node is refused by the formatter itself."""
+        class UnknownDefinition(TypeDefinition):
+            @property
+            def definition_kind(self) -> str:
+                return "unknown-definition"
+
+        with pytest.raises(UnsupportedFeatureError):
+            dialect.format_type_definition(UnknownDefinition(dialect))
+
+    def test_format_type_alter_action_fails_fast_on_an_unknown_node(
+        self, dialect: OracleDialect
+    ) -> None:
+        """An unrecognised ALTER TYPE action is refused by the formatter itself."""
+        class UnknownAction(TypeAlterAction):
+            @property
+            def action_kind(self) -> str:
+                return "unknown-action"
+
+        with pytest.raises(UnsupportedFeatureError):
+            dialect.format_type_alter_action(UnknownAction(dialect))
 
     def test_supported_type_definitions_tuple(self, dialect: OracleDialect) -> None:
         assert dialect.supported_type_definitions() == dialect._TYPE_DEFINITION_TYPES
@@ -1079,7 +1082,7 @@ class TestStatementFormatting:
             (OracleAlterTypeResetAction(dialect), "RESET"),
         ]
         for action, fragment in cases:
-            sql = AlterTypeStatement(dialect, _type(dialect), [action]).to_sql()[0]
+            sql = AlterTypeStatement(dialect, _type(dialect), action).to_sql()[0]
             assert fragment in sql
 
     def test_alter_type_compile_options(self, dialect: OracleDialect) -> None:
@@ -1090,7 +1093,7 @@ class TestStatementFormatting:
             reuse_settings=True,
             compiler_parameters=["PLSQL_OPTIMIZE_LEVEL=2"],
         )
-        sql = AlterTypeStatement(dialect, _type(dialect), [action]).to_sql()[0]
+        sql = AlterTypeStatement(dialect, _type(dialect), action).to_sql()[0]
         assert "COMPILE DEBUG BODY PLSQL_OPTIMIZE_LEVEL=2 REUSE SETTINGS" in sql
 
     def test_alter_type_compile_rejects_dependent_handling(self, dialect: OracleDialect) -> None:
@@ -1104,28 +1107,6 @@ class TestStatementFormatting:
         action = OracleAlterTypeResetAction(dialect, force=True)
         with pytest.raises(ValueError, match="RESET does not accept"):
             dialect.format_type_alter_action(action)
-
-    def test_alter_type_multiple_actions_rejected(self) -> None:
-        old = OracleDialect(version=(8, 0, 0))
-        action = OracleAlterTypeFinalAction(old, final=True)
-        with pytest.raises(UnsupportedFeatureError):
-            AlterTypeStatement(old, _type(old), [action, action]).to_sql()
-
-    def test_alter_type_mixed_families_rejected(self, dialect: OracleDialect) -> None:
-        actions = [
-            OracleAlterTypeFinalAction(dialect, final=True),
-            OracleAlterTypeLimitAction(dialect, 4),
-        ]
-        with pytest.raises(UnsupportedFeatureError, match="mixed ALTER TYPE"):
-            AlterTypeStatement(dialect, _type(dialect), actions).to_sql()
-
-    def test_alter_type_multiple_limit_actions_rejected(self, dialect: OracleDialect) -> None:
-        actions = [
-            OracleAlterTypeLimitAction(dialect, 4),
-            OracleAlterTypeLimitAction(dialect, 5),
-        ]
-        with pytest.raises(UnsupportedFeatureError, match="multiple collection.limit"):
-            AlterTypeStatement(dialect, _type(dialect), actions).to_sql()
 
     def test_drop_type_force_validate(self, dialect: OracleDialect) -> None:
         assert OracleDropTypeExpression(dialect, _type(dialect), force=True).to_sql()[0] == (
@@ -1148,11 +1129,11 @@ class TestStatementFormatting:
         assert replace.to_sql()[0].startswith("CREATE OR REPLACE TYPE BODY")
 
     def test_drop_type_body(self, dialect: OracleDialect) -> None:
-        sql = DropTypeBodyStatement(dialect, _type(dialect), if_exists=True).to_sql()[0]
+        sql = OracleDropTypeBodyStatement(dialect, _type(dialect), if_exists=True).to_sql()[0]
         assert sql == 'DROP TYPE BODY IF EXISTS "SAMPLE_T"'
 
     def test_drop_type_body_unsupported_version(self) -> None:
         old = OracleDialect(version=(8, 0, 0))
-        stmt = DropTypeBodyStatement(old, _type(old))
+        stmt = OracleDropTypeBodyStatement(old, _type(old))
         with pytest.raises(UnsupportedFeatureError, match="DROP TYPE BODY"):
             stmt.to_sql()

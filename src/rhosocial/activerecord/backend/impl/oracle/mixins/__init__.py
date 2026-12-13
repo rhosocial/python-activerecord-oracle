@@ -5,19 +5,20 @@ This package aggregates Oracle-specific mixins that, combined with the
 core framework mixins, provide the full Oracle dialect surface area.
 """
 
-from .integer_auto_increment_column_suggestion import OracleIntegerAutoIncrementColumnSuggestionMixin
 from .analyze import OracleAnalyzeMixin
 from .backend_mixin import OracleBackendMixin
 from .collation import OracleCollationMixin
 from .column import OracleModifyColumnMixin
 from .column_type import OracleColumnTypeMixin
 from .comment import OracleCommentMixin
+from .constraint import OracleConstraintMixin
+from .constraint_state import OracleConstraintStateMixin
 from .concurrency import OracleConcurrencyMixin
+from .database_assigned_column import OracleDatabaseAssignedColumnMixin
 from .database_link import OracleDatabaseLinkMixin
 from .datetime_op import OracleDateTimeMixin
-from .ddl import OracleDDLMixin
+from .ddl_column import OracleDDLColumnMixin
 from .ddl_type import OracleTypeDDLMixin
-from .data_type_suggestions import OracleDataTypeSuggestionsMixin
 from .dml import OracleDMLOperationMixin
 from .expression import OracleExpressionMixin
 from .features import OracleFeaturesMixin
@@ -33,6 +34,8 @@ from .materialized_view import OracleMaterializedViewMixin
 from .optimizer_hint import OracleOptimizerHintMixin
 from .pagination import OraclePaginationMixin
 from .partition import OraclePartitionMixin
+from .partition_maintenance import OraclePartitionMaintenanceMixin
+from .partition_selection import OraclePartitionSelectionMixin
 from .pivot import OraclePivotMixin
 from .namespace import OracleNamespaceMixin
 from .routine import OracleRoutineMixin
@@ -42,7 +45,6 @@ from .set_operation import OracleSetOperationMixin
 from .spatial import OracleSpatialMixin
 from .synonym import OracleSynonymMixin
 from .ddl_table import OracleTableMixin
-from .ddl_table_op import OracleTableCapabilityMixin
 from .transaction import OracleTransactionMixin
 from .trigger import OracleTriggerMixin
 from .truncate import OracleTruncateMixin
@@ -53,15 +55,14 @@ from .ddl_view import OracleViewMixin
 from .explain import OracleExplainMixin
 
 __all__ = [
-    'OracleIntegerAutoIncrementColumnSuggestionMixin',
     "OracleAnalyzeMixin",
     "OracleBackendMixin",
     "OracleCollationMixin",
     "OracleColumnTypeMixin",
+    "OracleConstraintMixin",
     "OracleDateTimeMixin",
-    "OracleDDLMixin",
+    "OracleDDLColumnMixin",
     "OracleTypeDDLMixin",
-    "OracleDataTypeSuggestionsMixin",
     "OracleExpressionMixin",
     "OracleFeaturesMixin",
     "OracleFunctionFormatMixin",
@@ -74,13 +75,17 @@ __all__ = [
     "OracleMaterializedViewMixin",
     "OracleModifyColumnMixin",
     "OracleCommentMixin",
+    "OracleConstraintStateMixin",
     "OracleConcurrencyMixin",
+    "OracleDatabaseAssignedColumnMixin",
     "OracleDatabaseLinkMixin",
     "OracleDMLOperationMixin",
     "OracleFlashbackMixin",
     "OracleOptimizerHintMixin",
     "OraclePaginationMixin",
     "OraclePartitionMixin",
+    "OraclePartitionMaintenanceMixin",
+    "OraclePartitionSelectionMixin",
     "OraclePivotMixin",
     "OracleNamespaceMixin",
     "OracleRoutineMixin",
@@ -90,7 +95,6 @@ __all__ = [
     "OracleSpatialMixin",
     "OracleSynonymMixin",
     "OracleTableMixin",
-    "OracleTableCapabilityMixin",
     "OracleTransactionMixin",
     "OracleTriggerMixin",
     "OracleTruncateMixin",

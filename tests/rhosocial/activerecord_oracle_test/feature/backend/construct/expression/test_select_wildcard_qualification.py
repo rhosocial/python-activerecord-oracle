@@ -29,7 +29,7 @@ from rhosocial.activerecord.backend.expression import (
     AllColumnsWildcard,
     Column,
     FunctionCall,
-    Literal,
+    Parameter,
     NumericColumn,
     QueryStatement,
 )
@@ -54,7 +54,7 @@ def wildcard(dialect):
 
 @pytest.fixture
 def derived(dialect):
-    return (NumericColumn(dialect, "price") * Literal(dialect, 0.9)).as_("discounted_price")
+    return (NumericColumn(dialect, "price") * Parameter(dialect, 0.9)).as_("discounted_price")
 
 
 class TestUnqualifiedWildcardBesideExpressions:
@@ -121,7 +121,7 @@ class TestCommaInsideASelectItem:
         with them.
         """
         concat = FunctionCall(
-            dialect, "CONCAT", Literal(dialect, "x, y"), Column(dialect, "name")
+            dialect, "CONCAT", Parameter(dialect, "x, y"), Column(dialect, "name")
         ).as_("c")
         sql, params = QueryStatement(
             dialect,
@@ -134,7 +134,7 @@ class TestCommaInsideASelectItem:
 
     def test_wildcard_after_a_comma_carrying_item(self, dialect):
         """The wildcard is found by node, whatever position the text puts it in."""
-        concat = FunctionCall(dialect, "CONCAT", Literal(dialect, "a,b")).as_("c")
+        concat = FunctionCall(dialect, "CONCAT", Parameter(dialect, "a,b")).as_("c")
         sql, _ = QueryStatement(
             dialect,
             select=[concat, AllColumnsWildcard(dialect)],

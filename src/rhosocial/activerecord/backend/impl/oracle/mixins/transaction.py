@@ -10,6 +10,11 @@ from rhosocial.activerecord.backend.transaction import IsolationLevel
 class OracleTransactionMixin:
     """Mixin providing Oracle-specific transaction handling."""
 
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
+    #: Measured on 18c/21c/26ai: only these two are accepted by
+    #: ``SET TRANSACTION ISOLATION LEVEL``; the rest raise ORA-02179.
     _ISOLATION_LEVELS: Dict[IsolationLevel, str] = {
         IsolationLevel.READ_COMMITTED: "READ COMMITTED",
         IsolationLevel.SERIALIZABLE: "SERIALIZABLE",
@@ -19,8 +24,30 @@ class OracleTransactionMixin:
     def get_isolation_level_string(cls, level: IsolationLevel) -> str:
         return cls._ISOLATION_LEVELS.get(level, "READ COMMITTED")
 
-    def supports_isolation_level(self, level: IsolationLevel) -> bool:
-        return level in self._ISOLATION_LEVELS
+    def supports_isolation_level_read_uncommitted(self) -> bool:
+        """Oracle has no READ UNCOMMITTED level.
+
+        Measured on 18c/21c/26ai: ``SET TRANSACTION ISOLATION LEVEL READ
+        UNCOMMITTED`` is rejected with ORA-02179 (``valid options: ISOLATION
+        LEVEL { SERIALIZABLE | READ COMMITTED }``), so the level is refused
+        before a transaction starts instead of being silently downgraded to
+        read committed.
+        """
+        return False
+
+    def supports_isolation_level_repeatable_read(self) -> bool:
+        """Oracle has no REPEATABLE READ level.
+
+        Measured on 18c/21c/26ai: ``SET TRANSACTION ISOLATION LEVEL REPEATABLE
+        READ`` is rejected with ORA-02179 (``valid options: ISOLATION LEVEL
+        { SERIALIZABLE | READ COMMITTED }``), so the level is refused before a
+        transaction starts instead of being silently downgraded to read
+        committed.
+        """
+        return False
+
+    # READ COMMITTED and SERIALIZABLE inherit their True answers, and SNAPSHOT
+    # inherits False, from the generic transaction control mixin.
 
     def supports_transaction_mode(self) -> bool:
         return True

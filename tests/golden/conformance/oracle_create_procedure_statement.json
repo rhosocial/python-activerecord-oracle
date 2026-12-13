@@ -1,0 +1,1 @@
+{"kind":"oracle_create_procedure_statement","params":{"procedure":{"kind":"procedure","params":{"name":"p","catalog_name":null,"schema_name":null,"catalog_need_quote":true,"schema_need_quote":true,"name_need_quote":true}},"body":"BEGIN NULL; END;","parameters":[],"or_replace":true,"keyword":"AS"}}
