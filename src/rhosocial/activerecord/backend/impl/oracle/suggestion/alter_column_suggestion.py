@@ -1,4 +1,4 @@
-﻿# src/rhosocial/activerecord/backend/impl/oracle/suggestion/alter_column_suggestion.py
+# src/rhosocial/activerecord/backend/impl/oracle/suggestion/alter_column_suggestion.py
 """Oracle's per-operation ALTER answers for columns.
 
 Oracle adds, drops and renames a column natively and changes one declaration

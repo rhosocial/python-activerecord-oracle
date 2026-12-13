@@ -1,4 +1,4 @@
-﻿# src/rhosocial/activerecord/backend/impl/oracle/suggestion/alter_constraint_suggestion.py
+# src/rhosocial/activerecord/backend/impl/oracle/suggestion/alter_constraint_suggestion.py
 """Oracle's per-operation ALTER answers for constraints and the primary key.
 
 Oracle adds a constraint with ``ALTER TABLE ... ADD CONSTRAINT`` and drops one

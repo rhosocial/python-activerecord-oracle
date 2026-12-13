@@ -1,4 +1,4 @@
-﻿# src/rhosocial/activerecord/backend/impl/oracle/suggestion/alter_sequence_suggestion.py
+# src/rhosocial/activerecord/backend/impl/oracle/suggestion/alter_sequence_suggestion.py
 """Oracle's per-operation ALTER answers for sequences.
 
 Oracle owns sequences as first-class objects: create and drop are native, and
