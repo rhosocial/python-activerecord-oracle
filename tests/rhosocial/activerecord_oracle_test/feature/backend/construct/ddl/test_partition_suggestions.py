@@ -33,7 +33,7 @@ from rhosocial.activerecord.backend.suggestion import (
 )
 from rhosocial.activerecord.backend.suggestion import definitions as suggestion_values
 from rhosocial.activerecord.backend.suggestion import protocols as suggestion_protocols
-from rhosocial.activerecord.migration.manager import TableMigrationManager
+from rhosocial.activerecord.base.derivation import _TableDeriver
 
 
 @pytest.fixture
@@ -128,7 +128,7 @@ def test_protocol_presence_and_resolution_agree(dialect, operation):
     request = PartitionRequest(
         operation=operation, strategy=PartitionStrategy.RANGE, requested=()
     )
-    resolution = TableMigrationManager.partition_suggestion_outcome(dialect, request)
+    resolution = _TableDeriver.partition_suggestion_outcome(dialect, request)
     assert resolution.implemented is offered, operation
     if offered:
         assert type(resolution.answer) is getattr(

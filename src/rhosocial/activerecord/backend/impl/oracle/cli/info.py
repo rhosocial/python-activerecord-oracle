@@ -129,6 +129,9 @@ class _ReportOnlyBackend:
     def __init__(self, dialect: Any, config: Any) -> None:
         self.dialect = dialect
         self.config = config
+        # The report-only path never opens a session; the shared command reads
+        # the connection state as a declared member, not a dynamic attribute.
+        self._connection = None
 
     def introspect_and_adapt(self) -> None:
         return None

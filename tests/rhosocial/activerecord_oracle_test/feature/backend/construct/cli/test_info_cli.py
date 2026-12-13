@@ -23,7 +23,6 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from rhosocial.activerecord.backend.cli import info as info_cli
-from rhosocial.activerecord.backend.cli import partition as partition_cli
 from rhosocial.activerecord.backend.impl.oracle.cli import info as info_mod
 from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
 
@@ -205,8 +204,8 @@ def test_vendor_protocols_get_their_own_family(parser, capsys):
 # ---------------------------------------------------------------------------
 # partition
 # ---------------------------------------------------------------------------
-def test_the_partition_section_equals_the_partition_cli_payload(parser, capsys):
-    expected = partition_cli._status_payload(OracleDialect(version=info_mod.OFFLINE_VERSION))
+def test_the_partition_section_equals_the_partition_status_payload(parser, capsys):
+    expected = info_cli._partition_status_payload(OracleDialect(version=info_mod.OFFLINE_VERSION))
     payload = _json(parser, capsys, ["partition"])
     assert payload["partition"] == expected
 
