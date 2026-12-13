@@ -25,15 +25,18 @@ refused with the shadow rebuild and an explicitly authorised migration named
 as the alternatives.  A split or merge cannot use ``DBMS_REDEFINITION`` at all.
 
 Split and merge targets are new names: each branch is created under its staging
-name and renamed into its final name, so no backup is taken for a branch.  A
+name and renamed into its final name.  The source tables are backed up by the
+first swap, and the executor decides whether the backups are dropped.  A
 named view, synonym or grant is not rebuilt by a rename, so the reshape refuses
 rather than leave a dependent object dangling.
 """
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import List
 
+from ....expression import BaseExpression
 from ....expression.objects import Table
 from ....expression.statements import (
     AlterTableStatement,
@@ -268,6 +271,11 @@ class OracleTableReshapeSuggestionMixin:
             chunk_key=request.chunk_key,
             batch_limit=request.batch_size,
             order_key=request.order_key or request.chunk_key,
+            source_filter=(
+                request.source_filter
+                if isinstance(request.source_filter, BaseExpression)
+                else None
+            ),
             identity_policy=(
                 IdentityPolicy.PRESERVE if request.preserve_identity else IdentityPolicy.RESET
             ),
@@ -760,6 +768,30 @@ class OracleTableReshapeSuggestionMixin:
             swap_statements.extend(swap.statements)
             rollback_all.extend(swap.rollback_statements)
         else:
+            backup_forward: List[AlterTableStatement] = []
+            backup_inverse: List[AlterTableStatement] = []
+            for position, source in enumerate(request.sources):
+                if position >= len(request.backup_names):
+                    continue
+                backup_forward.append(
+                    AlterTableStatement(
+                        self,
+                        source,
+                        RenameTableAction(
+                            self, source.name, request.backup_names[position]
+                        ),
+                    )
+                )
+                backup = Table(self, request.backup_names[position])
+                backup_inverse.append(
+                    AlterTableStatement(
+                        self,
+                        backup,
+                        RenameTableAction(
+                            self, request.backup_names[position], source.name
+                        ),
+                    )
+                )
             for position, target in enumerate(request.targets):
                 swap = self.suggest_table_swap(
                     TableSwapRequest(
@@ -777,6 +809,18 @@ class OracleTableReshapeSuggestionMixin:
                         reason=swap.reason,
                         alternatives=swap.alternatives,
                         property_reports=suggestion_property_reports(requested, ()),
+                    )
+                if backup_forward and not swaps:
+                    swap = replace(
+                        swap,
+                        steps=tuple(
+                            ReshapeStep(ReshapeStepRole.SWAP_BEFORE, statement)
+                            for statement in backup_forward
+                        )
+                        + swap.steps,
+                        statements=tuple(backup_forward) + swap.statements,
+                        rollback_statements=swap.rollback_statements
+                        + tuple(reversed(backup_inverse)),
                     )
                 swaps.append(swap)
                 swap_steps.extend(swap.steps)
