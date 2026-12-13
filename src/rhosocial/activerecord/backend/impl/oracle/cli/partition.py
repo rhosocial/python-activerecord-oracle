@@ -204,7 +204,7 @@ class OraclePartitionCliAdapter:
                 executes synchronously, so an async session would never be
                 awaited.
         """
-        if getattr(args, "is_async", False):
+        if args.is_async:
             raise ValueError("partition is a synchronous command; --async is not supported")
         return create_backend(args)
 
@@ -215,13 +215,13 @@ class OraclePartitionCliAdapter:
             ValueError: ``--catalog`` was given. Oracle has no namespace above
                 the owner, so there is nothing a catalog could select.
         """
-        catalog = getattr(args, "catalog", None)
+        catalog = args.catalog
         if catalog:
             raise ValueError("Oracle has no catalog namespace; use --schema for the owner")
         return _table_from_text(
             backend.dialect,
             args.table,
-            schema=getattr(args, "schema", None),
+            schema=args.schema,
         )
 
     def make_definition(self, dialect: OracleDialect, text: str) -> Any:
