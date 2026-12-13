@@ -7,8 +7,8 @@ from ....expression.objects import Table
 from ....suggestion import (
     ConstraintKind,
     CreateTableSuggestion,
+    PartitionBuildRequest,
     PartitionProperty,
-    PartitionRequest,
     SuggestionAnswerStatus,
     SuggestionValueState,
     TableStep,
@@ -134,7 +134,7 @@ class OracleCreateTableSuggestionMixin:
         """
         if partition is None:
             return None
-        if not isinstance(partition, PartitionRequest):
+        if not isinstance(partition, PartitionBuildRequest):
             return None
         return self.suggest_partition_build(partition)
 

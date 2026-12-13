@@ -4,8 +4,9 @@
 from __future__ import annotations
 
 from rhosocial.activerecord.backend.suggestion import (
-    PartitionOptimizeSuggestion,
     PartitionOperation,
+    PartitionOptimizeRequest,
+    PartitionOptimizeSuggestion,
     PartitionProperty,
 )
 
@@ -17,10 +18,16 @@ __all__ = ["OraclePartitionOptimizeSuggestionMixin"]
 class OraclePartitionOptimizeSuggestionMixin(OraclePartitionSuggestionBase):
     """Refuse optimize with Oracle's nearest mechanism."""
 
-    def suggest_partition_optimize(self, request) -> PartitionOptimizeSuggestion:
+    def suggest_partition_optimize(
+        self, request: PartitionOptimizeRequest
+    ) -> PartitionOptimizeSuggestion:
         return _refused(
             request,
             PartitionOptimizeSuggestion,
             alternatives=(PartitionOperation.REBUILD,),
-            reasons={PartitionProperty.NAMES: "Oracle has no per-partition OPTIMIZE; rebuild or move the partition"},
+            reasons={
+                PartitionProperty.NAMES: (
+                    "Oracle has no per-partition OPTIMIZE; rebuild or move the partition"
+                )
+            },
         )

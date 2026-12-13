@@ -6,8 +6,9 @@ from __future__ import annotations
 from datetime import date, datetime
 
 from rhosocial.activerecord.backend.suggestion import (
+    PartitionOperation,
     PartitionProperty,
-    PartitionRequest,
+    PartitionRetentionRequest,
     PartitionRetentionSuggestion,
 )
 
@@ -17,10 +18,10 @@ from ._common import (
     _MAXVALUE,
     _RANGE,
     OraclePartitionSuggestionBase,
-    _no_action,
     _bound_value,
     _comparable,
     _compare,
+    _no_action,
     _refused,
     _valued,
     _word,
@@ -33,7 +34,7 @@ class OraclePartitionRetentionSuggestionMixin(OraclePartitionSuggestionBase):
     """Suggest dropping RANGE/INTERVAL partitions older than a cutoff."""
 
     def suggest_partition_retention(
-        self, request: PartitionRequest
+        self, request: PartitionRetentionRequest
     ) -> PartitionRetentionSuggestion:
         word = _word(request.strategy)
         honoured = []
@@ -79,25 +80,23 @@ class OraclePartitionRetentionSuggestionMixin(OraclePartitionSuggestionBase):
             )
 
         definitions = self._suggestion_definitions(request)
-        if definitions:
-            definitions_honoured = True
-            entries = [(definition.name, _bound_value(definition)) for definition in definitions]
-        else:
-            definitions_honoured = False
-            specs = request.partitions
-            if not specs:
-                return _refused(
-                    request,
-                    PartitionRetentionSuggestion,
-                    honoured=tuple(item for item in honoured if item is not PartitionProperty.DEFINITIONS),
-                    reasons={
-                        PartitionProperty.DEFINITIONS: (
-                            "retention could not read partition definitions from the plan"
-                        )
-                    },
-                )
-            entries = [(spec.name, _bound_value(spec)) for spec in specs]
+        if not definitions:
+            return _refused(
+                request,
+                PartitionRetentionSuggestion,
+                alternatives=(PartitionOperation.DROP,),
+                honoured=tuple(
+                    item for item in honoured if item is not PartitionProperty.DEFINITIONS
+                ),
+                reasons={
+                    PartitionProperty.DEFINITIONS: (
+                        "retention needs the partition definitions to compare their bounds; "
+                        "drop the partitions by name instead"
+                    )
+                },
+            )
 
+        entries = [(definition.name, _bound_value(definition)) for definition in definitions]
         candidates = []
         try:
             threshold = _comparable(cutoff)
@@ -118,28 +117,22 @@ class OraclePartitionRetentionSuggestionMixin(OraclePartitionSuggestionBase):
                 },
             )
 
-        honoured = [PartitionProperty.STRATEGY, PartitionProperty.CUTOFF, PartitionProperty.TABLE]
-        reasons = {}
-        if definitions_honoured:
-            honoured.append(PartitionProperty.DEFINITIONS)
-        else:
-            reasons[PartitionProperty.DEFINITIONS] = (
-                "no partition definitions were supplied; the request's partitions were used"
-            )
+        honoured = [
+            PartitionProperty.STRATEGY,
+            PartitionProperty.CUTOFF,
+            PartitionProperty.TABLE,
+            PartitionProperty.DEFINITIONS,
+        ]
         if not candidates:
             return _no_action(
                 request,
                 PartitionRetentionSuggestion,
                 honoured=tuple(honoured),
-                reasons=reasons,
             )
-        operations = tuple(
-            OracleDropPartitionStatement(self, table, name) for name in candidates
-        )
+        operations = tuple(OracleDropPartitionStatement(self, table, name) for name in candidates)
         return _valued(
             request,
             PartitionRetentionSuggestion,
             operations,
             honoured=tuple(honoured),
-            reasons=reasons,
         )

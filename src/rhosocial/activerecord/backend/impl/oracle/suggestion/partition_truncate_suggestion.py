@@ -6,7 +6,7 @@ from __future__ import annotations
 from rhosocial.activerecord.backend.suggestion import (
     PartitionOperation,
     PartitionProperty,
-    PartitionRequest,
+    PartitionTruncateRequest,
     PartitionTruncateSuggestion,
 )
 
@@ -19,7 +19,9 @@ __all__ = ["OraclePartitionTruncateSuggestionMixin"]
 class OraclePartitionTruncateSuggestionMixin(OraclePartitionSuggestionBase):
     """Suggest ``TRUNCATE PARTITION`` for named Oracle partitions."""
 
-    def suggest_partition_truncate(self, request: PartitionRequest) -> PartitionTruncateSuggestion:
+    def suggest_partition_truncate(
+        self, request: PartitionTruncateRequest
+    ) -> PartitionTruncateSuggestion:
         table = self._suggestion_table(request)
         honoured = (PartitionProperty.TABLE,) if table is not None else ()
         if table is None or not self.supports_truncate_partition():
@@ -39,9 +41,11 @@ class OraclePartitionTruncateSuggestionMixin(OraclePartitionSuggestionBase):
                 PartitionTruncateSuggestion,
                 alternatives=(PartitionOperation.BUILD,),
                 honoured=honoured,
-                reasons={PartitionProperty.NAMES: "reference partitions are managed by their parent"},
+                reasons={
+                    PartitionProperty.NAMES: "reference partitions are managed by their parent"
+                },
             )
-        names = list(request.names) or ([request.source] if request.source else [])
+        names = list(request.names)
         if not names:
             return _no_action(
                 request,

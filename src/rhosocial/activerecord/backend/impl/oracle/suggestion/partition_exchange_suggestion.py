@@ -4,7 +4,11 @@
 from __future__ import annotations
 
 from ....expression.objects import Table
-from ....suggestion import PartitionExchangeSuggestion, PartitionProperty, PartitionRequest
+from ....suggestion import (
+    PartitionExchangeRequest,
+    PartitionExchangeSuggestion,
+    PartitionProperty,
+)
 from ..expression.operators.partition_lifecycle import OracleExchangePartitionStatement
 from ._common import OraclePartitionSuggestionBase, _refused, _valued
 
@@ -14,7 +18,9 @@ __all__ = ["OraclePartitionExchangeSuggestionMixin"]
 class OraclePartitionExchangeSuggestionMixin(OraclePartitionSuggestionBase):
     """Suggest ``EXCHANGE PARTITION ... WITH TABLE``."""
 
-    def suggest_partition_exchange(self, request: PartitionRequest) -> PartitionExchangeSuggestion:
+    def suggest_partition_exchange(
+        self, request: PartitionExchangeRequest
+    ) -> PartitionExchangeSuggestion:
         table = self._suggestion_table(request)
         honoured = (PartitionProperty.TABLE,) if table is not None else ()
         target = request.target[0] if len(request.target) == 1 else None
@@ -36,7 +42,9 @@ class OraclePartitionExchangeSuggestionMixin(OraclePartitionSuggestionBase):
                 request,
                 PartitionExchangeSuggestion,
                 honoured=honoured + (PartitionProperty.TARGET,),
-                reasons={PartitionProperty.NAMES: "exchange needs a supported table and partition name"},
+                reasons={
+                    PartitionProperty.NAMES: "exchange needs a supported table and partition name"
+                },
             )
         if not validation_ok:
             return _refused(
@@ -61,7 +69,8 @@ class OraclePartitionExchangeSuggestionMixin(OraclePartitionSuggestionBase):
             request,
             PartitionExchangeSuggestion,
             (operation,),
-            honoured=honoured + (
+            honoured=honoured
+            + (
                 PartitionProperty.NAMES,
                 PartitionProperty.TARGET,
                 PartitionProperty.VALIDATION,

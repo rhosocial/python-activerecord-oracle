@@ -1,39 +1,117 @@
 # tests/rhosocial/activerecord_oracle_test/feature/backend/construct/ddl/test_partition_suggestions.py
 """Oracle's per-operation partition suggestion contracts.
 
-The implemented surface is read from the dialect's protocols, never from a
-test-side support list. Each answered operation must keep the canonical value
-invariants; valued answers are rendered through Oracle's own expression nodes.
+One operation, one protocol, one method, one value class. The implemented
+surface is read from the dialect's protocols, never from a test-side support
+list; each answered operation must keep the canonical value invariants and
+valued answers are rendered through Oracle's own expression nodes.
 """
 
 import dataclasses
 from datetime import date
 
 import pytest
-
 from rhosocial.activerecord.backend.expression import Column
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.statements import (
     PartitionDefinitionExpression,
-)
-from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
-from rhosocial.activerecord.backend.impl.oracle.expression.query_parts.partition import (
-    OraclePartitionValue,
 )
 from rhosocial.activerecord.backend.suggestion import (
     CreateTableRequest,
     CreateTableSuggestion,
     DropTableRequest,
     DropTableSuggestion,
+    PartitionAddRequest,
+    PartitionAddSuggestion,
+    PartitionAnalyzeRequest,
+    PartitionAnalyzeSuggestion,
+    PartitionAttachRequest,
+    PartitionAttachSuggestion,
+    PartitionBuildRequest,
+    PartitionBuildSuggestion,
+    PartitionCheckRequest,
+    PartitionCheckSuggestion,
+    PartitionCoalesceRequest,
+    PartitionCoalesceSuggestion,
+    PartitionDetachRequest,
+    PartitionDetachSuggestion,
+    PartitionDropRequest,
+    PartitionDropSuggestion,
+    PartitionExchangeRequest,
+    PartitionExchangeSuggestion,
+    PartitionMergeRequest,
+    PartitionMergeSuggestion,
+    PartitionMoveRequest,
+    PartitionMoveSuggestion,
     PartitionOperation,
-    PartitionRequest,
+    PartitionOptimizeRequest,
+    PartitionOptimizeSuggestion,
+    PartitionRebuildRequest,
+    PartitionRebuildSuggestion,
+    PartitionRemovePartitioningRequest,
+    PartitionRemovePartitioningSuggestion,
+    PartitionRepairRequest,
+    PartitionRepairSuggestion,
+    PartitionRetentionRequest,
+    PartitionRetentionSuggestion,
+    PartitionSplitRequest,
+    PartitionSplitSuggestion,
     PartitionStrategy,
+    PartitionSubAddRequest,
+    PartitionSubAddSuggestion,
+    PartitionSubCoalesceRequest,
+    PartitionSubCoalesceSuggestion,
+    PartitionSubDropRequest,
+    PartitionSubDropSuggestion,
+    PartitionSubExchangeRequest,
+    PartitionSubExchangeSuggestion,
+    PartitionSubMergeRequest,
+    PartitionSubMergeSuggestion,
+    PartitionSubMoveRequest,
+    PartitionSubMoveSuggestion,
+    PartitionSubSplitRequest,
+    PartitionSubSplitSuggestion,
+    PartitionTableDropRequest,
+    PartitionTableDropSuggestion,
+    PartitionTruncateRequest,
+    PartitionTruncateSuggestion,
     SuggestionAnswerStatus,
     SuggestionValueState,
+    resolve_partition_suggestion,
 )
-from rhosocial.activerecord.backend.suggestion import definitions as suggestion_values
-from rhosocial.activerecord.backend.suggestion import protocols as suggestion_protocols
-from rhosocial.activerecord.base.derivation import _TableDeriver
+from rhosocial.activerecord.backend.suggestion.protocols import (
+    PartitionAddSuggestionSupport,
+    PartitionAnalyzeSuggestionSupport,
+    PartitionAttachSuggestionSupport,
+    PartitionBuildSuggestionSupport,
+    PartitionCheckSuggestionSupport,
+    PartitionCoalesceSuggestionSupport,
+    PartitionDetachSuggestionSupport,
+    PartitionDropSuggestionSupport,
+    PartitionExchangeSuggestionSupport,
+    PartitionMergeSuggestionSupport,
+    PartitionMoveSuggestionSupport,
+    PartitionOptimizeSuggestionSupport,
+    PartitionRebuildSuggestionSupport,
+    PartitionRemovePartitioningSuggestionSupport,
+    PartitionRepairSuggestionSupport,
+    PartitionRetentionSuggestionSupport,
+    PartitionSplitSuggestionSupport,
+    PartitionSubAddSuggestionSupport,
+    PartitionSubCoalesceSuggestionSupport,
+    PartitionSubDropSuggestionSupport,
+    PartitionSubExchangeSuggestionSupport,
+    PartitionSubMergeSuggestionSupport,
+    PartitionSubMoveSuggestionSupport,
+    PartitionSubSplitSuggestionSupport,
+    PartitionTableDropSuggestionSupport,
+    PartitionTruncateSuggestionSupport,
+)
+
+from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
+from rhosocial.activerecord.backend.impl.oracle.expression.query_parts.partition import (
+    OraclePartitionValue,
+)
 
 
 @pytest.fixture
@@ -41,12 +119,164 @@ def dialect():
     return OracleDialect(version=(19, 0, 0))
 
 
-def _suffix(operation):
-    return "".join(part.capitalize() for part in operation.value.split("_"))
+#: (protocol, request class, value class) for every operation, one row each.
+_CASES = {
+    PartitionOperation.BUILD: (
+        PartitionBuildSuggestionSupport,
+        PartitionBuildRequest,
+        PartitionBuildSuggestion,
+    ),
+    PartitionOperation.ADD: (
+        PartitionAddSuggestionSupport,
+        PartitionAddRequest,
+        PartitionAddSuggestion,
+    ),
+    PartitionOperation.DROP: (
+        PartitionDropSuggestionSupport,
+        PartitionDropRequest,
+        PartitionDropSuggestion,
+    ),
+    PartitionOperation.TRUNCATE: (
+        PartitionTruncateSuggestionSupport,
+        PartitionTruncateRequest,
+        PartitionTruncateSuggestion,
+    ),
+    PartitionOperation.DETACH: (
+        PartitionDetachSuggestionSupport,
+        PartitionDetachRequest,
+        PartitionDetachSuggestion,
+    ),
+    PartitionOperation.ATTACH: (
+        PartitionAttachSuggestionSupport,
+        PartitionAttachRequest,
+        PartitionAttachSuggestion,
+    ),
+    PartitionOperation.EXCHANGE: (
+        PartitionExchangeSuggestionSupport,
+        PartitionExchangeRequest,
+        PartitionExchangeSuggestion,
+    ),
+    PartitionOperation.SPLIT: (
+        PartitionSplitSuggestionSupport,
+        PartitionSplitRequest,
+        PartitionSplitSuggestion,
+    ),
+    PartitionOperation.MERGE: (
+        PartitionMergeSuggestionSupport,
+        PartitionMergeRequest,
+        PartitionMergeSuggestion,
+    ),
+    PartitionOperation.COALESCE: (
+        PartitionCoalesceSuggestionSupport,
+        PartitionCoalesceRequest,
+        PartitionCoalesceSuggestion,
+    ),
+    PartitionOperation.REMOVE_PARTITIONING: (
+        PartitionRemovePartitioningSuggestionSupport,
+        PartitionRemovePartitioningRequest,
+        PartitionRemovePartitioningSuggestion,
+    ),
+    PartitionOperation.MOVE: (
+        PartitionMoveSuggestionSupport,
+        PartitionMoveRequest,
+        PartitionMoveSuggestion,
+    ),
+    PartitionOperation.ANALYZE: (
+        PartitionAnalyzeSuggestionSupport,
+        PartitionAnalyzeRequest,
+        PartitionAnalyzeSuggestion,
+    ),
+    PartitionOperation.CHECK: (
+        PartitionCheckSuggestionSupport,
+        PartitionCheckRequest,
+        PartitionCheckSuggestion,
+    ),
+    PartitionOperation.OPTIMIZE: (
+        PartitionOptimizeSuggestionSupport,
+        PartitionOptimizeRequest,
+        PartitionOptimizeSuggestion,
+    ),
+    PartitionOperation.REBUILD: (
+        PartitionRebuildSuggestionSupport,
+        PartitionRebuildRequest,
+        PartitionRebuildSuggestion,
+    ),
+    PartitionOperation.REPAIR: (
+        PartitionRepairSuggestionSupport,
+        PartitionRepairRequest,
+        PartitionRepairSuggestion,
+    ),
+    PartitionOperation.RETENTION: (
+        PartitionRetentionSuggestionSupport,
+        PartitionRetentionRequest,
+        PartitionRetentionSuggestion,
+    ),
+    PartitionOperation.TABLE_DROP: (
+        PartitionTableDropSuggestionSupport,
+        PartitionTableDropRequest,
+        PartitionTableDropSuggestion,
+    ),
+    PartitionOperation.SUB_ADD: (
+        PartitionSubAddSuggestionSupport,
+        PartitionSubAddRequest,
+        PartitionSubAddSuggestion,
+    ),
+    PartitionOperation.SUB_DROP: (
+        PartitionSubDropSuggestionSupport,
+        PartitionSubDropRequest,
+        PartitionSubDropSuggestion,
+    ),
+    PartitionOperation.SUB_SPLIT: (
+        PartitionSubSplitSuggestionSupport,
+        PartitionSubSplitRequest,
+        PartitionSubSplitSuggestion,
+    ),
+    PartitionOperation.SUB_MERGE: (
+        PartitionSubMergeSuggestionSupport,
+        PartitionSubMergeRequest,
+        PartitionSubMergeSuggestion,
+    ),
+    PartitionOperation.SUB_MOVE: (
+        PartitionSubMoveSuggestionSupport,
+        PartitionSubMoveRequest,
+        PartitionSubMoveSuggestion,
+    ),
+    PartitionOperation.SUB_EXCHANGE: (
+        PartitionSubExchangeSuggestionSupport,
+        PartitionSubExchangeRequest,
+        PartitionSubExchangeSuggestion,
+    ),
+    PartitionOperation.SUB_COALESCE: (
+        PartitionSubCoalesceSuggestionSupport,
+        PartitionSubCoalesceRequest,
+        PartitionSubCoalesceSuggestion,
+    ),
+}
 
-
-def _protocol(operation):
-    return getattr(suggestion_protocols, f"Partition{_suffix(operation)}SuggestionSupport")
+#: The operations Oracle's dialect composes a suggestion mixin for.
+_IMPLEMENTED = frozenset(
+    {
+        PartitionOperation.BUILD,
+        PartitionOperation.ADD,
+        PartitionOperation.DROP,
+        PartitionOperation.TRUNCATE,
+        PartitionOperation.DETACH,
+        PartitionOperation.ATTACH,
+        PartitionOperation.EXCHANGE,
+        PartitionOperation.SPLIT,
+        PartitionOperation.MERGE,
+        PartitionOperation.COALESCE,
+        PartitionOperation.REMOVE_PARTITIONING,
+        PartitionOperation.MOVE,
+        PartitionOperation.ANALYZE,
+        PartitionOperation.CHECK,
+        PartitionOperation.OPTIMIZE,
+        PartitionOperation.REBUILD,
+        PartitionOperation.REPAIR,
+        PartitionOperation.RETENTION,
+        PartitionOperation.TABLE_DROP,
+    }
+)
 
 
 def _range(dialect, name, bound):
@@ -58,41 +288,50 @@ def _range(dialect, name, bound):
 def _fields(dialect, operation):
     table = Table(dialect, "orders")
     definitions = (_range(dialect, "p0", 100), _range(dialect, "p1", 200))
-    return {
-        PartitionOperation.BUILD: {
-            "keys": (Column(dialect, "id"),),
-            "definitions": definitions,
-        },
-        PartitionOperation.ADD: dict(table=table, definitions=(_range(dialect, "p2", 300),)),
-        PartitionOperation.DROP: dict(table=table, names=("p0",)),
-        PartitionOperation.TRUNCATE: dict(table=table, names=("p0",)),
-        PartitionOperation.DETACH: dict(table=table, names=("p0",), target=table),
-        PartitionOperation.ATTACH: dict(table=table, names=("p0",), target=table),
-        PartitionOperation.EXCHANGE: dict(
-            table=table, names=("p0",), target=table, validation=True
-        ),
-        PartitionOperation.SPLIT: dict(table=table, source="p0", target=definitions),
-        PartitionOperation.MERGE: dict(
-            table=table, names=("p0", "p1"), target=(_range(dialect, "p01", 200),)
-        ),
-        PartitionOperation.COALESCE: dict(table=table, count=1),
-        PartitionOperation.REMOVE_PARTITIONING: dict(table=table),
-        PartitionOperation.MOVE: dict(table=table, names=("p0",), destination="fast"),
-        PartitionOperation.ANALYZE: dict(table=table, names=("p0",)),
-        PartitionOperation.CHECK: dict(table=table, names=("p0",)),
-        PartitionOperation.OPTIMIZE: dict(table=table, names=("p0",)),
-        PartitionOperation.REBUILD: dict(table=table, names=("p0",)),
-        PartitionOperation.REPAIR: dict(table=table, names=("p0",)),
-        PartitionOperation.RETENTION: dict(
-            table=table,
-            definitions=(
+    if operation is PartitionOperation.BUILD:
+        return {"keys": (Column(dialect, "id"),), "definitions": definitions}
+    if operation is PartitionOperation.ADD:
+        return {"table": table, "definitions": (_range(dialect, "p2", 300),)}
+    if operation in (PartitionOperation.DROP, PartitionOperation.TRUNCATE):
+        return {"table": table, "names": ("p0",)}
+    if operation in (PartitionOperation.DETACH, PartitionOperation.ATTACH):
+        return {"table": table, "names": ("p0",), "target": (table,)}
+    if operation is PartitionOperation.EXCHANGE:
+        return {"table": table, "names": ("p0",), "target": (table,), "validation": True}
+    if operation is PartitionOperation.SPLIT:
+        return {"table": table, "source": "p0", "target": definitions}
+    if operation is PartitionOperation.MERGE:
+        return {
+            "table": table,
+            "names": ("p0", "p1"),
+            "target": (_range(dialect, "p01", 200),),
+        }
+    if operation is PartitionOperation.COALESCE:
+        return {"table": table, "count": 1}
+    if operation is PartitionOperation.REMOVE_PARTITIONING:
+        return {"table": table}
+    if operation is PartitionOperation.MOVE:
+        return {"table": table, "names": ("p0",), "destination": "fast"}
+    if operation in (
+        PartitionOperation.ANALYZE,
+        PartitionOperation.CHECK,
+        PartitionOperation.OPTIMIZE,
+        PartitionOperation.REBUILD,
+        PartitionOperation.REPAIR,
+    ):
+        return {"table": table, "names": ("p0",)}
+    if operation is PartitionOperation.RETENTION:
+        return {
+            "table": table,
+            "definitions": (
                 _range(dialect, "p0", date(2024, 1, 1)),
                 _range(dialect, "p1", date(2024, 2, 1)),
             ),
-            cutoff=date(2024, 2, 15),
-        ),
-        PartitionOperation.TABLE_DROP: dict(table=table),
-    }.get(operation, {})
+            "cutoff": date(2024, 2, 15),
+        }
+    if operation is PartitionOperation.TABLE_DROP:
+        return {"table": table}
+    return {}
 
 
 def _request(dialect, operation, **overrides):
@@ -104,12 +343,41 @@ def _request(dialect, operation, **overrides):
     strategy = overrides.pop("strategy", strategy)
     fields = _fields(dialect, operation)
     fields.update(overrides)
-    return getattr(PartitionRequest, f"for_{operation.value}")(strategy, **fields)
+    return _CASES[operation][1](strategy, **fields)
+
+
+def _suggest(dialect, operation, request):
+    """Call the operation's method without a name lookup on the dialect."""
+    method = _METHODS[operation]
+    return method(dialect, request)
+
+
+_METHODS = {
+    PartitionOperation.BUILD: OracleDialect.suggest_partition_build,
+    PartitionOperation.ADD: OracleDialect.suggest_partition_add,
+    PartitionOperation.DROP: OracleDialect.suggest_partition_drop,
+    PartitionOperation.TRUNCATE: OracleDialect.suggest_partition_truncate,
+    PartitionOperation.DETACH: OracleDialect.suggest_partition_detach,
+    PartitionOperation.ATTACH: OracleDialect.suggest_partition_attach,
+    PartitionOperation.EXCHANGE: OracleDialect.suggest_partition_exchange,
+    PartitionOperation.SPLIT: OracleDialect.suggest_partition_split,
+    PartitionOperation.MERGE: OracleDialect.suggest_partition_merge,
+    PartitionOperation.COALESCE: OracleDialect.suggest_partition_coalesce,
+    PartitionOperation.REMOVE_PARTITIONING: (OracleDialect.suggest_partition_remove_partitioning),
+    PartitionOperation.MOVE: OracleDialect.suggest_partition_move,
+    PartitionOperation.ANALYZE: OracleDialect.suggest_partition_analyze,
+    PartitionOperation.CHECK: OracleDialect.suggest_partition_check,
+    PartitionOperation.OPTIMIZE: OracleDialect.suggest_partition_optimize,
+    PartitionOperation.REBUILD: OracleDialect.suggest_partition_rebuild,
+    PartitionOperation.REPAIR: OracleDialect.suggest_partition_repair,
+    PartitionOperation.RETENTION: OracleDialect.suggest_partition_retention,
+    PartitionOperation.TABLE_DROP: OracleDialect.suggest_partition_table_drop,
+}
 
 
 def _assert_invariants(answer):
     assert dataclasses.is_dataclass(answer)
-    assert not hasattr(answer, "reason")
+    assert "reason" not in dir(answer)
     if answer.state is SuggestionValueState.VALUED:
         assert answer.operations and answer.is_actionable
     else:
@@ -122,18 +390,14 @@ def _assert_invariants(answer):
 
 @pytest.mark.parametrize("operation", list(PartitionOperation), ids=lambda item: item.value)
 def test_protocol_presence_and_resolution_agree(dialect, operation):
-    method_name = f"suggest_partition_{operation.value}"
-    offered = isinstance(dialect, _protocol(operation))
-    assert offered == callable(getattr(dialect, method_name, None)), operation
-    request = PartitionRequest(
-        operation=operation, strategy=PartitionStrategy.RANGE, requested=()
-    )
-    resolution = _TableDeriver.partition_suggestion_outcome(dialect, request)
+    protocol, _request_class, value_class = _CASES[operation]
+    offered = isinstance(dialect, protocol)
+    assert offered is (operation in _IMPLEMENTED), operation
+    request = _request(dialect, operation)
+    resolution = resolve_partition_suggestion(dialect, request)
     assert resolution.implemented is offered, operation
     if offered:
-        assert type(resolution.answer) is getattr(
-            suggestion_values, f"Partition{_suffix(operation)}Suggestion"
-        )
+        assert type(resolution.answer) is value_class
         _assert_invariants(resolution.answer)
     else:
         assert resolution.answer is None, operation
@@ -150,12 +414,17 @@ def test_only_the_native_subpartition_intents_are_absent(dialect):
         PartitionOperation.SUB_EXCHANGE,
         PartitionOperation.SUB_COALESCE,
     ):
-        assert not isinstance(dialect, _protocol(operation))
-        assert not hasattr(dialect, f"suggest_partition_{operation.value}")
+        assert not isinstance(dialect, _CASES[operation][0])
+        assert f"suggest_partition_{operation.value}" not in dir(dialect)
 
 
-def test_the_nine_unspellable_intents_are_explicit_refusals(dialect):
-    for operation in (
+def test_no_partition_maintenance_family_method_exists(dialect):
+    """Each operation is answered by its own method, never one family method."""
+    assert "suggest_partition_maintenance" not in dir(dialect)
+
+
+def test_the_unspellable_intents_are_explicit_refusals(dialect):
+    unspellable = (
         PartitionOperation.DETACH,
         PartitionOperation.ATTACH,
         PartitionOperation.REMOVE_PARTITIONING,
@@ -164,16 +433,53 @@ def test_the_nine_unspellable_intents_are_explicit_refusals(dialect):
         PartitionOperation.OPTIMIZE,
         PartitionOperation.REBUILD,
         PartitionOperation.REPAIR,
-    ):
-        answer = getattr(dialect, f"suggest_partition_{operation.value}")(_request(dialect, operation))
+    )
+    for operation in unspellable:
+        answer = _suggest(dialect, operation, _request(dialect, operation))
         assert answer.status is SuggestionAnswerStatus.REFUSED, operation
         _assert_invariants(answer)
+
+
+def test_attach_and_detach_point_at_exchange(dialect):
+    for operation in (PartitionOperation.ATTACH, PartitionOperation.DETACH):
+        answer = _suggest(dialect, operation, _request(dialect, operation))
+        assert answer.alternatives == (PartitionOperation.EXCHANGE,), operation
+
+
+def test_remove_partitioning_points_at_rebuild(dialect):
+    answer = _suggest(
+        dialect,
+        PartitionOperation.REMOVE_PARTITIONING,
+        _request(dialect, PartitionOperation.REMOVE_PARTITIONING),
+    )
+    assert answer.alternatives == (PartitionOperation.REBUILD,)
+
+
+def test_maintenance_refusals_point_at_real_maintenance_verbs(dialect):
+    allowed = {
+        PartitionOperation.ANALYZE,
+        PartitionOperation.CHECK,
+        PartitionOperation.MOVE,
+        PartitionOperation.REBUILD,
+    }
+    for operation in (
+        PartitionOperation.ANALYZE,
+        PartitionOperation.CHECK,
+        PartitionOperation.OPTIMIZE,
+        PartitionOperation.REBUILD,
+        PartitionOperation.REPAIR,
+    ):
+        answer = _suggest(dialect, operation, _request(dialect, operation))
+        assert set(answer.alternatives) <= allowed, operation
 
 
 @pytest.mark.parametrize(
     "operation,expected",
     [
-        (PartitionOperation.ADD, 'ALTER TABLE "ORDERS" ADD PARTITION "P2" VALUES LESS THAN (300)'),
+        (
+            PartitionOperation.ADD,
+            'ALTER TABLE "ORDERS" ADD PARTITION "P2" VALUES LESS THAN (300)',
+        ),
         (PartitionOperation.DROP, 'ALTER TABLE "ORDERS" DROP PARTITION "P0"'),
         (PartitionOperation.TRUNCATE, 'ALTER TABLE "ORDERS" TRUNCATE PARTITION "P0"'),
         (
@@ -189,35 +495,56 @@ def test_the_nine_unspellable_intents_are_explicit_refusals(dialect):
             'ALTER TABLE "ORDERS" MERGE PARTITIONS "P0", "P1" INTO PARTITION "P01"',
         ),
         (PartitionOperation.COALESCE, 'ALTER TABLE "ORDERS" COALESCE PARTITION'),
-        (PartitionOperation.MOVE, 'ALTER TABLE "ORDERS" MOVE PARTITION "P0" TABLESPACE "FAST"'),
+        (
+            PartitionOperation.MOVE,
+            'ALTER TABLE "ORDERS" MOVE PARTITION "P0" TABLESPACE "FAST"',
+        ),
         (PartitionOperation.TABLE_DROP, 'DROP TABLE "ORDERS"'),
     ],
 )
 def test_happy_paths_render_real_oracle_sql(dialect, operation, expected):
-    answer = getattr(dialect, f"suggest_partition_{operation.value}")(_request(dialect, operation))
+    answer = _suggest(dialect, operation, _request(dialect, operation))
     assert answer.status is SuggestionAnswerStatus.SATISFIED
     assert answer.state is SuggestionValueState.VALUED
     assert " | ".join(node.to_sql()[0] for node in answer.operations) == expected
 
 
 def test_build_returns_a_real_partition_by_clause(dialect):
-    answer = dialect.suggest_partition_build(_request(dialect, PartitionOperation.BUILD))
+    answer = _suggest(
+        dialect, PartitionOperation.BUILD, _request(dialect, PartitionOperation.BUILD)
+    )
     assert answer.state is SuggestionValueState.VALUED
     assert answer.operations[0].to_sql()[0].startswith(" PARTITION BY RANGE (")
     assert '"P0"' in answer.operations[0].to_sql()[0]
 
 
 def test_retention_drops_partitions_at_or_below_the_cutoff(dialect):
-    answer = dialect.suggest_partition_retention(_request(dialect, PartitionOperation.RETENTION))
+    answer = _suggest(
+        dialect,
+        PartitionOperation.RETENTION,
+        _request(dialect, PartitionOperation.RETENTION),
+    )
     assert answer.state is SuggestionValueState.VALUED
     sql = " | ".join(node.to_sql()[0] for node in answer.operations)
     assert '"P0"' in sql and '"P1"' in sql
     assert "DROP PARTITION" in sql
 
 
+def test_retention_without_definitions_points_at_drop_by_name(dialect):
+    answer = _suggest(
+        dialect,
+        PartitionOperation.RETENTION,
+        _request(dialect, PartitionOperation.RETENTION, definitions=()),
+    )
+    assert answer.status is SuggestionAnswerStatus.REFUSED
+    assert answer.alternatives == (PartitionOperation.DROP,)
+
+
 def test_empty_names_are_a_satisfied_no_action(dialect):
-    answer = dialect.suggest_partition_drop(
-        _request(dialect, PartitionOperation.DROP, names=())
+    answer = _suggest(
+        dialect,
+        PartitionOperation.DROP,
+        _request(dialect, PartitionOperation.DROP, names=()),
     )
     assert answer.status is SuggestionAnswerStatus.SATISFIED
     assert answer.state is SuggestionValueState.ABSENT
@@ -226,7 +553,7 @@ def test_empty_names_are_a_satisfied_no_action(dialect):
 
 def test_capability_probes_gate_their_operation(dialect, monkeypatch):
     monkeypatch.setattr(dialect, "supports_add_partition", lambda: False)
-    answer = dialect.suggest_partition_add(_request(dialect, PartitionOperation.ADD))
+    answer = _suggest(dialect, PartitionOperation.ADD, _request(dialect, PartitionOperation.ADD))
     assert answer.status is SuggestionAnswerStatus.REFUSED
     _assert_invariants(answer)
 
@@ -234,9 +561,15 @@ def test_capability_probes_gate_their_operation(dialect, monkeypatch):
 def test_create_and_drop_table_are_a_backend_owned_pair(dialect):
     # Oracle's namespace is owner/schema; it declares no catalog level.
     table = Table(dialect, "orders", schema_name="app")
-    create = dialect.suggest_create_table(CreateTableRequest(table=table))
+    partition = PartitionBuildRequest(
+        PartitionStrategy.RANGE,
+        keys=(Column(dialect, "id"),),
+        definitions=(_range(dialect, "p0", 100),),
+    )
+    create = dialect.suggest_create_table(CreateTableRequest(table=table, partition=partition))
     assert type(create) is CreateTableSuggestion
     assert create.inline is True
+    assert type(create.partition) is PartitionBuildSuggestion
 
     drop = dialect.suggest_drop_table(DropTableRequest(table=table))
     assert type(drop) is DropTableSuggestion
@@ -244,8 +577,10 @@ def test_create_and_drop_table_are_a_backend_owned_pair(dialect):
     assert drop.statements[0].table is table
     assert drop.statements[0].table.schema_name == "app"
 
-    partition_drop = dialect.suggest_partition_table_drop(
-        PartitionRequest.for_table_drop(PartitionStrategy.RANGE, table=table)
+    partition_drop = _suggest(
+        dialect,
+        PartitionOperation.TABLE_DROP,
+        PartitionTableDropRequest(PartitionStrategy.RANGE, table=table),
     )
     assert [node.to_sql() for node in partition_drop.operations] == [
         statement.to_sql() for statement in drop.statements
@@ -258,4 +593,4 @@ def test_lifecycle_requests_reject_bare_table_names():
     with pytest.raises(TypeError, match="Table reference"):
         DropTableRequest(table="orders")
     with pytest.raises(TypeError, match="Table reference"):
-        PartitionRequest.for_table_drop(PartitionStrategy.RANGE, table="orders")
+        PartitionTableDropRequest(PartitionStrategy.RANGE, table="orders")

@@ -4,9 +4,10 @@
 from __future__ import annotations
 
 from rhosocial.activerecord.backend.suggestion import (
-    PartitionRepairSuggestion,
     PartitionOperation,
     PartitionProperty,
+    PartitionRepairRequest,
+    PartitionRepairSuggestion,
 )
 
 from ._common import OraclePartitionSuggestionBase, _refused
@@ -17,7 +18,9 @@ __all__ = ["OraclePartitionRepairSuggestionMixin"]
 class OraclePartitionRepairSuggestionMixin(OraclePartitionSuggestionBase):
     """Refuse repair with Oracle's nearest mechanism."""
 
-    def suggest_partition_repair(self, request) -> PartitionRepairSuggestion:
+    def suggest_partition_repair(
+        self, request: PartitionRepairRequest
+    ) -> PartitionRepairSuggestion:
         return _refused(
             request,
             PartitionRepairSuggestion,

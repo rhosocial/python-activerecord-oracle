@@ -35,8 +35,8 @@ from ....expression import Column
 from ....expression.bases import BaseExpression
 from ....expression.objects import Table
 from ....expression.statements import (
-    SubpartitionDefinitionExpression,
     PartitionDefinitionExpression,
+    SubpartitionDefinitionExpression,
 )
 from ..expression.query_parts.partition import (
     OraclePartitionMaxValue,
@@ -44,7 +44,7 @@ from ..expression.query_parts.partition import (
     OracleSubpartitionClause,
     normalize_subpartition_strategy,
 )
-from ..partition.plan import OraclePartitionPlan, OraclePartitionSpec
+from ..partition.plan import OraclePartitionSpec
 
 __all__ = [
     "OraclePartitionSuggestionBase",
@@ -214,18 +214,17 @@ def _refused(
 class OraclePartitionSuggestionBase:
     """Plan readers shared by Oracle's per-operation suggestion mixins."""
 
-    def _suggestion_table(self, plan: Any) -> Optional[Table]:
-        target = _get(plan, "table")
+    def _suggestion_table(self, request: Any) -> Optional[Table]:
+        """Read the request's target table as an expression ``Table``.
+
+        Every partition request carries the target in ``table``; a bare
+        non-empty name is accepted for callers that still pass one.
+        """
+        target = _get(request, "table")
         if isinstance(target, Table):
             return target
-        if target is None:
-            target = _get(plan, "parent")
-        if target is None:
-            nested = _get(plan, "plan")
-            if nested is not None:
-                target = _get(nested, "parent")
         if isinstance(target, str) and target.strip():
-            return Table(self, target, schema_name=_get(plan, "schema"))
+            return Table(self, target)
         return None
 
     def _suggestion_keys(self, plan: Any) -> Optional[List[BaseExpression]]:
@@ -264,15 +263,6 @@ class OraclePartitionSuggestionBase:
         ):
             return None
         return values
-
-    def _suggestion_specs(self, plan: Any, through: Any = None) -> Optional[tuple]:
-        candidate = _get(plan, "plan") or plan
-        if not isinstance(candidate, OraclePartitionPlan):
-            return None
-        try:
-            return tuple(candidate.iter_specs(through=through))
-        except (TypeError, ValueError):
-            return None
 
     def _suggestion_subpartition_by(self, request: Any) -> Optional[OracleSubpartitionClause]:
         """Read the request's subpartition declaration as an Oracle clause.
@@ -329,6 +319,3 @@ class OraclePartitionSuggestionBase:
             )
         except (TypeError, ValueError):
             return None
-
-
-__all__.append("PartitionOperation")

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from rhosocial.activerecord.backend.suggestion import (
+    PartitionAnalyzeRequest,
     PartitionAnalyzeSuggestion,
     PartitionOperation,
     PartitionProperty,
@@ -17,7 +18,9 @@ __all__ = ["OraclePartitionAnalyzeSuggestionMixin"]
 class OraclePartitionAnalyzeSuggestionMixin(OraclePartitionSuggestionBase):
     """Refuse analyze with Oracle's nearest mechanism."""
 
-    def suggest_partition_analyze(self, request) -> PartitionAnalyzeSuggestion:
+    def suggest_partition_analyze(
+        self, request: PartitionAnalyzeRequest
+    ) -> PartitionAnalyzeSuggestion:
         return _refused(
             request,
             PartitionAnalyzeSuggestion,

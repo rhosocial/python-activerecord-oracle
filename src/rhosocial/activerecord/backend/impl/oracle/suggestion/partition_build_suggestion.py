@@ -6,10 +6,10 @@ from __future__ import annotations
 from typing import Optional
 
 from rhosocial.activerecord.backend.suggestion import (
+    PartitionBuildRequest,
     PartitionBuildSuggestion,
     PartitionOperation,
     PartitionProperty,
-    PartitionRequest,
     PartitionStrategy,
 )
 
@@ -35,12 +35,12 @@ from ._common import (
 __all__ = ["OraclePartitionBuildSuggestionMixin"]
 
 
-def _interval_expression(request: PartitionRequest) -> Optional[BaseExpression]:
+def _interval_expression(request: PartitionBuildRequest) -> Optional[BaseExpression]:
     """Return the INTERVAL expression carried by the request, if any."""
     interval = request.interval
     if interval is not None:
         return interval if isinstance(interval, BaseExpression) else None
-    for candidate in request.partitions:
+    for candidate in request.definitions:
         if isinstance(candidate, BaseExpression):
             return candidate
     return None
@@ -49,7 +49,7 @@ def _interval_expression(request: PartitionRequest) -> Optional[BaseExpression]:
 class OraclePartitionBuildSuggestionMixin(OraclePartitionSuggestionBase):
     """Suggest the inline ``PARTITION BY`` clause for Oracle CREATE TABLE."""
 
-    def suggest_partition_build(self, request: PartitionRequest) -> PartitionBuildSuggestion:
+    def suggest_partition_build(self, request: PartitionBuildRequest) -> PartitionBuildSuggestion:
         word = _word(request.strategy)
         if word not in _ALL_STRATEGIES:
             return _refused(
@@ -57,7 +57,9 @@ class OraclePartitionBuildSuggestionMixin(OraclePartitionSuggestionBase):
                 PartitionBuildSuggestion,
                 alternatives=(PartitionOperation.BUILD,),
                 reasons={
-                    PartitionProperty.STRATEGY: f"Oracle has no partition-by {word or '<empty>'} strategy"
+                    PartitionProperty.STRATEGY: (
+                        f"Oracle has no partition-by {word or '<empty>'} strategy"
+                    )
                 },
             )
 
@@ -154,7 +156,11 @@ class OraclePartitionBuildSuggestionMixin(OraclePartitionSuggestionBase):
                         self, keys, interval=interval, partitions=definitions
                     ),
                 ),
-                honoured=(PartitionProperty.STRATEGY, PartitionProperty.KEYS, PartitionProperty.DEFINITIONS),
+                honoured=(
+                    PartitionProperty.STRATEGY,
+                    PartitionProperty.KEYS,
+                    PartitionProperty.DEFINITIONS,
+                ),
             )
 
         if not keys or not self.supports_table_partitioning():

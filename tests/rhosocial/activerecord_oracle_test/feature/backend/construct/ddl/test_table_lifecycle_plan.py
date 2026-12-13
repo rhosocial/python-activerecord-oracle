@@ -25,7 +25,7 @@ from rhosocial.activerecord.backend.suggestion import (
     GeneratedKeyPreference,
     GeneratedKeyRequest,
     IndexShape,
-    PartitionRequest,
+    PartitionBuildRequest,
     PartitionStrategy,
     SequenceDisposition,
     TableAdvisory,
@@ -146,7 +146,7 @@ class TestCreatePlan:
         assert answer.inline is False
 
     def test_partition_clause_stays_inline(self, dialect):
-        request = PartitionRequest.for_build(
+        request = PartitionBuildRequest(
             PartitionStrategy.RANGE,
             keys=(Column(dialect, "id"),),
             definitions=(_range(dialect, "p0", 100), _range(dialect, "p1", 200)),
@@ -177,7 +177,7 @@ class TestCreatePlan:
                     default_type=IntegerType(),
                     preference=GeneratedKeyPreference.SEQUENCE,
                 ),
-                partition=PartitionRequest.for_build(
+                partition=PartitionBuildRequest(
                     PartitionStrategy.RANGE,
                     keys=(Column(dialect, "id"),),
                     definitions=(_range(dialect, "p0", 100),),

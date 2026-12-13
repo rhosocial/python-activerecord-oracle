@@ -19,16 +19,14 @@ RU 28 / 23ai (see ``mixins/if_exists.py``), so no rebuild DDL is fabricated.
 
 from __future__ import annotations
 
+from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.suggestion import (
-    PartitionProperty,
-    PartitionRequest,
     PartitionSchemeChangeSuggestion,
     PartitionStrategy,
 )
 from rhosocial.activerecord.backend.suggestion.definitions.change_plan import (
     ChangePointFallback,
 )
-from rhosocial.activerecord.backend.expression.objects import Table
 
 from ..expression.operators.partition_lifecycle import OracleCoalescePartitionExpression
 from ._change_common import answer, projection_params, refuse

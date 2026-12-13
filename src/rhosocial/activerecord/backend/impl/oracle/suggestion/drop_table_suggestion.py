@@ -41,7 +41,7 @@ class OracleDropTableSuggestionMixin:
 
     def suggest_drop_table(self, request) -> DropTableSuggestion:
         # The partition table-drop adapter reuses this method with a
-        # PartitionRequest, which carries none of the drop-time facts.
+        # PartitionTableDropRequest, which carries none of the drop-time facts.
         table = request.table
         is_drop = isinstance(request, DropTableRequest)
         if_exists = request.if_exists if is_drop else False

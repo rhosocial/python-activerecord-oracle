@@ -46,12 +46,6 @@ from rhosocial.activerecord.backend.expression.statements import (
     TableForeignKeyConstraint,
 )
 from rhosocial.activerecord.backend.expression.types import IntegerType
-from rhosocial.activerecord.backend.impl.oracle.backend import OracleBackend
-from rhosocial.activerecord.backend.impl.oracle.config import OracleConnectionConfig
-from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
-from rhosocial.activerecord.backend.impl.oracle.expression.query_parts.partition import (
-    OraclePartitionValue,
-)
 from rhosocial.activerecord.backend.suggestion import (
     CommentShape,
     ConstraintKind,
@@ -62,12 +56,37 @@ from rhosocial.activerecord.backend.suggestion import (
     GeneratedKeyPreference,
     GeneratedKeyRequest,
     IndexShape,
+    PartitionAddRequest,
+    PartitionAnalyzeRequest,
+    PartitionAttachRequest,
+    PartitionBuildRequest,
+    PartitionCheckRequest,
+    PartitionCoalesceRequest,
+    PartitionDetachRequest,
+    PartitionDropRequest,
+    PartitionExchangeRequest,
+    PartitionMergeRequest,
+    PartitionMoveRequest,
+    PartitionOptimizeRequest,
     PartitionProperty,
-    PartitionRequest,
+    PartitionRebuildRequest,
+    PartitionRemovePartitioningRequest,
+    PartitionRepairRequest,
+    PartitionRetentionRequest,
+    PartitionSplitRequest,
     PartitionStrategy,
+    PartitionTableDropRequest,
+    PartitionTruncateRequest,
     SuggestionAnswerStatus,
     SuggestionValueState,
     TableStepRole,
+)
+
+from rhosocial.activerecord.backend.impl.oracle.backend import OracleBackend
+from rhosocial.activerecord.backend.impl.oracle.config import OracleConnectionConfig
+from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
+from rhosocial.activerecord.backend.impl.oracle.expression.query_parts.partition import (
+    OraclePartitionValue,
 )
 
 #: The scratch tables this walkthrough owns; both are dropped at the end.
@@ -86,15 +105,31 @@ OPERATIONS: Tuple[Tuple[str, Callable[..., Any], Optional[Callable[..., bool]]],
     ("add", OracleDialect.suggest_partition_add, OracleDialect.supports_add_partition),
     ("attach", OracleDialect.suggest_partition_attach, OracleDialect.supports_attach_partition),
     ("detach", OracleDialect.suggest_partition_detach, OracleDialect.supports_detach_partition),
-    ("exchange", OracleDialect.suggest_partition_exchange, OracleDialect.supports_exchange_partition),
-    ("truncate", OracleDialect.suggest_partition_truncate, OracleDialect.supports_truncate_partition),
+    (
+        "exchange",
+        OracleDialect.suggest_partition_exchange,
+        OracleDialect.supports_exchange_partition,
+    ),
+    (
+        "truncate",
+        OracleDialect.suggest_partition_truncate,
+        OracleDialect.supports_truncate_partition,
+    ),
     ("split", OracleDialect.suggest_partition_split, OracleDialect.supports_split_partition),
     ("merge", OracleDialect.suggest_partition_merge, OracleDialect.supports_merge_partition),
-    ("coalesce", OracleDialect.suggest_partition_coalesce, OracleDialect.supports_coalesce_partition),
+    (
+        "coalesce",
+        OracleDialect.suggest_partition_coalesce,
+        OracleDialect.supports_coalesce_partition,
+    ),
     ("move", OracleDialect.suggest_partition_move, OracleDialect.supports_move_partition),
     ("analyze", OracleDialect.suggest_partition_analyze, OracleDialect.supports_analyze_partition),
     ("check", OracleDialect.suggest_partition_check, OracleDialect.supports_check_partition),
-    ("optimize", OracleDialect.suggest_partition_optimize, OracleDialect.supports_optimize_partition),
+    (
+        "optimize",
+        OracleDialect.suggest_partition_optimize,
+        OracleDialect.supports_optimize_partition,
+    ),
     ("rebuild", OracleDialect.suggest_partition_rebuild, OracleDialect.supports_rebuild_partition),
     ("repair", OracleDialect.suggest_partition_repair, OracleDialect.supports_repair_partition),
     ("retention", OracleDialect.suggest_partition_retention, None),
@@ -166,7 +201,7 @@ def _steps(dialect, table: Table, names: Sequence[str]) -> List[Step]:
     last = names[-1] if names else "P2026_02"
 
     requests = {
-        "build": PartitionRequest.for_build(
+        "build": PartitionBuildRequest(
             STRATEGY,
             keys=(Column(dialect, PARTITION_COLUMN),),
             definitions=(
@@ -179,22 +214,22 @@ def _steps(dialect, table: Table, names: Sequence[str]) -> List[Step]:
                 PartitionProperty.DEFINITIONS,
             ),
         ),
-        "add": PartitionRequest.for_add(
+        "add": PartitionAddRequest(
             STRATEGY,
             table=table,
             definitions=(_definition(dialect, "p2026_03", date(2026, 4, 1)),),
         ),
-        "attach": PartitionRequest.for_attach(STRATEGY, table=table, names=(last,), target=table),
-        "detach": PartitionRequest.for_detach(STRATEGY, table=table, names=(last,), target=table),
-        "exchange": PartitionRequest.for_exchange(
+        "attach": PartitionAttachRequest(STRATEGY, table=table, names=(last,), target=(table,)),
+        "detach": PartitionDetachRequest(STRATEGY, table=table, names=(last,), target=(table,)),
+        "exchange": PartitionExchangeRequest(
             STRATEGY,
             table=table,
             names=(first,),
             target=(Table(dialect, STAGING_TABLE),),
             validation=True,
         ),
-        "truncate": PartitionRequest.for_truncate(STRATEGY, table=table, names=(first,)),
-        "split": PartitionRequest.for_split(
+        "truncate": PartitionTruncateRequest(STRATEGY, table=table, names=(first,)),
+        "split": PartitionSplitRequest(
             STRATEGY,
             table=table,
             source=last,
@@ -203,22 +238,20 @@ def _steps(dialect, table: Table, names: Sequence[str]) -> List[Step]:
                 _definition(dialect, "p2026_02b", date(2026, 3, 1)),
             ),
         ),
-        "merge": PartitionRequest.for_merge(
+        "merge": PartitionMergeRequest(
             STRATEGY,
             table=table,
             names=("P2026_02A", "P2026_02B"),
             target=(_definition(dialect, "p2026_m", date(2026, 3, 1)),),
         ),
-        "coalesce": PartitionRequest.for_coalesce(STRATEGY, table=table, count=1),
-        "move": PartitionRequest.for_move(
-            STRATEGY, table=table, names=(first,), destination="USERS"
-        ),
-        "analyze": PartitionRequest.for_analyze(STRATEGY, table=table, names=(first,)),
-        "check": PartitionRequest.for_check(STRATEGY, table=table, names=(first,)),
-        "optimize": PartitionRequest.for_optimize(STRATEGY, table=table, names=(first,)),
-        "rebuild": PartitionRequest.for_rebuild(STRATEGY, table=table, names=(first,)),
-        "repair": PartitionRequest.for_repair(STRATEGY, table=table, names=(first,)),
-        "retention": PartitionRequest.for_retention(
+        "coalesce": PartitionCoalesceRequest(STRATEGY, table=table, count=1),
+        "move": PartitionMoveRequest(STRATEGY, table=table, names=(first,), destination="USERS"),
+        "analyze": PartitionAnalyzeRequest(STRATEGY, table=table, names=(first,)),
+        "check": PartitionCheckRequest(STRATEGY, table=table, names=(first,)),
+        "optimize": PartitionOptimizeRequest(STRATEGY, table=table, names=(first,)),
+        "rebuild": PartitionRebuildRequest(STRATEGY, table=table, names=(first,)),
+        "repair": PartitionRepairRequest(STRATEGY, table=table, names=(first,)),
+        "retention": PartitionRetentionRequest(
             STRATEGY,
             table=table,
             cutoff=date(2026, 2, 15),
@@ -227,9 +260,9 @@ def _steps(dialect, table: Table, names: Sequence[str]) -> List[Step]:
                 _definition(dialect, "p2026_02", date(2026, 3, 1)),
             ),
         ),
-        "drop": PartitionRequest.for_drop(STRATEGY, table=table, names=("P2026_03",)),
-        "remove_partitioning": PartitionRequest.for_remove_partitioning(STRATEGY, table=table),
-        "table_drop": PartitionRequest.for_table_drop(STRATEGY, table=table),
+        "drop": PartitionDropRequest(STRATEGY, table=table, names=("P2026_03",)),
+        "remove_partitioning": PartitionRemovePartitioningRequest(STRATEGY, table=table),
+        "table_drop": PartitionTableDropRequest(STRATEGY, table=table),
     }
     return [
         Step(
@@ -422,7 +455,7 @@ def _run_table_lifecycle(backend, dialect, apply: bool) -> None:
                 table_text="lifecycle walkthrough",
                 column_texts=("payload walkthrough",),
             ),
-            partition=PartitionRequest.for_build(
+            partition=PartitionBuildRequest(
                 PartitionStrategy.RANGE,
                 keys=(Column(dialect, PARTITION_COLUMN),),
                 definitions=(

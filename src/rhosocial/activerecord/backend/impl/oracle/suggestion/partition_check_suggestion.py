@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from rhosocial.activerecord.backend.suggestion import (
+    PartitionCheckRequest,
     PartitionCheckSuggestion,
     PartitionOperation,
     PartitionProperty,
@@ -17,7 +18,7 @@ __all__ = ["OraclePartitionCheckSuggestionMixin"]
 class OraclePartitionCheckSuggestionMixin(OraclePartitionSuggestionBase):
     """Refuse check with Oracle's nearest mechanism."""
 
-    def suggest_partition_check(self, request) -> PartitionCheckSuggestion:
+    def suggest_partition_check(self, request: PartitionCheckRequest) -> PartitionCheckSuggestion:
         return _refused(
             request,
             PartitionCheckSuggestion,

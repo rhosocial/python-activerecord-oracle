@@ -3,7 +3,13 @@
 
 from __future__ import annotations
 
-from ....suggestion import PartitionMoveSuggestion, PartitionProperty, PartitionRequest
+from ....suggestion import (
+    PartitionMoveRequest,
+    PartitionMoveSuggestion,
+    PartitionMoveTarget,
+    PartitionOperation,
+    PartitionProperty,
+)
 from ..expression.operators.partition_lifecycle import OracleMovePartitionStatement
 from ._common import OraclePartitionSuggestionBase, _refused, _valued
 
@@ -13,7 +19,7 @@ __all__ = ["OraclePartitionMoveSuggestionMixin"]
 class OraclePartitionMoveSuggestionMixin(OraclePartitionSuggestionBase):
     """Suggest ``MOVE PARTITION`` with an optional TABLESPACE destination."""
 
-    def suggest_partition_move(self, request: PartitionRequest) -> PartitionMoveSuggestion:
+    def suggest_partition_move(self, request: PartitionMoveRequest) -> PartitionMoveSuggestion:
         table = self._suggestion_table(request)
         honoured = (PartitionProperty.TABLE,) if table is not None else ()
         names = list(request.names)
@@ -22,7 +28,24 @@ class OraclePartitionMoveSuggestionMixin(OraclePartitionSuggestionBase):
                 request,
                 PartitionMoveSuggestion,
                 honoured=honoured,
-                reasons={PartitionProperty.NAMES: "MOVE PARTITION requires a supported table and partition"},
+                reasons={
+                    PartitionProperty.NAMES: "MOVE PARTITION requires a supported table and partition"
+                },
+            )
+        if (
+            request.destination_kind is not None
+            and request.destination_kind is not PartitionMoveTarget.TABLESPACE
+        ):
+            return _refused(
+                request,
+                PartitionMoveSuggestion,
+                alternatives=(PartitionOperation.MOVE,),
+                honoured=honoured + (PartitionProperty.NAMES,),
+                reasons={
+                    PartitionProperty.DESTINATION_KIND: (
+                        "Oracle moves a partition between tablespaces only"
+                    )
+                },
             )
         operation = OracleMovePartitionStatement(
             self,
@@ -34,7 +57,8 @@ class OraclePartitionMoveSuggestionMixin(OraclePartitionSuggestionBase):
             request,
             PartitionMoveSuggestion,
             (operation,),
-            honoured=honoured + (
+            honoured=honoured
+            + (
                 PartitionProperty.NAMES,
                 PartitionProperty.DESTINATION,
             ),
