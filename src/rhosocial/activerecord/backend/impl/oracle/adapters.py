@@ -417,7 +417,14 @@ class OracleRowIDAdapter(BaseSQLTypeAdapter):
     def _do_to_database(self, value: Any, target_type: Type, options: Optional[Dict[str, Any]]) -> Any:
         if isinstance(value, (self.OracleRowID, self.OracleURowID)):
             return value.value
-        return str(value)
+        # A value holder (an enum member, a driver record, a namespace) is
+        # unwrapped to the value it carries; anything else is rendered.  The
+        # attribute is read directly rather than through getattr/hasattr so
+        # the absence of ``value`` is the ordinary AttributeError path.
+        try:
+            return value.value
+        except AttributeError:
+            return str(value)
 
     def _do_from_database(self, value: Any, target_type: Type, options: Optional[Dict[str, Any]]) -> Any:
         if not isinstance(value, str):
