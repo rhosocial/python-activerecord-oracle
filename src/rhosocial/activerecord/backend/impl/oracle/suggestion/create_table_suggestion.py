@@ -5,7 +5,9 @@ from __future__ import annotations
 
 from ....expression.objects import Table
 from ....suggestion import (
+    ChangePointFallback,
     ConstraintKind,
+    CreateTableRequest,
     CreateTableSuggestion,
     PartitionBuildRequest,
     PartitionProperty,
@@ -48,7 +50,7 @@ class OracleCreateTableSuggestionMixin:
     #: the table exists, so the plan defers it to the last step.
     defers_foreign_keys = True
 
-    def suggest_create_table(self, request) -> CreateTableSuggestion:
+    def suggest_create_table(self, request: CreateTableRequest) -> CreateTableSuggestion:
         table = request.table
         supported = isinstance(table, Table) and self.supports_create_table()
         partition_request = request.partition
@@ -108,6 +110,15 @@ class OracleCreateTableSuggestionMixin:
             steps = self._prepend_generated_key_object(steps, generated_key)
         step_count = len(steps) if steps else 1
         single_table_step = len(steps) == 1 and steps[0].role is TableStepRole.TABLE
+        if supported:
+            alternatives = ()
+            reason = ""
+        elif not isinstance(table, Table):
+            alternatives = (ChangePointFallback.SUPPLY_DECLARATION,)
+            reason = "CREATE TABLE needs an expression Table reference"
+        else:
+            alternatives = (ChangePointFallback.MIGRATION,)
+            reason = "this Oracle dialect cannot create a table"
         return CreateTableSuggestion(
             status=(
                 SuggestionAnswerStatus.SATISFIED if supported else SuggestionAnswerStatus.REFUSED
@@ -122,6 +133,8 @@ class OracleCreateTableSuggestionMixin:
             layout=layout,
             generated_key=generated_key,
             partition=partition,
+            alternatives=alternatives,
+            reason=reason,
         )
 
     # -- partition -------------------------------------------------------

@@ -1,4 +1,4 @@
-# tests/activerecord_oracle_test/feature/basic/ddl/test_data_type_suggestion_contract.py
+# tests/rhosocial/activerecord_oracle_test/feature/backend/suggestion/data_types/test_data_type_suggestion_contract.py
 """Thin bridge that runs the shared suggested-data-type contract here."""
 
 from rhosocial.activerecord.backend.suggestion import (
@@ -10,7 +10,7 @@ from rhosocial.activerecord.backend.suggestion import (
     SpecificDataTypeSuggestion,
     SubstituteTypeSuggestion,
 )
-from rhosocial.activerecord.testsuite.feature.basic.ddl.test_data_type_suggestion_contract import *  # noqa: F403
+from rhosocial.activerecord.testsuite.feature.backend.suggestion.data_types.test_data_type_suggestion_contract import *  # noqa: F403
 
 from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
 

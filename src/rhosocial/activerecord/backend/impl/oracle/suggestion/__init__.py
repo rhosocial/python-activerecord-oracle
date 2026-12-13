@@ -31,6 +31,34 @@ from .generated_key_suggestion import OracleGeneratedKeySuggestionMixin
 from .create_table_suggestion import OracleCreateTableSuggestionMixin
 from .drop_table_suggestion import OracleDropTableSuggestionMixin
 from .alter_table_suggestion import OracleAlterTableSuggestionMixin
+from .alter_column_suggestion import (
+    OracleAlterAddColumnSuggestionMixin,
+    OracleAlterDropColumnSuggestionMixin,
+    OracleAlterModifyColumnSuggestionMixin,
+    OracleAlterRenameColumnSuggestionMixin,
+    OracleAlterReorderColumnSuggestionMixin,
+)
+from .alter_constraint_suggestion import (
+    OracleAlterAddConstraintSuggestionMixin,
+    OracleAlterAddPrimaryKeySuggestionMixin,
+    OracleAlterDropConstraintSuggestionMixin,
+    OracleAlterDropPrimaryKeySuggestionMixin,
+    OracleAlterRenameConstraintSuggestionMixin,
+)
+from .alter_comment_suggestion import OracleAlterCommentSuggestionMixin
+from .alter_index_suggestion import (
+    OracleAlterAddIndexSuggestionMixin,
+    OracleAlterDropIndexSuggestionMixin,
+    OracleAlterRenameIndexSuggestionMixin,
+)
+from .alter_partition_suggestion import OracleAlterPartitionSuggestionMixin
+from .alter_rename_table_suggestion import OracleAlterRenameTableSuggestionMixin
+from .alter_sequence_suggestion import (
+    OracleAlterAlterSequenceSuggestionMixin,
+    OracleAlterCreateSequenceSuggestionMixin,
+    OracleAlterDropSequenceSuggestionMixin,
+)
+from .alter_table_options_suggestion import OracleAlterTableOptionsSuggestionMixin
 from .partition_add_suggestion import OraclePartitionAddSuggestionMixin
 from .partition_analyze_suggestion import OraclePartitionAnalyzeSuggestionMixin
 from .partition_attach_suggestion import OraclePartitionAttachSuggestionMixin
@@ -82,6 +110,26 @@ __all__ = [
     "OracleCreateTableSuggestionMixin",
     "OracleDropTableSuggestionMixin",
     "OracleAlterTableSuggestionMixin",
+    "OracleAlterAddColumnSuggestionMixin",
+    "OracleAlterDropColumnSuggestionMixin",
+    "OracleAlterModifyColumnSuggestionMixin",
+    "OracleAlterRenameColumnSuggestionMixin",
+    "OracleAlterReorderColumnSuggestionMixin",
+    "OracleAlterAddConstraintSuggestionMixin",
+    "OracleAlterAddPrimaryKeySuggestionMixin",
+    "OracleAlterDropConstraintSuggestionMixin",
+    "OracleAlterDropPrimaryKeySuggestionMixin",
+    "OracleAlterRenameConstraintSuggestionMixin",
+    "OracleAlterCommentSuggestionMixin",
+    "OracleAlterAddIndexSuggestionMixin",
+    "OracleAlterDropIndexSuggestionMixin",
+    "OracleAlterRenameIndexSuggestionMixin",
+    "OracleAlterPartitionSuggestionMixin",
+    "OracleAlterRenameTableSuggestionMixin",
+    "OracleAlterAlterSequenceSuggestionMixin",
+    "OracleAlterCreateSequenceSuggestionMixin",
+    "OracleAlterDropSequenceSuggestionMixin",
+    "OracleAlterTableOptionsSuggestionMixin",
     "OraclePartitionAddSuggestionMixin",
     "OraclePartitionAnalyzeSuggestionMixin",
     "OraclePartitionAttachSuggestionMixin",

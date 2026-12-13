@@ -6,6 +6,7 @@ from __future__ import annotations
 from ....expression.objects import Sequence, Table
 from ....expression.statements import DropSequenceStatement, DropTableStatement
 from ....suggestion import (
+    ChangePointFallback,
     DropTableRequest,
     DropTableSuggestion,
     PartitionProperty,
@@ -39,7 +40,7 @@ class OracleDropTableSuggestionMixin:
     carries the non-transactional advisories and stops-and-reports on failure.
     """
 
-    def suggest_drop_table(self, request) -> DropTableSuggestion:
+    def suggest_drop_table(self, request: DropTableRequest) -> DropTableSuggestion:
         # The partition table-drop adapter reuses this method with a
         # PartitionTableDropRequest, which carries none of the drop-time facts.
         table = request.table
@@ -103,6 +104,15 @@ class OracleDropTableSuggestionMixin:
             if steps
             else ((statement,) if supported else ())
         )
+        if supported:
+            alternatives = ()
+            reason = ""
+        elif not isinstance(table, Table):
+            alternatives = (ChangePointFallback.SUPPLY_DECLARATION,)
+            reason = "DROP TABLE needs an expression Table reference"
+        else:
+            alternatives = (ChangePointFallback.MIGRATION,)
+            reason = "this Oracle dialect cannot drop a table"
         return DropTableSuggestion(
             status=(
                 SuggestionAnswerStatus.SATISFIED if supported else SuggestionAnswerStatus.REFUSED
@@ -118,4 +128,6 @@ class OracleDropTableSuggestionMixin:
             owned_sequences=owned_sequences,
             external_sequences=external_sequences,
             sequence_dispositions=dispositions,
+            alternatives=alternatives,
+            reason=reason,
         )
