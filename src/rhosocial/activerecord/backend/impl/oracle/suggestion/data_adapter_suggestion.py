@@ -55,11 +55,14 @@ class OracleDataAdapterSuggestionMixin:
 
         The framework defaults (``PORTABLE_TYPE_MAPPINGS``) are the base;
         Oracle merges its own pairs on top, including the neutral families it
-        carries as ``VARCHAR2``/``CLOB`` text. The returned table enumerates as
-        sparse -- native scalar types are absent, which is the "pass through
-        untouched" contract -- while still resolving them on lookup, because
+        carries as ``VARCHAR2``/``CLOB`` text. Native scalar types are absent,
+        which is the "pass through untouched" contract, with one exception:
         Oracle's ``''``-as-NULL quirk needs a correction adapter for ``str``
-        fields. See ``_OracleAdapterTable`` in ``mixins/backend_mixin.py``.
+        fields, so the ``str`` entry is part of the answer even though the
+        cached table hides it from enumeration (see ``_OracleAdapterTable`` in
+        ``mixins/backend_mixin.py``). The answer is frozen into a plain
+        ``dict``, so the entry has to be present rather than merely reachable
+        through the cache's ``get``.
         """
         from ..mixins.backend_mixin import _OracleAdapterTable
 
@@ -118,5 +121,13 @@ class OracleDataAdapterSuggestionMixin:
                 )
             else:
                 entries[python_type] = DataAdapterEntry.valued(*pair)
+        # ``str`` is hidden from the cached table's enumeration (it is a native
+        # type), but Oracle stores ``''`` as NULL: a non-Optional ``str`` field
+        # reads back ``None`` unless this correction entry is reachable through
+        # the answer's ``.get(str)``. The answer freezes the table into a plain
+        # dict, which drops hidden keys, so carry ``str`` explicitly.
+        str_pair = table.get(str)
+        if str_pair is not None:
+            entries[str] = DataAdapterEntry.valued(*str_pair)
         reports = type_property_reports(request.requested, request.requested)
         return data_adapter_answer(entries, request, DataAdapterSuggestion, reports)
