@@ -16,7 +16,10 @@ from typing import ClassVar
 
 import pytest
 
-from rhosocial.activerecord.backend.suggestion import BatchLimitsSuggestion
+from rhosocial.activerecord.backend.suggestion import (
+    BatchLimitsSuggestion,
+    BatchOperationKind,
+)
 from rhosocial.activerecord.base.field_proxy import FieldProxy
 from rhosocial.activerecord.field import IntegerPKMixin
 from rhosocial.activerecord.model import ActiveRecord
@@ -63,15 +66,25 @@ def chunked_backend(oracle_backend):
     return oracle_backend
 
 
-def _cap(backend, max_parameters: int, monkeypatch) -> None:
+def _cap(backend, max_parameters: int, monkeypatch) -> list:
     """Declare ``max_parameters`` for this test's dialect.
 
-    The framework asks ``type(dialect).suggest_batch_limits``; patching the
-    class (rather than the instance) is the same seam the core policy tests
-    use, and it is restored by ``monkeypatch``.
+    The framework asks ``type(dialect).suggest_batch_limits`` with a typed
+    request; patching the class (rather than the instance) is the same seam the
+    core policy tests use, and it is restored by ``monkeypatch``.
+
+    Returns the requests the framework made, in order, so a test can assert
+    which operation it sized.
     """
     limits = BatchLimitsSuggestion(max_parameters=max_parameters)
-    monkeypatch.setattr(type(backend.dialect), "suggest_batch_limits", lambda self: limits)
+    requests = []
+
+    def suggest(self, request=None):
+        requests.append(request)
+        return limits
+
+    monkeypatch.setattr(type(backend.dialect), "suggest_batch_limits", suggest)
+    return requests
 
 
 class TestBulkCreateChunking:
@@ -79,7 +92,7 @@ class TestBulkCreateChunking:
         self, chunked_backend, monkeypatch
     ):
         # Two data columns per row, three parameters per statement: one row.
-        _cap(chunked_backend, 3, monkeypatch)
+        requests = _cap(chunked_backend, 3, monkeypatch)
 
         calls = []
         original = chunked_backend.bulk_insert
@@ -94,6 +107,7 @@ class TestBulkCreateChunking:
         BatchLimitRecord.bulk_create(records)
 
         assert calls == [1, 1, 1, 1, 1]
+        assert requests[-1].operation is BatchOperationKind.INSERT
         # Every INSERT chunk used RETURNING INTO, so the generated keys came
         # back and the records are now persisted.
         assert all(record.id is not None for record in records)
@@ -105,7 +119,7 @@ class TestBulkDeleteChunking:
         self, chunked_backend, monkeypatch
     ):
         # One bind per key: the cap is two rows per DELETE.
-        _cap(chunked_backend, 2, monkeypatch)
+        requests = _cap(chunked_backend, 2, monkeypatch)
 
         calls = []
         original = chunked_backend.delete
@@ -123,6 +137,7 @@ class TestBulkDeleteChunking:
 
         assert affected == 5
         assert calls == [2, 2, 1]
+        assert requests[-1].operation is BatchOperationKind.DELETE
         # A successful bulk delete clears the primary key on each instance.
         assert all(record.id is None for record in records)
         assert not BatchLimitRecord.query().all()
@@ -135,7 +150,7 @@ class TestBulkDeleteChunking:
                 "before 23ai)".format(version=chunked_backend.dialect.version)
             )
 
-        _cap(chunked_backend, 2, monkeypatch)
+        requests = _cap(chunked_backend, 2, monkeypatch)
 
         calls = []
         original = chunked_backend.delete
@@ -153,6 +168,7 @@ class TestBulkDeleteChunking:
 
         assert affected == 4
         assert calls == [2, 2]
+        assert requests[-1].operation is BatchOperationKind.DELETE
         # One frozen row per confirmed deletion, including rows from both chunks.
         assert all(record.deleted_snapshot is not None for record in records)
         assert [record.deleted_snapshot.fields["name"] for record in records] == [
