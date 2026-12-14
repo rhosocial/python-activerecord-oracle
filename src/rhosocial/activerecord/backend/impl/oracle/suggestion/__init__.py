@@ -30,7 +30,6 @@ from .general_suggestions import OracleStringConcatenationSuggestionMixin
 from .generated_key_suggestion import OracleGeneratedKeySuggestionMixin
 from .create_table_suggestion import OracleCreateTableSuggestionMixin
 from .drop_table_suggestion import OracleDropTableSuggestionMixin
-from .alter_table_suggestion import OracleAlterTableSuggestionMixin
 from .alter_column_suggestion import (
     OracleAlterAddColumnSuggestionMixin,
     OracleAlterDropColumnSuggestionMixin,
@@ -109,7 +108,6 @@ __all__ = [
     "OracleGeneratedKeySuggestionMixin",
     "OracleCreateTableSuggestionMixin",
     "OracleDropTableSuggestionMixin",
-    "OracleAlterTableSuggestionMixin",
     "OracleAlterAddColumnSuggestionMixin",
     "OracleAlterDropColumnSuggestionMixin",
     "OracleAlterModifyColumnSuggestionMixin",

@@ -10,7 +10,11 @@ required.
 import pytest
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.statements import (
+    ColumnCommentClause,
+    ColumnConstraint,
+    ColumnDefaultConstraint,
     ColumnDefinition,
+    ColumnNotNullConstraint,
     IndexDefinition,
     TableConstraint,
     TableUniqueConstraint,
@@ -40,6 +44,7 @@ from rhosocial.activerecord.backend.suggestion import (
     AlterTableOperation,
     AlterTableOptionsRequest,
     ChangePointFallback,
+    CommentTarget,
     CreateTableRequest,
     DropTableRequest,
     PartitionBuildRequest,
@@ -88,6 +93,27 @@ def _request_class(operation):
 
 def _value_class(operation):
     return vars(definitions)["Alter" + _camel(operation) + "Suggestion"]
+
+
+def _column(dialect, name, data_type, *, not_null=False, default=None, comment=None):
+    constraints = []
+    if not_null:
+        constraints.append(ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect)))
+    if default is not None:
+        constraints.append(
+            ColumnConstraint(dialect, branch=ColumnDefaultConstraint(dialect, default))
+        )
+    return ColumnDefinition(
+        dialect,
+        name,
+        data_type,
+        constraints=constraints,
+        comment=ColumnCommentClause(dialect, comment) if comment is not None else None,
+    )
+
+
+def _sql(answer):
+    return tuple(statement.to_sql()[0] for statement in answer.statements)
 
 
 @pytest.mark.parametrize("operation", list(AlterTableOperation), ids=lambda op: op.value)
@@ -186,6 +212,92 @@ def test_modify_column_sends_one_statement_per_changed_property(dialect, table):
     ).answer
     assert answer.step_roles == (AlterStepRole.MODIFY_COLUMN,)
     assert answer.statements[0].to_sql()[0] == 'ALTER TABLE "T" MODIFY ("C" VARCHAR2(20))'
+
+
+def _typed(dialect, name):
+    return VarCharType(dialect, 20) if name == "varchar" else IntegerType(dialect)
+
+
+@pytest.mark.parametrize(
+    "old_kwargs, new_kwargs, expected",
+    [
+        ({}, {"default": 7}, ('ALTER TABLE "T" MODIFY ("C" DEFAULT 7)',)),
+        (
+            {"default": 7},
+            {"default": "x"},
+            ('ALTER TABLE "T" MODIFY ("C" DEFAULT \'x\')',),
+        ),
+        ({"default": 7}, {}, ('ALTER TABLE "T" MODIFY ("C" DEFAULT NULL)',)),
+        ({"not_null": True}, {}, ('ALTER TABLE "T" MODIFY ("C" NULL)',)),
+        (
+            {"not_null": True, "default": 1},
+            {"type": "varchar", "default": 2},
+            (
+                'ALTER TABLE "T" MODIFY ("C" VARCHAR2(20))',
+                'ALTER TABLE "T" MODIFY ("C" NULL)',
+                'ALTER TABLE "T" MODIFY ("C" DEFAULT 2)',
+            ),
+        ),
+    ],
+    ids=[
+        "default-added",
+        "default-changed",
+        "default-dropped",
+        "not-null-dropped",
+        "one-per-property",
+    ],
+)
+def test_modify_column_restates_only_the_changed_properties(
+    dialect, table, old_kwargs, new_kwargs, expected
+):
+    old_kwargs = dict(old_kwargs)
+    new_kwargs = dict(new_kwargs)
+    old_type = _typed(dialect, old_kwargs.pop("type", "int"))
+    new_type = _typed(dialect, new_kwargs.pop("type", "int"))
+    old = _column(dialect, "c", old_type, **old_kwargs)
+    new = _column(dialect, "c", new_type, **new_kwargs)
+    answer = resolve_alter_suggestion(
+        dialect,
+        AlterModifyColumnRequest(table=table, name="c", old_declaration=old, new_declaration=new),
+    ).answer
+    assert _sql(answer) == expected
+
+
+def test_modify_with_an_unchanged_declaration_is_refused(dialect, table):
+    old = _column(dialect, "c", IntegerType(dialect), not_null=True)
+    new = _column(dialect, "c", IntegerType(dialect), not_null=True)
+    answer = resolve_alter_suggestion(
+        dialect,
+        AlterModifyColumnRequest(table=table, name="c", old_declaration=old, new_declaration=new),
+    ).answer
+    assert answer.status is SuggestionAnswerStatus.REFUSED
+    assert answer.state is SuggestionValueState.ABSENT
+    assert ChangePointFallback.MIGRATION in answer.fallbacks
+
+
+def test_a_column_comment_is_its_own_statement(dialect, table):
+    answer = resolve_alter_suggestion(
+        dialect,
+        AlterCommentRequest(
+            table=table, target=CommentTarget.COLUMN, column="c", new_text="the code"
+        ),
+    ).answer
+    assert _sql(answer) == ('COMMENT ON COLUMN "T"."C" IS \'the code\'',)
+
+
+def test_a_column_comment_is_cleared(dialect, table):
+    answer = resolve_alter_suggestion(
+        dialect,
+        AlterCommentRequest(table=table, target=CommentTarget.COLUMN, column="c", clear=True),
+    ).answer
+    assert _sql(answer) == ('COMMENT ON COLUMN "T"."C" IS NULL',)
+
+
+def test_an_unnamed_sequence_create_is_refused(dialect, table):
+    answer = resolve_alter_suggestion(dialect, AlterCreateSequenceRequest(table=table)).answer
+    assert answer.status is SuggestionAnswerStatus.REFUSED
+    assert answer.state is SuggestionValueState.ABSENT
+    assert ChangePointFallback.SUPPLY_FIELD in answer.fallbacks
 
 
 def test_alter_sequence_is_a_composed_drop_and_create(dialect, table):

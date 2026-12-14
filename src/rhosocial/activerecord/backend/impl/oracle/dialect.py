@@ -133,7 +133,6 @@ from .suggestion import (
     OracleColumnReorderSuggestionMixin,
     OracleCreateTableLayoutSuggestionMixin,
     OracleCreateTableSuggestionMixin,
-    OracleAlterTableSuggestionMixin,
     OracleAlterAddColumnSuggestionMixin,
     OracleAlterDropColumnSuggestionMixin,
     OracleAlterModifyColumnSuggestionMixin,
@@ -205,7 +204,6 @@ class OracleDialect(
     # base from ._common, so the common base lands last in their C3 merge.
     OracleCreateTableSuggestionMixin,
     OracleDropTableSuggestionMixin,
-    OracleAlterTableSuggestionMixin,
     OracleAlterAddColumnSuggestionMixin,
     OracleAlterDropColumnSuggestionMixin,
     OracleAlterModifyColumnSuggestionMixin,
