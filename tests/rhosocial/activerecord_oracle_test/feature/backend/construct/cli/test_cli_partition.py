@@ -5,6 +5,11 @@ No driver, session or network is involved: ``open_backend`` is replaced with a
 fake that exposes an adapted :class:`OracleDialect`, an introspector with no
 partition state, and an ``execute`` recorder. The shared command, the Oracle
 adapter and every expression node are the real production objects.
+
+The operation matrix follows what the adapter advertises: Oracle answers 19 of
+the 26 shared operations (the seven ``sub_*`` ones are structurally absent) and
+each of them is exercised through ``partition plan``, asserting the exit code
+together with the operation/state line or the rendered SQL.
 """
 
 from __future__ import annotations
@@ -24,6 +29,121 @@ from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
 from rhosocial.activerecord.backend.impl.oracle.expression.query_parts.partition import (
     OraclePartitionValue,
 )
+
+#: Operations Oracle's adapter answers, as (argv, operation, SQL fragment).
+_VALUED_PLANS = [
+    pytest.param(
+        [
+            "--op",
+            "build",
+            "--strategy",
+            "RANGE",
+            "--key",
+            "created_at",
+            "--definition",
+            "p_2024=2024-01-01",
+        ],
+        "build",
+        "PARTITION BY RANGE",
+        id="build",
+    ),
+    pytest.param(
+        ["--op", "drop", "--strategy", "RANGE", "--name", "p_2024"],
+        "drop",
+        "DROP PARTITION",
+        id="drop",
+    ),
+    pytest.param(
+        ["--op", "truncate", "--strategy", "RANGE", "--name", "p_2024"],
+        "truncate",
+        "TRUNCATE PARTITION",
+        id="truncate",
+    ),
+    pytest.param(
+        [
+            "--op",
+            "split",
+            "--strategy",
+            "RANGE",
+            "--source",
+            "p_2024",
+            "--target",
+            "p_2024a=500",
+            "--target",
+            "p_2024b=MAXVALUE",
+        ],
+        "split",
+        "SPLIT PARTITION",
+        id="split",
+    ),
+    pytest.param(
+        [
+            "--op",
+            "merge",
+            "--strategy",
+            "RANGE",
+            "--name",
+            "p1",
+            "--name",
+            "p2",
+            "--target",
+            "merged=MAXVALUE",
+        ],
+        "merge",
+        "MERGE PARTITIONS",
+        id="merge",
+    ),
+    pytest.param(
+        ["--op", "coalesce", "--strategy", "HASH"],
+        "coalesce",
+        "COALESCE PARTITION",
+        id="coalesce",
+    ),
+    pytest.param(
+        [
+            "--op",
+            "move",
+            "--strategy",
+            "RANGE",
+            "--name",
+            "p_2024",
+            "--destination",
+            "users_ts",
+        ],
+        "move",
+        "MOVE PARTITION",
+        id="move",
+    ),
+    pytest.param(["--op", "table_drop"], "table_drop", "DROP TABLE", id="table_drop"),
+]
+
+#: Operations Oracle answers with a refusal and the alternative it names.
+_REFUSED_PLANS = [
+    pytest.param(["--op", "detach", "--strategy", "RANGE"], "detach", "exchange", id="detach"),
+    pytest.param(["--op", "attach", "--strategy", "RANGE"], "attach", "exchange", id="attach"),
+    pytest.param(["--op", "analyze", "--strategy", "RANGE"], "analyze", "check", id="analyze"),
+    pytest.param(["--op", "check", "--strategy", "RANGE"], "check", "analyze", id="check"),
+    pytest.param(["--op", "optimize", "--strategy", "RANGE"], "optimize", "rebuild", id="optimize"),
+    pytest.param(["--op", "rebuild", "--strategy", "RANGE"], "rebuild", "move", id="rebuild"),
+    pytest.param(["--op", "repair", "--strategy", "RANGE"], "repair", "check", id="repair"),
+    pytest.param(
+        ["--op", "remove_partitioning", "--strategy", "RANGE"],
+        "remove_partitioning",
+        "rebuild",
+        id="remove_partitioning",
+    ),
+]
+
+#: The shared operations Oracle's adapter does not implement at all.
+_ABSENT_OPERATIONS = [
+    "sub_add",
+    "sub_drop",
+    "sub_split",
+    "sub_merge",
+    "sub_move",
+    "sub_exchange",
+    "sub_coalesce",
+]
 
 
 class FakeBackend:
@@ -75,7 +195,7 @@ def _run(parser, argv):
 
 
 # ---------------------------------------------------------------------------
-# Registration
+# Registration and advertised matrix
 # ---------------------------------------------------------------------------
 
 
@@ -92,17 +212,47 @@ def test_partition_is_registered_in_the_oracle_cli():
     assert interval.partition_command == "interval"
 
 
-# ---------------------------------------------------------------------------
-# Shared verbs through the Oracle adapter
-# ---------------------------------------------------------------------------
-
-
 def test_status_lists_every_operation(parser):
     code, output = _run(parser, ["partition", "status"])
     assert code == partition_cli.EXIT_ACTION
     assert "dialect: Oracle" in output
     for operation in partition_cli.PartitionOperation:
         assert operation.value in output
+
+
+def test_status_json_advertises_exactly_the_supported_operations(parser):
+    code, output = _run(parser, ["partition", "status", "--format", "json"])
+    assert code == partition_cli.EXIT_ACTION
+    payload = json.loads(output)
+    assert payload["dialect"] == "Oracle"
+    assert len(payload["operations"]) == len(partition_cli.PartitionOperation)
+    implemented = {row["operation"] for row in payload["operations"] if row["implemented"]}
+    assert implemented == {
+        "build",
+        "add",
+        "drop",
+        "truncate",
+        "detach",
+        "attach",
+        "exchange",
+        "split",
+        "merge",
+        "coalesce",
+        "remove_partitioning",
+        "move",
+        "analyze",
+        "check",
+        "optimize",
+        "rebuild",
+        "repair",
+        "retention",
+        "table_drop",
+    }
+
+
+# ---------------------------------------------------------------------------
+# Shared verbs through the Oracle adapter: valued
+# ---------------------------------------------------------------------------
 
 
 def test_add_plan_is_valued(parser):
@@ -128,7 +278,15 @@ def test_add_plan_is_valued(parser):
     assert "MAXVALUE" in output
 
 
-def test_sub_add_is_structurally_absent(parser):
+@pytest.mark.parametrize(("argv", "operation", "fragment"), _VALUED_PLANS)
+def test_supported_operation_plans_are_valued(parser, argv, operation, fragment):
+    code, output = _run(parser, ["partition", "plan", "--table", "events", *argv])
+    assert code == partition_cli.EXIT_ACTION
+    assert f"{operation}: satisfied / valued" in output
+    assert fragment in output
+
+
+def test_exchange_target_is_a_table_reference(parser):
     code, output = _run(
         parser,
         [
@@ -137,13 +295,117 @@ def test_sub_add_is_structurally_absent(parser):
             "--table",
             "events",
             "--op",
-            "sub_add",
+            "exchange",
             "--strategy",
             "RANGE",
+            "--name",
+            "p_2024",
+            "--target",
+            "stage_events",
         ],
+    )
+    assert code == partition_cli.EXIT_ACTION
+    assert "exchange: satisfied / valued" in output
+    assert "EXCHANGE PARTITION" in output
+    assert "STAGE_EVENTS" in output.upper()
+
+
+# ---------------------------------------------------------------------------
+# Shared verbs through the Oracle adapter: no action / refused / absent
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("operation", ["drop", "truncate"])
+def test_nameless_drop_and_truncate_are_no_action(parser, operation):
+    code, output = _run(
+        parser,
+        ["partition", "plan", "--table", "events", "--op", operation, "--strategy", "RANGE"],
+    )
+    assert code == partition_cli.EXIT_NO_ACTION
+    assert f"{operation}: satisfied / absent" in output
+    assert "SQL:" not in output
+
+
+@pytest.mark.parametrize(("argv", "operation", "alternative"), _REFUSED_PLANS)
+def test_refused_operation_plans_name_their_alternative(parser, argv, operation, alternative):
+    code, output = _run(parser, ["partition", "plan", "--table", "events", *argv])
+    assert code == partition_cli.EXIT_REFUSED
+    assert f"{operation}: refused / absent" in output
+    assert f"alternatives: {alternative}" in output
+
+
+def test_coalesce_refuses_a_non_hash_strategy(parser):
+    code, output = _run(
+        parser,
+        ["partition", "plan", "--table", "events", "--op", "coalesce", "--strategy", "RANGE"],
+    )
+    assert code == partition_cli.EXIT_REFUSED
+    assert "coalesce: refused / absent" in output
+    assert "alternatives: rebuild" in output
+
+
+def test_split_without_two_targets_is_refused(parser):
+    code, output = _run(
+        parser,
+        [
+            "partition",
+            "plan",
+            "--table",
+            "events",
+            "--op",
+            "split",
+            "--strategy",
+            "RANGE",
+            "--source",
+            "p_2024",
+        ],
+    )
+    assert code == partition_cli.EXIT_REFUSED
+    assert "split: refused / absent" in output
+
+
+def test_retention_refuses_a_text_cutoff(parser):
+    """``--cutoff`` is a plain string, which retention cannot compare as a date."""
+    code, output = _run(
+        parser,
+        [
+            "partition",
+            "plan",
+            "--table",
+            "events",
+            "--op",
+            "retention",
+            "--strategy",
+            "RANGE",
+            "--cutoff",
+            "2024-01-01",
+            "--definition",
+            "p1=2023-01-01",
+        ],
+    )
+    assert code == partition_cli.EXIT_REFUSED
+    assert "retention: refused / absent" in output
+
+
+@pytest.mark.parametrize("operation", _ABSENT_OPERATIONS)
+def test_subpartition_operations_are_structurally_absent(parser, operation):
+    code, output = _run(
+        parser,
+        ["partition", "plan", "--table", "events", "--op", operation, "--strategy", "RANGE"],
     )
     assert code == partition_cli.EXIT_ABSENT
     assert "structurally absent" in output
+
+
+def test_plan_without_strategy_is_a_usage_error(parser):
+    code, output = _run(parser, ["partition", "plan", "--table", "events", "--op", "add"])
+    assert code == partition_cli.EXIT_USAGE
+    assert "no partition strategy" in output
+
+
+# ---------------------------------------------------------------------------
+# JSON output
+# ---------------------------------------------------------------------------
 
 
 def test_json_plan_keeps_the_shared_envelope(parser):
@@ -175,6 +437,84 @@ def test_json_plan_keeps_the_shared_envelope(parser):
     assert payload["sql"][0]["params"] == []
 
 
+def test_json_refusal_keeps_the_shared_envelope(parser):
+    code, output = _run(
+        parser,
+        [
+            "partition",
+            "plan",
+            "--table",
+            "events",
+            "--op",
+            "detach",
+            "--strategy",
+            "RANGE",
+            "--format",
+            "json",
+        ],
+    )
+    assert code == partition_cli.EXIT_REFUSED
+    payload = json.loads(output)
+    assert payload["operation"] == "detach"
+    assert payload["implemented"] is True
+    assert payload["status"] == "refused"
+    assert payload["state"] == "absent"
+    assert payload["sql"] == []
+    assert payload["alternatives"] == ["exchange"]
+
+
+def test_json_structural_absence_is_reported(parser):
+    code, output = _run(
+        parser,
+        [
+            "partition",
+            "plan",
+            "--table",
+            "events",
+            "--op",
+            "sub_add",
+            "--strategy",
+            "RANGE",
+            "--format",
+            "json",
+        ],
+    )
+    assert code == partition_cli.EXIT_ABSENT
+    assert json.loads(output) == {
+        "operation": "sub_add",
+        "table": "events",
+        "implemented": False,
+    }
+
+
+def test_json_no_action_has_no_sql(parser):
+    code, output = _run(
+        parser,
+        [
+            "partition",
+            "plan",
+            "--table",
+            "events",
+            "--op",
+            "drop",
+            "--strategy",
+            "RANGE",
+            "--format",
+            "json",
+        ],
+    )
+    assert code == partition_cli.EXIT_NO_ACTION
+    payload = json.loads(output)
+    assert payload["status"] == "satisfied"
+    assert payload["state"] == "absent"
+    assert payload["sql"] == []
+
+
+# ---------------------------------------------------------------------------
+# apply
+# ---------------------------------------------------------------------------
+
+
 def test_apply_without_yes_executes_nothing(parser, backend):
     args = parser.parse_args(
         [
@@ -196,27 +536,60 @@ def test_apply_without_yes_executes_nothing(parser, backend):
     assert backend.executed == []
 
 
-def test_exchange_target_is_a_table_reference(parser):
-    code, output = _run(
-        parser,
+def test_apply_yes_executes_the_valued_chain(parser, backend, capsys):
+    args = parser.parse_args(
         [
             "partition",
-            "plan",
+            "apply",
             "--table",
             "events",
             "--op",
-            "exchange",
+            "add",
             "--strategy",
             "RANGE",
-            "--name",
-            "p_2024",
-            "--target",
-            "stage_events",
-        ],
+            "--definition",
+            "p_2024=MAXVALUE",
+            "--yes",
+        ]
     )
+    code = oracle_partition.handle(args)
     assert code == partition_cli.EXIT_ACTION
-    assert "EXCHANGE PARTITION" in output
-    assert "STAGE_EVENTS" in output.upper()
+    assert len(backend.executed) == 1
+    sql, params = backend.executed[0]
+    assert "ALTER TABLE" in sql
+    assert "ADD PARTITION" in sql
+    assert params == ()
+    assert "applied: partitions before=[] after=[]" in capsys.readouterr().out
+
+
+def test_apply_yes_does_not_execute_a_refused_operation(parser, backend):
+    args = parser.parse_args(
+        [
+            "partition",
+            "apply",
+            "--table",
+            "events",
+            "--op",
+            "detach",
+            "--strategy",
+            "RANGE",
+            "--yes",
+        ]
+    )
+    with pytest.raises(SystemExit) as exc:
+        oracle_partition.handle(args)
+    assert exc.value.code == partition_cli.EXIT_REFUSED
+    assert backend.executed == []
+
+
+def test_apply_yes_does_not_execute_a_no_action(parser, backend):
+    args = parser.parse_args(
+        ["partition", "apply", "--table", "events", "--op", "drop", "--strategy", "RANGE", "--yes"]
+    )
+    with pytest.raises(SystemExit) as exc:
+        oracle_partition.handle(args)
+    assert exc.value.code == partition_cli.EXIT_NO_ACTION
+    assert backend.executed == []
 
 
 # ---------------------------------------------------------------------------
