@@ -2,9 +2,9 @@
 """Oracle's partition-scheme-change suggestion.
 
 This is the migration-time counterpart of the partition-lifecycle suggestions:
-the frozen point carries the old and new partition declarations (method, keys,
-and -- when declared -- a HASH partition count), and the answer reuses the
-existing node set only where Oracle really can change a scheme in place.
+the frozen request carries the old and new partition declarations (method,
+keys, and -- when declared -- a HASH partition count), and the answer reuses
+the existing node set only where Oracle really can change a scheme in place.
 
 The only such in-place change here is shrinking a HASH-partitioned table by one
 partition: ``ALTER TABLE ... COALESCE PARTITION``. Oracle's clause is count-less
@@ -20,12 +20,12 @@ RU 28 / 23ai (see ``mixins/if_exists.py``), so no rebuild DDL is fabricated.
 from __future__ import annotations
 
 from rhosocial.activerecord.backend.expression.objects import Table
-from rhosocial.activerecord.backend.suggestion import (
-    PartitionSchemeChangeSuggestion,
-    PartitionStrategy,
-)
+from rhosocial.activerecord.backend.suggestion import PartitionStrategy
 from rhosocial.activerecord.backend.suggestion.definitions.change_plan import (
     ChangePointFallback,
+    ChangePointProperty,
+    PartitionSchemeChangeRequest,
+    PartitionSchemeChangeSuggestion,
 )
 
 from ..expression.operators.partition_lifecycle import OracleCoalescePartitionExpression
@@ -33,12 +33,12 @@ from ._change_common import answer, projection_params, refuse
 
 __all__ = ["OraclePartitionSchemeChangeSuggestionMixin"]
 
+#: One immutable default: the request is frozen, so sharing it as a parameter
+#: default is safe and the signature stays free of a call.
+_DEFAULT_PARTITION_SCHEME_CHANGE_REQUEST = PartitionSchemeChangeRequest()
+
 _HASH = PartitionStrategy.HASH
 
-# The point fields this answer reads: the table and the live declarations on
-# both sides. Adding or removing partitioning leaves one of them absent; that
-# absence is reported rather than mistaken for a malformed declaration.
-_REQUESTED = ("table_name", "old_partition_declaration", "new_partition_declaration")
 # The refusal names the change-point mechanism kind; what "rebuild" means here
 # is spelled out in each reason ("... a table rebuild"), so no prose is lost.
 # This point is one of the four change points, so it names the change-point
@@ -76,48 +76,79 @@ class OraclePartitionSchemeChangeSuggestionMixin:
     """Reuse COALESCE for a one-partition HASH shrink; decline all other changes."""
 
     def suggest_partition_scheme_change(
-        self, point: PartitionSchemeChangeSuggestion
+        self,
+        request: PartitionSchemeChangeRequest = _DEFAULT_PARTITION_SCHEME_CHANGE_REQUEST,
     ) -> PartitionSchemeChangeSuggestion:
         """Answer with a real COALESCE chain only for a one-step HASH shrink.
 
-        Both projections are decoded from the frozen point. Equal (or both
-        absent) schemes need no action (``None``). A HASH table whose partition
-        count drops by exactly one is expressed with the existing
+        Both projections are decoded from the frozen request. Equal (or both
+        absent) schemes need no action. A HASH table whose partition count
+        drops by exactly one is expressed with the existing
         ``OracleCoalescePartitionExpression`` through
         ``suggest_partition_table_alter``. Everything else is a rebuild, which
-        this backend declines explicitly (``False``) rather than fake.
+        this backend declines explicitly rather than fakes.
         """
-        old_raw = point.old_partition
-        new_raw = point.new_partition
+        old_raw = request.old_partition
+        new_raw = request.new_partition
         if old_raw is None and new_raw is None:
-            return answer(point, None, requested=_REQUESTED)
+            return answer(
+                request,
+                (),
+                PartitionSchemeChangeSuggestion,
+                reasons={
+                    ChangePointProperty.OLD_PARTITION: "no partition scheme is declared",
+                    ChangePointProperty.NEW_PARTITION: "no partition scheme is declared",
+                },
+            )
         if old_raw == new_raw:
-            return answer(point, None, requested=_REQUESTED)
+            return answer(
+                request,
+                (),
+                PartitionSchemeChangeSuggestion,
+                reasons={
+                    ChangePointProperty.OLD_PARTITION: "the scheme is unchanged",
+                    ChangePointProperty.NEW_PARTITION: "the scheme is unchanged",
+                },
+            )
 
         old = projection_params(old_raw)
         new = projection_params(new_raw)
         if old is None or new is None:
             # Adding or removing partitioning entirely requires a table rebuild.
             if old_raw is None:
-                honoured = ("table_name", "new_partition_declaration")
-                reasons = {"old_partition_declaration": _REASON_ADD}
+                honoured = (
+                    ChangePointProperty.TABLE_NAME,
+                    ChangePointProperty.NEW_PARTITION_DECLARATION,
+                )
+                reasons = {
+                    ChangePointProperty.OLD_PARTITION: _REASON_ADD,
+                    ChangePointProperty.OLD_PARTITION_DECLARATION: _REASON_ADD,
+                }
                 reason = _REASON_ADD
             elif new_raw is None:
-                honoured = ("table_name", "old_partition_declaration")
-                reasons = {"new_partition_declaration": _REASON_REMOVE}
+                honoured = (
+                    ChangePointProperty.TABLE_NAME,
+                    ChangePointProperty.OLD_PARTITION_DECLARATION,
+                )
+                reasons = {
+                    ChangePointProperty.NEW_PARTITION: _REASON_REMOVE,
+                    ChangePointProperty.NEW_PARTITION_DECLARATION: _REASON_REMOVE,
+                }
                 reason = _REASON_REMOVE
             else:
-                honoured = ("table_name",)
+                honoured = (ChangePointProperty.TABLE_NAME,)
                 reason = "the frozen partition projection could not be decoded"
                 reasons = {
-                    "old_partition_declaration": reason,
-                    "new_partition_declaration": reason,
+                    ChangePointProperty.OLD_PARTITION: reason,
+                    ChangePointProperty.NEW_PARTITION: reason,
+                    ChangePointProperty.OLD_PARTITION_DECLARATION: reason,
+                    ChangePointProperty.NEW_PARTITION_DECLARATION: reason,
                 }
             return refuse(
-                point,
+                request,
                 reason,
                 alternatives=_ALTERNATIVES,
-                requested=_REQUESTED,
+                answer_cls=PartitionSchemeChangeSuggestion,
                 honoured=honoured,
                 reasons=reasons,
             )
@@ -127,10 +158,10 @@ class OraclePartitionSchemeChangeSuggestionMixin:
         if old_method != new_method:
             # Changing the partitioning method is a rebuild, not an in-place DDL.
             return refuse(
-                point,
+                request,
                 _REASON_METHOD,
                 alternatives=_ALTERNATIVES,
-                requested=_REQUESTED,
+                answer_cls=PartitionSchemeChangeSuggestion,
             )
 
         if old_method == _HASH:
@@ -146,41 +177,46 @@ class OraclePartitionSchemeChangeSuggestionMixin:
                 # COALESCE PARTITION is count-less and HASH-only: one statement
                 # removes one partition, and the coalesce suggestion is the one
                 # place that owns its capability gate.
-                if not (isinstance(point.table_name, str) and point.table_name.strip()):
+                if not (isinstance(request.table_name, str) and request.table_name.strip()):
+                    reason = "COALESCE PARTITION requires a table name"
                     return refuse(
-                        point,
-                        "COALESCE PARTITION requires a table name",
+                        request,
+                        reason,
                         alternatives=_ALTERNATIVES,
-                        requested=_REQUESTED,
+                        answer_cls=PartitionSchemeChangeSuggestion,
                         honoured=(),
-                        reasons={"table_name": "COALESCE PARTITION requires a table name"},
+                        reasons={ChangePointProperty.TABLE_NAME: reason},
                     )
                 if not self.supports_coalesce_partition():
                     return refuse(
-                        point,
+                        request,
                         "this Oracle version does not support COALESCE PARTITION",
                         alternatives=_ALTERNATIVES,
-                        requested=_REQUESTED,
+                        answer_cls=PartitionSchemeChangeSuggestion,
                     )
                 return answer(
-                    point,
-                    (OracleCoalescePartitionExpression(self, Table(self, point.table_name)),),
-                    requested=_REQUESTED,
+                    request,
+                    (
+                        OracleCoalescePartitionExpression(
+                            self, Table(self, request.table_name)
+                        ),
+                    ),
+                    PartitionSchemeChangeSuggestion,
                 )
             # Any other HASH count change (grow, or shrink by more than one)
             # cannot be a single count-less coalesce.
             return refuse(
-                point,
+                request,
                 _REASON_HASH,
                 alternatives=_ALTERNATIVES,
-                requested=_REQUESTED,
+                answer_cls=PartitionSchemeChangeSuggestion,
             )
 
         # RANGE / LIST / INTERVAL / REFERENCE cannot change their scheme in
         # place; the honest answer is the explicit "no mechanism" state.
         return refuse(
-            point,
+            request,
             _REASON_OTHER,
             alternatives=_ALTERNATIVES,
-            requested=_REQUESTED,
+            answer_cls=PartitionSchemeChangeSuggestion,
         )

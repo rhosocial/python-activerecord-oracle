@@ -21,6 +21,8 @@ from rhosocial.activerecord.backend.expression.statements import (
 )
 from rhosocial.activerecord.backend.suggestion.definitions.change_plan import (
     ChangePointFallback,
+    ChangePointProperty,
+    TableIndexChangeRequest,
     TableIndexChangeSuggestion,
 )
 
@@ -28,10 +30,10 @@ from ._change_common import answer, projection_name, projection_params, refuse
 
 __all__ = ["OracleTableIndexChangeSuggestionMixin"]
 
-# The point fields this answer reads: the table and the live declarations on
-# both sides. Index answers still decode the frozen projections, so a live
-# declaration that cannot be decoded is reported instead of guessed.
-_REQUESTED = ("table_name", "old_index_declarations", "new_index_declarations")
+#: One immutable default: the request is frozen, so sharing it as a parameter
+#: default is safe and the signature stays free of a call.
+_DEFAULT_TABLE_INDEX_CHANGE_REQUEST = TableIndexChangeRequest()
+
 # The mechanism kinds a refusal can point at (rule S16): a missing named fact
 # is supplied by the caller, and a clause this node set cannot spell is taken
 # as its own statement. Each reason carries the words that say which one it is.
@@ -69,37 +71,41 @@ class OracleTableIndexChangeSuggestionMixin:
     """Suggest standalone CREATE/DROP INDEX chains where Oracle can spell them."""
 
     def suggest_table_index_change(
-        self, point: TableIndexChangeSuggestion
+        self,
+        request: TableIndexChangeRequest = _DEFAULT_TABLE_INDEX_CHANGE_REQUEST,
     ) -> TableIndexChangeSuggestion:
-        """Answer with CREATE/DROP INDEX statements, or ``False`` when dishonest.
+        """Answer with CREATE/DROP INDEX statements, or a refusal when dishonest.
 
         Drops precede creates so a same-name redefine becomes a drop followed
         by a create, one statement per action. A projection whose options the
         Oracle grammar or version gate cannot express is declined rather than
         handed to a formatter that would raise ``UnsupportedFeatureError``.
         """
-        old = tuple(point.old_indexes)
-        new = tuple(point.new_indexes)
+        old = tuple(request.old_indexes)
+        new = tuple(request.new_indexes)
         added = [item for item in new if item not in old]
         removed = [item for item in old if item not in new]
         if not added and not removed:
-            return answer(point, None, requested=_REQUESTED)
-        table_name = point.table_name
+            return answer(request, (), TableIndexChangeSuggestion)
+        table_name = request.table_name
         if not isinstance(table_name, str) or not table_name.strip():
             return refuse(
-                point,
+                request,
                 _REASON_NO_TABLE,
                 alternatives=_SUPPLY_FIELD,
-                requested=_REQUESTED,
-                honoured=("old_index_declarations", "new_index_declarations"),
-                reasons={"table_name": _REASON_NO_TABLE},
+                answer_cls=TableIndexChangeSuggestion,
+                honoured=(
+                    ChangePointProperty.OLD_INDEXES,
+                    ChangePointProperty.NEW_INDEXES,
+                ),
+                reasons={ChangePointProperty.TABLE_NAME: _REASON_NO_TABLE},
             )
         if not self.supports_create_index() or not self.supports_drop_index():
             return refuse(
-                point,
+                request,
                 _REASON_NO_STATEMENTS,
                 alternatives=_MANUAL_DDL,
-                requested=_REQUESTED,
+                answer_cls=TableIndexChangeSuggestion,
             )
         table = Table(self, table_name)
         operations = []
@@ -108,12 +114,15 @@ class OracleTableIndexChangeSuggestionMixin:
             name = projection_name(params)
             if name is None:
                 return refuse(
-                    point,
+                    request,
                     _REASON_NO_NAME,
                     alternatives=_SUPPLY_FIELD,
-                    requested=_REQUESTED,
-                    honoured=("table_name", "new_index_declarations"),
-                    reasons={"old_index_declarations": _REASON_NO_NAME},
+                    answer_cls=TableIndexChangeSuggestion,
+                    honoured=(
+                        ChangePointProperty.TABLE_NAME,
+                        ChangePointProperty.NEW_INDEXES,
+                    ),
+                    reasons={ChangePointProperty.OLD_INDEXES: _REASON_NO_NAME},
                 )
             if_exists = bool(params.get("if_exists"))
             if if_exists and not self.supports_index_if_exists():
@@ -121,21 +130,27 @@ class OracleTableIndexChangeSuggestionMixin:
                 # gate (see mixins/if_exists.py); below it the clause is
                 # ORA-00922, so decline rather than emit it.
                 return refuse(
-                    point,
+                    request,
                     _REASON_IF_EXISTS,
                     alternatives=_MANUAL_DDL,
-                    requested=_REQUESTED,
-                    honoured=("table_name", "new_index_declarations"),
-                    reasons={"old_index_declarations": _REASON_IF_EXISTS},
+                    answer_cls=TableIndexChangeSuggestion,
+                    honoured=(
+                        ChangePointProperty.TABLE_NAME,
+                        ChangePointProperty.NEW_INDEXES,
+                    ),
+                    reasons={ChangePointProperty.OLD_INDEXES: _REASON_IF_EXISTS},
                 )
             if params.get("concurrent") and not self.supports_concurrent_index():
                 return refuse(
-                    point,
+                    request,
                     _REASON_CONCURRENT,
                     alternatives=_MANUAL_DDL,
-                    requested=_REQUESTED,
-                    honoured=("table_name", "new_index_declarations"),
-                    reasons={"old_index_declarations": _REASON_CONCURRENT},
+                    answer_cls=TableIndexChangeSuggestion,
+                    honoured=(
+                        ChangePointProperty.TABLE_NAME,
+                        ChangePointProperty.NEW_INDEXES,
+                    ),
+                    reasons={ChangePointProperty.OLD_INDEXES: _REASON_CONCURRENT},
                 )
             operations.append(
                 DropIndexStatement(self, Index(self, name), table=table, if_exists=if_exists)
@@ -145,12 +160,15 @@ class OracleTableIndexChangeSuggestionMixin:
             name = projection_name(params)
             if name is None:
                 return refuse(
-                    point,
+                    request,
                     _REASON_NO_NAME,
                     alternatives=_SUPPLY_FIELD,
-                    requested=_REQUESTED,
-                    honoured=("table_name", "old_index_declarations"),
-                    reasons={"new_index_declarations": _REASON_NO_NAME},
+                    answer_cls=TableIndexChangeSuggestion,
+                    honoured=(
+                        ChangePointProperty.TABLE_NAME,
+                        ChangePointProperty.OLD_INDEXES,
+                    ),
+                    reasons={ChangePointProperty.NEW_INDEXES: _REASON_NO_NAME},
                 )
             columns = params.get("columns")
             if (
@@ -159,82 +177,106 @@ class OracleTableIndexChangeSuggestionMixin:
                 or not all(isinstance(column, str) and column.strip() for column in columns)
             ):
                 # Functional/expression columns freeze to param/repr tuples and
-                # cannot be reconstructed from the point.
+                # cannot be reconstructed from the request.
                 return refuse(
-                    point,
+                    request,
                     _REASON_COLUMNS,
                     alternatives=_MANUAL_DDL,
-                    requested=_REQUESTED,
-                    honoured=("table_name", "old_index_declarations"),
-                    reasons={"new_index_declarations": _REASON_COLUMNS},
+                    answer_cls=TableIndexChangeSuggestion,
+                    honoured=(
+                        ChangePointProperty.TABLE_NAME,
+                        ChangePointProperty.OLD_INDEXES,
+                    ),
+                    reasons={ChangePointProperty.NEW_INDEXES: _REASON_COLUMNS},
                 )
             # Oracle's CREATE INDEX grammar has no ``USING <type>``, ``INCLUDE``,
             # partial ``WHERE`` or ``TABLESPACE``-per-index clause in this node
             # set; the generic formatter refuses each through its probe.
             if params.get("type") and not self.supports_index_type():
                 return refuse(
-                    point,
+                    request,
                     _REASON_OPTIONS,
                     alternatives=_MANUAL_DDL,
-                    requested=_REQUESTED,
-                    honoured=("table_name", "old_index_declarations"),
-                    reasons={"new_index_declarations": _REASON_OPTIONS},
+                    answer_cls=TableIndexChangeSuggestion,
+                    honoured=(
+                        ChangePointProperty.TABLE_NAME,
+                        ChangePointProperty.OLD_INDEXES,
+                    ),
+                    reasons={ChangePointProperty.NEW_INDEXES: _REASON_OPTIONS},
                 )
             if params.get("include_columns") and not self.supports_index_include():
                 return refuse(
-                    point,
+                    request,
                     _REASON_OPTIONS,
                     alternatives=_MANUAL_DDL,
-                    requested=_REQUESTED,
-                    honoured=("table_name", "old_index_declarations"),
-                    reasons={"new_index_declarations": _REASON_OPTIONS},
+                    answer_cls=TableIndexChangeSuggestion,
+                    honoured=(
+                        ChangePointProperty.TABLE_NAME,
+                        ChangePointProperty.OLD_INDEXES,
+                    ),
+                    reasons={ChangePointProperty.NEW_INDEXES: _REASON_OPTIONS},
                 )
             if params.get("partial_condition") and not self.supports_partial_index():
                 return refuse(
-                    point,
+                    request,
                     _REASON_OPTIONS,
                     alternatives=_MANUAL_DDL,
-                    requested=_REQUESTED,
-                    honoured=("table_name", "old_index_declarations"),
-                    reasons={"new_index_declarations": _REASON_OPTIONS},
+                    answer_cls=TableIndexChangeSuggestion,
+                    honoured=(
+                        ChangePointProperty.TABLE_NAME,
+                        ChangePointProperty.OLD_INDEXES,
+                    ),
+                    reasons={ChangePointProperty.NEW_INDEXES: _REASON_OPTIONS},
                 )
             if params.get("tablespace") and not self.supports_index_tablespace():
                 return refuse(
-                    point,
+                    request,
                     _REASON_OPTIONS,
                     alternatives=_MANUAL_DDL,
-                    requested=_REQUESTED,
-                    honoured=("table_name", "old_index_declarations"),
-                    reasons={"new_index_declarations": _REASON_OPTIONS},
+                    answer_cls=TableIndexChangeSuggestion,
+                    honoured=(
+                        ChangePointProperty.TABLE_NAME,
+                        ChangePointProperty.OLD_INDEXES,
+                    ),
+                    reasons={ChangePointProperty.NEW_INDEXES: _REASON_OPTIONS},
                 )
             if params.get("concurrent") and not self.supports_concurrent_index():
                 return refuse(
-                    point,
+                    request,
                     _REASON_CONCURRENT,
                     alternatives=_MANUAL_DDL,
-                    requested=_REQUESTED,
-                    honoured=("table_name", "old_index_declarations"),
-                    reasons={"new_index_declarations": _REASON_CONCURRENT},
+                    answer_cls=TableIndexChangeSuggestion,
+                    honoured=(
+                        ChangePointProperty.TABLE_NAME,
+                        ChangePointProperty.OLD_INDEXES,
+                    ),
+                    reasons={ChangePointProperty.NEW_INDEXES: _REASON_CONCURRENT},
                 )
             unique = bool(params.get("unique"))
             if unique and not self.supports_unique_index():
                 return refuse(
-                    point,
+                    request,
                     _REASON_UNIQUE,
                     alternatives=_MANUAL_DDL,
-                    requested=_REQUESTED,
-                    honoured=("table_name", "old_index_declarations"),
-                    reasons={"new_index_declarations": _REASON_UNIQUE},
+                    answer_cls=TableIndexChangeSuggestion,
+                    honoured=(
+                        ChangePointProperty.TABLE_NAME,
+                        ChangePointProperty.OLD_INDEXES,
+                    ),
+                    reasons={ChangePointProperty.NEW_INDEXES: _REASON_UNIQUE},
                 )
             if_not_exists = bool(params.get("if_not_exists"))
             if if_not_exists and not self.supports_index_if_not_exists():
                 return refuse(
-                    point,
+                    request,
                     _REASON_IF_NOT_EXISTS,
                     alternatives=_MANUAL_DDL,
-                    requested=_REQUESTED,
-                    honoured=("table_name", "old_index_declarations"),
-                    reasons={"new_index_declarations": _REASON_IF_NOT_EXISTS},
+                    answer_cls=TableIndexChangeSuggestion,
+                    honoured=(
+                        ChangePointProperty.TABLE_NAME,
+                        ChangePointProperty.OLD_INDEXES,
+                    ),
+                    reasons={ChangePointProperty.NEW_INDEXES: _REASON_IF_NOT_EXISTS},
                 )
             operations.append(
                 CreateIndexStatement(
@@ -246,4 +288,4 @@ class OracleTableIndexChangeSuggestionMixin:
                     if_not_exists=if_not_exists,
                 )
             )
-        return answer(point, tuple(operations), requested=_REQUESTED)
+        return answer(request, tuple(operations), TableIndexChangeSuggestion)

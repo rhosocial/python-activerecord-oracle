@@ -40,17 +40,8 @@ def registry() -> object:
 
 
 SUGGESTION_BASELINE = {
-    "SUG-01": frozenset(
-        {
-            "create_table_layout_suggestion.py::state=actions",
-            "function_suggestion.py::state=actions",
-        }
-    ),
-    "SUG-08": frozenset(
-        {
-            "suggestion/column_type_suggestion.py::suggest_column_type->None",
-        }
-    ),
+    "SUG-01": frozenset(),
+    "SUG-08": frozenset(),
 }
 
 

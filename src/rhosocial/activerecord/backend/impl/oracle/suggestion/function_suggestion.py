@@ -9,17 +9,33 @@ import time.
 
 from __future__ import annotations
 
-from rhosocial.activerecord.backend.suggestion.definitions import (
+from rhosocial.activerecord.backend.suggestion.definitions.functions import (
+    FunctionEntry,
+    FunctionRequest,
     FunctionSuggestion,
+    function_answer,
+)
+from rhosocial.activerecord.backend.suggestion.definitions.state import (
+    SuggestionAnswerStatus,
+    SuggestionValueState,
+)
+from rhosocial.activerecord.backend.suggestion.definitions.type_suggestion import (
+    type_property_reports,
 )
 
 __all__ = ["OracleFunctionSuggestionMixin"]
+
+#: One immutable default: the request is frozen, so sharing it as a parameter
+#: default is safe and the signature stays free of a call.
+_DEFAULT_FUNCTION_REQUEST = FunctionRequest()
 
 
 class OracleFunctionSuggestionMixin:
     """Oracle's answer to "which SQL functions does this dialect render"."""
 
-    def suggest_functions(self) -> FunctionSuggestion:
+    def suggest_functions(
+        self, request: FunctionRequest = _DEFAULT_FUNCTION_REQUEST
+    ) -> FunctionSuggestion:
         """Return the SQL function catalogue this dialect renders."""
         from rhosocial.activerecord.backend.impl.oracle.function_versions import (
             ORACLE_FUNCTION_VERSIONS,
@@ -55,4 +71,19 @@ class OracleFunctionSuggestionMixin:
                 available = known_version is not None and min_ver <= known_version <= max_ver
             if available:
                 supported.add(func_name)
-        return FunctionSuggestion(frozenset(supported), state="actions")
+
+        entries = {}
+        for name in request.functions:
+            if name in supported:
+                entries[name] = FunctionEntry(
+                    SuggestionAnswerStatus.SATISFIED,
+                    SuggestionValueState.VALUED,
+                )
+            else:
+                entries[name] = FunctionEntry(
+                    SuggestionAnswerStatus.SATISFIED,
+                    SuggestionValueState.ABSENT,
+                    reason="not available at this Oracle version",
+                )
+        reports = type_property_reports(request.requested, request.requested)
+        return function_answer(supported, entries, request, reports)

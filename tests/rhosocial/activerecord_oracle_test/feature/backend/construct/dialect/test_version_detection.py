@@ -826,13 +826,8 @@ FLIPPED_RENDERINGS: List[Tuple[str, str, str, str]] = [
     ),
 ]
 
-#: ``suggest_column_type`` for the Python types that had a version-gated answer.
-FLIPPED_SUGGESTIONS = [
-    (dict, "TextType", "JsonType"),
-    (list, "TextType", "JsonType"),
-]
-
-#: Function-table entries the fallback silenced, and what the servers do.
+#: The version-gated function-table entries the fallback silenced, and what
+#: the servers do.
 FLIPPED_FUNCTIONS: Dict[str, Tuple[Any, str]] = {
     "json_transform": (
         True,
@@ -1008,17 +1003,6 @@ class TestBlastRadiusIsPinned:
             raise AssertionError(f"no renderer for {label!r}")
 
         return attempt(before_version), attempt(after_version)
-
-    @pytest.mark.parametrize("python_type,before,after", FLIPPED_SUGGESTIONS)
-    def test_each_flipping_suggestion_is_exactly_as_recorded(
-        self, python_type, before, after
-    ):
-        """``dict``/``list`` were suggested as CLOB and are now JSON - the
-        correct column for a 21c-and-later server, measured on both."""
-        d19 = self._dialect((19, 0, 0))
-        d23 = self._dialect((23, 0, 0))
-        assert type(d19.suggest_column_type(python_type)).__name__ == before
-        assert type(d23.suggest_column_type(python_type)).__name__ == after
 
     def test_nothing_above_19_is_silenced_any_more(self):
         """The defect in one assertion: with detection working, the dialect on

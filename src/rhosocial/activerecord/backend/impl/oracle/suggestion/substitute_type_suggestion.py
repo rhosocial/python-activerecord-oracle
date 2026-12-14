@@ -14,19 +14,31 @@ from rhosocial.activerecord.backend.expression.types import (
     CustomType,
     VarCharType,
 )
-from rhosocial.activerecord.backend.suggestion.definitions import (
+from rhosocial.activerecord.backend.suggestion.definitions.data_types import (
+    SubstituteTypeEntry,
+    SubstituteTypeRequest,
     SubstituteTypeSuggestion,
+    substitute_type_answer,
+)
+from rhosocial.activerecord.backend.suggestion.definitions.type_suggestion import (
+    type_property_reports,
 )
 
 from ..expression.types import OracleRawType
 
 __all__ = ["OracleSubstituteTypeSuggestionMixin"]
 
+#: One immutable default: the request is frozen, so sharing it as a parameter
+#: default is safe and the signature stays free of a call.
+_DEFAULT_SUBSTITUTE_TYPE_REQUEST = SubstituteTypeRequest()
+
 
 class OracleSubstituteTypeSuggestionMixin:
     """Oracle's concept-name -> class substitutions."""
 
-    def suggest_substitute_types(self) -> SubstituteTypeSuggestion:
+    def suggest_substitute_types(
+        self, request: SubstituteTypeRequest = _DEFAULT_SUBSTITUTE_TYPE_REQUEST
+    ) -> SubstituteTypeSuggestion:
         """Core concepts Oracle stores some other way.
 
         Oracle renders most core concepts natively — ``NUMBER`` for the
@@ -143,17 +155,21 @@ class OracleSubstituteTypeSuggestionMixin:
             So a UUID is 16 bytes in ``RAW(16)``, and that is what this
             substitute produces **with no arguments at all**, because
             :attr:`OracleRawType.DEFAULT_LENGTH` is 16 — the same 16 bytes
-            ``suggest_column_type(uuid.UUID)`` returns and the same bytes
+            ``suggest_data_types()`` returns for ``uuid.UUID`` and the same bytes
             ``OracleUUIDAdapter`` reads and writes. An earlier revision of
             this docstring said Oracle "added a native ``UUID`` data type only
             in 23ai"; that was false, and false in the way that matters,
             because it would have had somebody writing ``UUID`` DDL against a
             server that has no such type.
         """
-        return SubstituteTypeSuggestion(mapping={
-            "array": CustomType,
-            "binary": OracleRawType,
-            "varbinary": BlobType,
-            "enum": VarCharType,
-            "uuid": OracleRawType,
-        })
+        return substitute_type_answer(
+            {
+                "array": SubstituteTypeEntry.for_concept("array", CustomType),
+                "binary": SubstituteTypeEntry.for_concept("binary", OracleRawType),
+                "varbinary": SubstituteTypeEntry.for_concept("varbinary", BlobType),
+                "enum": SubstituteTypeEntry.for_concept("enum", VarCharType),
+                "uuid": SubstituteTypeEntry.for_concept("uuid", OracleRawType),
+            },
+            request,
+            type_property_reports(request.requested, request.requested),
+        )

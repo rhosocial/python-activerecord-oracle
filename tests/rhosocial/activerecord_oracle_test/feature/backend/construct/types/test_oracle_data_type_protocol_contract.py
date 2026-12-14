@@ -95,7 +95,7 @@ def test_every_core_concept_is_declared(version):
     """D9: rendered or substituted -- silence is not an answer."""
     dialect = _dialect(version)
     supported = set(_supported_data_types(dialect))
-    substitutes = dialect.suggest_substitute_types().mapping
+    substitutes = {key: entry.value for key, entry in dialect.suggest_substitute_types().mapping.items()}
     undeclared = [
         name for name in _core_concepts() if name not in supported and name not in substitutes
     ]
@@ -107,7 +107,7 @@ def test_substitutes_are_disjoint_and_renderable(version):
     """A substitute must be a DataType class this dialect really writes."""
     dialect = _dialect(version)
     supported = set(_supported_data_types(dialect))
-    substitutes = dialect.suggest_substitute_types().mapping
+    substitutes = {key: entry.value for key, entry in dialect.suggest_substitute_types().mapping.items()}
     assert not supported & set(substitutes)
 
     for key, klass in substitutes.items():

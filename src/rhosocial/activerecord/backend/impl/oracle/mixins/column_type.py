@@ -2,7 +2,7 @@
 """Oracle's answer to "which column class does this Python type mean here".
 
 The column half of the suggestion protocol, and deliberately separate from
-:meth:`OracleTypeSuggestionMixin.suggest_column_type` next door. That one is the
+the DDL data-type suggestion next door. That one is the
 DataType side -- *how Oracle stores it* (``VARCHAR2(255)``, ``RAW(16)``) -- while
 this is the column-type side: *what the value can do*. Oracle keeps them apart
 because the two are separate decisions and neither implies the other, and the

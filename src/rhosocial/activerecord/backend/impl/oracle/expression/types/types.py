@@ -232,7 +232,7 @@ class OracleRawType(VarBinaryType):
         length: Maximum number of bytes. **Defaults to 16** — Oracle's own
             ``UUID()`` width, and the width this backend uses for every UUID
             it stores (``OracleUUIDAdapter``'s bytes path,
-            ``suggest_column_type(uuid.UUID)``). The default is that width and
+            ``suggest_data_types()``'s ``uuid.UUID`` entry). The default is that width and
             not the alternative reading of "unspecified", Oracle's 2000-byte
             ``MAX_STRING_SIZE = STANDARD`` ceiling: a substitute that renders
             a 2 KB column for a 128-bit identifier is a column that does not

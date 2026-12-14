@@ -27,17 +27,30 @@ from rhosocial.activerecord.backend.adapters.vector import Vector
 from rhosocial.activerecord.backend.base.type_adaption import (
     merge_adapter_suggestions,
 )
-from rhosocial.activerecord.backend.suggestion.definitions import (
+from rhosocial.activerecord.backend.suggestion.definitions.data_adapters import (
+    DataAdapterEntry,
+    DataAdapterRequest,
     DataAdapterSuggestion,
+    data_adapter_answer,
+)
+from rhosocial.activerecord.backend.suggestion.definitions.type_suggestion import (
+    TypeFallback,
+    type_property_reports,
 )
 
 __all__ = ["OracleDataAdapterSuggestionMixin"]
+
+#: One immutable default: the request is frozen, so sharing it as a parameter
+#: default is safe and the signature stays free of a call.
+_DEFAULT_DATA_ADAPTER_REQUEST = DataAdapterRequest()
 
 
 class OracleDataAdapterSuggestionMixin:
     """Oracle's data-adapter suggestion: defaults plus its own carryings."""
 
-    def suggest_data_adapters(self) -> DataAdapterSuggestion:
+    def suggest_data_adapters(
+        self, request: DataAdapterRequest = _DEFAULT_DATA_ADAPTER_REQUEST
+    ) -> DataAdapterSuggestion:
         """Provides default type adapter suggestions for Oracle.
 
         The framework defaults (``PORTABLE_TYPE_MAPPINGS``) are the base;
@@ -51,50 +64,59 @@ class OracleDataAdapterSuggestionMixin:
         from ..mixins.backend_mixin import _OracleAdapterTable
 
         if self._default_suggestions_cache is not None:
-            return DataAdapterSuggestion(
-                table=self._default_suggestions_cache.fresh_copy()
-            )
+            table = self._default_suggestions_cache.fresh_copy()
+        else:
+            type_mappings = [
+                (bool, int),
+                (datetime, str),
+                (date, str),
+                (time, str),
+                (Decimal, float),
+                (dict, str),
+                (list, str),
+                # Generic UUID columns are the conventional hyphenated text; RAW(16)
+                # storage is selected per column with ``storage_format='bytes'``,
+                # not as a default for every UUID field.
+                (UUID, str),
+                # ``str`` is a native type, but Oracle stores ``''`` as NULL, so a
+                # non-Optional ``str`` field reads back ``None`` without its
+                # correction adapter. It stays reachable through ``.get(str)``
+                # while remaining out of the table's enumeration (see
+                # ``_OracleAdapterTable``).
+                (str, str),
+                # Neutral families: Oracle carries them as text (the native
+                # SDO_GEOMETRY / VECTOR / RAW forms are backend-specific topics).
+                (Geometry, str),
+                (Vector, str),
+                (BitString, str),
+                (Range, str),
+                (Multirange, str),
+                (MacAddress, str),
+                (IPAddress, str),
+            ]
 
-        type_mappings = [
-            (bool, int),
-            (datetime, str),
-            (date, str),
-            (time, str),
-            (Decimal, float),
-            (dict, str),
-            (list, str),
-            # Generic UUID columns are the conventional hyphenated text; RAW(16)
-            # storage is selected per column with ``storage_format='bytes'``,
-            # not as a default for every UUID field.
-            (UUID, str),
-            # ``str`` is a native type, but Oracle stores ``''`` as NULL, so a
-            # non-Optional ``str`` field reads back ``None`` without its
-            # correction adapter. It stays reachable through ``.get(str)``
-            # while remaining out of the table's enumeration (see
-            # ``_OracleAdapterTable``).
-            (str, str),
-            # Neutral families: Oracle carries them as text (the native
-            # SDO_GEOMETRY / VECTOR / RAW forms are backend-specific topics).
-            (Geometry, str),
-            (Vector, str),
-            (BitString, str),
-            (Range, str),
-            (Multirange, str),
-            (MacAddress, str),
-            (IPAddress, str),
-        ]
+            overrides = list(PORTABLE_TYPE_MAPPINGS) + type_mappings
+            suggestions = merge_adapter_suggestions({}, overrides, self.adapter_registry)
+            for py_type, db_type in type_mappings:
+                if py_type not in suggestions:
+                    self.log(
+                        logging.DEBUG,
+                        f"No adapter found for ({py_type.__name__}, {db_type.__name__}). "
+                        "Suggestion will not be provided for this type.",
+                    )
 
-        overrides = list(PORTABLE_TYPE_MAPPINGS) + type_mappings
-        suggestions = merge_adapter_suggestions({}, overrides, self.adapter_registry)
-        for py_type, db_type in type_mappings:
-            if py_type not in suggestions:
-                self.log(
-                    logging.DEBUG,
-                    f"No adapter found for ({py_type.__name__}, {db_type.__name__}). "
-                    "Suggestion will not be provided for this type.",
+            self._default_suggestions_cache = _OracleAdapterTable(suggestions)
+            table = self._default_suggestions_cache.fresh_copy()
+
+        entries = {}
+        for python_type, pair in table.items():
+            if pair is None or pair[0] is None:
+                entries[python_type] = DataAdapterEntry.refused(
+                    (TypeFallback.SUPPLY_DECLARATION, TypeFallback.NATIVE_PASSTHROUGH),
+                    "no adapter is registered for this type; declare one with "
+                    "UseAdapter or let the driver bind it natively",
                 )
-
-        self._default_suggestions_cache = _OracleAdapterTable(suggestions)
-        return DataAdapterSuggestion(
-            table=self._default_suggestions_cache.fresh_copy()
-        )
+            else:
+                entries[python_type] = DataAdapterEntry.valued(*pair)
+        reports = type_property_reports(request.requested, request.requested)
+        return data_adapter_answer(entries, request, DataAdapterSuggestion, reports)

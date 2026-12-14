@@ -9,12 +9,13 @@ statement).
 
 An added constraint needs its whole declaration. Core's ``_freeze`` drops the
 branch class (UNIQUE / PRIMARY KEY / CHECK / FOREIGN KEY), which is why a
-frozen-only point is declined. The enriched point also carries the model's live
-``TableConstraint`` declaration, whose ``branch`` keeps that class; when the
-declaration names a kind Oracle can spell (and no trait the backend refuses),
-the answer is a real ``AddTableConstraintAction`` chain instead of ``False``.
-Kinds Oracle has no spelling for -- ``EXCLUDE`` above all -- and declarations
-carrying a clause the probes reject stay declined rather than guessed.
+frozen-only request is declined. The enriched request also carries the model's
+live ``TableConstraint`` declaration, whose ``branch`` keeps that class; when
+the declaration names a kind Oracle can spell (and no trait the backend
+refuses), the answer is a real ``AddTableConstraintAction`` chain instead of a
+refusal. Kinds Oracle has no spelling for -- ``EXCLUDE`` above all -- and
+declarations carrying a clause the probes reject stay declined rather than
+guessed.
 """
 
 from __future__ import annotations
@@ -34,14 +35,23 @@ from rhosocial.activerecord.backend.expression.statements import (
     TablePrimaryKeyConstraint,
     TableUniqueConstraint,
 )
-from rhosocial.activerecord.backend.suggestion import TableConstraintChangeSuggestion
 from rhosocial.activerecord.backend.suggestion.definitions.change_plan import (
     ChangePointFallback,
+    ChangePointProperty,
+    TableConstraintChangeRequest,
+    TableConstraintChangeSuggestion,
+)
+from rhosocial.activerecord.backend.suggestion.definitions.state import (
+    SuggestionAnswerStatus,
 )
 
 from ._change_common import answer, projection_name, projection_params, refuse
 
 __all__ = ["OracleTableConstraintChangeSuggestionMixin"]
+
+#: One immutable default: the request is frozen, so sharing it as a parameter
+#: default is safe and the signature stays free of a call.
+_DEFAULT_TABLE_CONSTRAINT_CHANGE_REQUEST = TableConstraintChangeRequest()
 
 
 @runtime_checkable
@@ -50,10 +60,6 @@ class _ColumnsHolder(Protocol):
 
     columns: Any
 
-# The point fields this answer reads: the table and the live declarations on
-# both sides. A frozen-only point leaves the latter empty, which is itself a
-# reported limitation rather than an invented constraint.
-_REQUESTED = ("table_name", "old_constraint_declarations", "new_constraint_declarations")
 # The mechanism kinds a refusal can point at (rule S16): a missing named fact
 # is supplied by the caller, a lost declaration is supplied as the live
 # ``TableConstraint``, and a clause this node set cannot spell is taken as its
@@ -67,7 +73,7 @@ _REASON_UNSPELLABLE = (
     "use manual constraint DDL instead"
 )
 _REASON_LEGACY = (
-    "the frozen-only point lost the constraint branch kind, so Oracle cannot "
+    "the frozen-only request lost the constraint branch kind, so Oracle cannot "
     "reconstruct an ADD CONSTRAINT from the projection; supply the live "
     "TableConstraint declaration instead"
 )
@@ -197,24 +203,27 @@ class OracleTableConstraintChangeSuggestionMixin:
                     return False
         return True
 
-    def _drop_chain(self, point: Any, names: List[Optional[str]]) -> Any:
+    def _drop_chain(self, request: Any, names: List[Optional[str]]) -> Any:
         """Build one ``ALTER TABLE ... DROP CONSTRAINT`` statement per name."""
         if not self.supports_drop_constraint():
             return refuse(
-                point,
+                request,
                 _REASON_NO_DROP,
                 alternatives=_MANUAL_DDL,
-                requested=_REQUESTED,
+                answer_cls=TableConstraintChangeSuggestion,
             )
-        table_name = point.table_name
+        table_name = request.table_name
         if not isinstance(table_name, str) or not table_name.strip():
             return refuse(
-                point,
+                request,
                 _REASON_NO_TABLE,
                 alternatives=_SUPPLY_FIELD,
-                requested=_REQUESTED,
-                honoured=("old_constraint_declarations", "new_constraint_declarations"),
-                reasons={"table_name": _REASON_NO_TABLE},
+                answer_cls=TableConstraintChangeSuggestion,
+                honoured=(
+                    ChangePointProperty.OLD_CONSTRAINT_DECLARATIONS,
+                    ChangePointProperty.NEW_CONSTRAINT_DECLARATIONS,
+                ),
+                reasons={ChangePointProperty.TABLE_NAME: _REASON_NO_TABLE},
             )
         table = Table(self, table_name)
         operations = []
@@ -222,32 +231,39 @@ class OracleTableConstraintChangeSuggestionMixin:
             if not isinstance(name, str) or not name.strip():
                 # An unnamed constraint cannot be dropped by name on Oracle.
                 return refuse(
-                    point,
+                    request,
                     _REASON_UNNAMED,
                     alternatives=_SUPPLY_FIELD,
-                    requested=_REQUESTED,
-                    honoured=("table_name", "new_constraint_declarations"),
-                    reasons={"old_constraint_declarations": _REASON_UNNAMED},
+                    answer_cls=TableConstraintChangeSuggestion,
+                    honoured=(
+                        ChangePointProperty.TABLE_NAME,
+                        ChangePointProperty.NEW_CONSTRAINT_DECLARATIONS,
+                    ),
+                    reasons={
+                        ChangePointProperty.OLD_CONSTRAINTS: _REASON_UNNAMED,
+                        ChangePointProperty.OLD_CONSTRAINT_DECLARATIONS: _REASON_UNNAMED,
+                    },
                 )
             operations.append(
                 AlterTableStatement(self, table, DropTableConstraintAction(self, name))
             )
-        return answer(point, tuple(operations), requested=_REQUESTED)
+        return answer(request, tuple(operations), TableConstraintChangeSuggestion)
 
     def suggest_table_constraint_change(
-        self, point: TableConstraintChangeSuggestion
+        self,
+        request: TableConstraintChangeRequest = _DEFAULT_TABLE_CONSTRAINT_CHANGE_REQUEST,
     ) -> TableConstraintChangeSuggestion:
-        """Answer with ADD/DROP CONSTRAINT statements, or ``False`` when dishonest.
+        """Answer with ADD/DROP CONSTRAINT statements, or a refusal when dishonest.
 
-        Live declarations, when the point carries them, are authoritative: a
+        Live declarations, when the request carries them, are authoritative: a
         constraint whose enriched identity is gone is a drop, and one whose
         enriched identity is new is an add. Without them the legacy frozen-only
         path is kept -- an add is still declined because the branch kind is
         gone. Drops precede adds, one statement per action; if any add cannot be
-        spelled, the whole point is declined rather than partially applied.
+        spelled, the whole request is declined rather than partially applied.
         """
-        old_decls = tuple(point.old_constraint_declarations or ())
-        new_decls = tuple(point.new_constraint_declarations or ())
+        old_decls = tuple(request.old_constraint_declarations or ())
+        new_decls = tuple(request.new_constraint_declarations or ())
 
         if old_decls or new_decls:
             old_keys = tuple(_declaration_key(item) for item in old_decls)
@@ -255,25 +271,31 @@ class OracleTableConstraintChangeSuggestionMixin:
             removed = [item for item in old_decls if _declaration_key(item) not in new_keys]
             added = [item for item in new_decls if _declaration_key(item) not in old_keys]
             if not added and not removed:
-                return answer(point, None, requested=_REQUESTED)
+                return answer(request, (), TableConstraintChangeSuggestion)
             if added and not all(self._constraint_is_spellable(item) for item in added):
                 return refuse(
-                    point,
+                    request,
                     _REASON_UNSPELLABLE,
                     alternatives=_MANUAL_DDL,
-                    requested=_REQUESTED,
-                    honoured=("old_constraint_declarations",),
-                    reasons={"new_constraint_declarations": _REASON_UNSPELLABLE},
+                    answer_cls=TableConstraintChangeSuggestion,
+                    honoured=(ChangePointProperty.OLD_CONSTRAINT_DECLARATIONS,),
+                    reasons={
+                        ChangePointProperty.NEW_CONSTRAINTS: _REASON_UNSPELLABLE,
+                        ChangePointProperty.NEW_CONSTRAINT_DECLARATIONS: _REASON_UNSPELLABLE,
+                    },
                 )
-            table_name = point.table_name
+            table_name = request.table_name
             if not isinstance(table_name, str) or not table_name.strip():
                 return refuse(
-                    point,
+                    request,
                     _REASON_NO_TABLE,
                     alternatives=_SUPPLY_FIELD,
-                    requested=_REQUESTED,
-                    honoured=("old_constraint_declarations", "new_constraint_declarations"),
-                    reasons={"table_name": _REASON_NO_TABLE},
+                    answer_cls=TableConstraintChangeSuggestion,
+                    honoured=(
+                        ChangePointProperty.OLD_CONSTRAINT_DECLARATIONS,
+                        ChangePointProperty.NEW_CONSTRAINT_DECLARATIONS,
+                    ),
+                    reasons={ChangePointProperty.TABLE_NAME: _REASON_NO_TABLE},
                 )
             operations: List[Any] = []
             if removed:
@@ -281,8 +303,8 @@ class OracleTableConstraintChangeSuggestionMixin:
                     item.name if isinstance(item, TableConstraint) else None
                     for item in removed
                 ]
-                dropped = self._drop_chain(point, drop_names)
-                if dropped.operations is False:
+                dropped = self._drop_chain(request, drop_names)
+                if dropped.status is SuggestionAnswerStatus.REFUSED:
                     return dropped
                 operations.extend(dropped.operations)
             table = Table(self, table_name)
@@ -294,28 +316,30 @@ class OracleTableConstraintChangeSuggestionMixin:
                         AddTableConstraintAction(self, declaration),
                     )
                 )
-            return answer(point, tuple(operations), requested=_REQUESTED)
+            return answer(request, tuple(operations), TableConstraintChangeSuggestion)
 
-        # Legacy frozen-only point: the branch class was erased by `_freeze`,
+        # Legacy frozen-only request: the branch class was erased by `_freeze`,
         # so an addition cannot be reconstructed from the projection alone.
-        old = tuple(point.old_constraints)
-        new = tuple(point.new_constraints)
+        old = tuple(request.old_constraints)
+        new = tuple(request.new_constraints)
         added = [item for item in new if item not in old]
         removed = [item for item in old if item not in new]
         if not added and not removed:
-            return answer(point, None, requested=_REQUESTED)
+            return answer(request, (), TableConstraintChangeSuggestion)
         if added:
-            honoured = ["old_constraint_declarations"]
-            if isinstance(point.table_name, str) and point.table_name.strip():
-                honoured.append("table_name")
+            honoured = [ChangePointProperty.OLD_CONSTRAINT_DECLARATIONS]
+            if isinstance(request.table_name, str) and request.table_name.strip():
+                honoured.append(ChangePointProperty.TABLE_NAME)
             return refuse(
-                point,
+                request,
                 _REASON_LEGACY,
                 alternatives=_SUPPLY_DECLARATION,
-                requested=_REQUESTED,
-                honoured=honoured,
-                reasons={"new_constraint_declarations": _REASON_LEGACY},
+                answer_cls=TableConstraintChangeSuggestion,
+                honoured=tuple(honoured),
+                reasons={
+                    ChangePointProperty.NEW_CONSTRAINT_DECLARATIONS: _REASON_LEGACY
+                },
             )
         return self._drop_chain(
-            point, [projection_name(projection_params(item)) for item in removed]
+            request, [projection_name(projection_params(item)) for item in removed]
         )

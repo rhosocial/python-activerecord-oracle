@@ -76,6 +76,16 @@ def dialect():
     return OracleDialect(version=ORACLE_21C)
 
 
+def _classes(dialect, specific=False):
+    """The column class each key answers, unwrapped from its entry."""
+    suggestion = (
+        dialect.suggest_specific_column_types()
+        if specific
+        else dialect.suggest_column_types()
+    )
+    return {key: entry.value for key, entry in suggestion.table.items()}
+
+
 class TestProtocolComposition:
     """The dialect must compose the new mixin, not the deleted one."""
 
@@ -88,8 +98,8 @@ class TestProtocolComposition:
         # The core mixin has no table to inherit: an un-overridden
         # suggest_column_types().table raises. What the dialect answers instead is
         # this backend's own measured table.
-        assert dialect.suggest_column_types().table == ORACLE_COLUMN_TYPES
-        assert dialect.suggest_column_types().table is not ORACLE_COLUMN_TYPES
+        assert _classes(dialect) == ORACLE_COLUMN_TYPES
+        assert _classes(dialect) is not ORACLE_COLUMN_TYPES
 
     def test_the_mro_resolves_the_oracle_method(self):
         assert OracleDialect.suggest_column_types is (
@@ -110,16 +120,16 @@ class TestTableCompleteness:
         # entry has a measured pairing, 18c included. Asserted so that adding
         # one later is a deliberate act with a reason attached, rather than a
         # way to make a completeness test pass by asserting something weaker.
-        for entry, column_class in dialect.suggest_column_types().table.items():
-            assert column_class is not None, entry
+        for entry, column_entry in dialect.suggest_column_types().table.items():
+            assert column_entry.value is not None, entry
 
     def test_every_answer_is_a_column_class(self, dialect):
         # Also the guard against DataType-side facts leaking in: the Oracle
         # binary float classes and OracleTimestampLtzType are DataTypes, not
         # ColumnBase subclasses, so they cannot appear here.
-        for entry, column_class in dialect.suggest_column_types().table.items():
-            assert isinstance(column_class, type), entry
-            assert issubclass(column_class, ColumnBase), entry
+        for entry, column_entry in dialect.suggest_column_types().table.items():
+            assert isinstance(column_entry.value, type), entry
+            assert issubclass(column_entry.value, ColumnBase), entry
 
     def test_no_oracle_extension_entries(self, dialect):
         # The protocol allows extending the entry list; Oracle does not, and a
@@ -130,9 +140,9 @@ class TestTableCompleteness:
         # Mutating the returned mapping must not reach the module-level table
         # that every later resolution reads.
         table = dialect.suggest_column_types().table
-        table[int] = StringColumn
+        table.pop(int)
         assert ORACLE_COLUMN_TYPES[int] is IntegerColumn
-        assert dialect.suggest_column_types().table[int] is IntegerColumn
+        assert dialect.suggest_column_types().table[int].value is IntegerColumn
 
     @pytest.mark.parametrize(
         "version", [ORACLE_18C, ORACLE_21C, ORACLE_23AI], ids=["18c", "21c", "23ai"]
@@ -140,7 +150,7 @@ class TestTableCompleteness:
     def test_the_table_does_not_vary_by_version(self, version):
         # The class an annotation means is the same on every measured release;
         # what varies is the storage behind it, which the DDL layer spells.
-        assert OracleDialect(version=version).suggest_column_types().table == (ORACLE_COLUMN_TYPES)
+        assert _classes(OracleDialect(version=version)) == ORACLE_COLUMN_TYPES
 
 
 class TestBaselineEntries:
@@ -165,7 +175,7 @@ class TestBaselineEntries:
         ],
     )
     def test_entry(self, dialect, annotation, expected):
-        assert dialect.suggest_column_types().table[annotation] is expected
+        assert dialect.suggest_column_types().table[annotation].value is expected
         assert resolve_column_class(dialect, annotation) is expected
 
     def test_datetime_timedelta_is_an_interval(self, dialect):
@@ -173,7 +183,7 @@ class TestBaselineEntries:
         # now has the class that names the value. `IntervalColumn` promises no
         # arithmetic, so it is honest on both sides; Oracle's own interval
         # operations belong to an Oracle-named subclass.
-        assert dialect.suggest_column_types().table[datetime.timedelta] is IntervalColumn
+        assert dialect.suggest_column_types().table[datetime.timedelta].value is IntervalColumn
 
     def test_the_complex_families_answer_the_core_classes(self, dialect):
         table = dialect.suggest_column_types().table
@@ -186,16 +196,16 @@ class TestBaselineEntries:
             (MacAddress, MacAddressColumn),
             (IPAddress, IPAddressColumn),
         ):
-            assert table[entry] is klass
+            assert table[entry].value is klass
 
     def test_the_numeric_family_is_one_class(self, dialect):
         # OracleBinaryFloatType / OracleBinaryDoubleType are DataType facts (a
         # storage width), not column facts: the operations on a float and on a
         # Decimal are the operations of the one numeric class, and the choice
         # between NUMBER, BINARY_FLOAT and BINARY_DOUBLE is the DDL layer's.
-        assert dialect.suggest_column_types().table[float] is NumericColumn
-        assert dialect.suggest_column_types().table[decimal.Decimal] is NumericColumn
-        assert dialect.suggest_column_types().table[int] is IntegerColumn
+        assert dialect.suggest_column_types().table[float].value is NumericColumn
+        assert dialect.suggest_column_types().table[decimal.Decimal].value is NumericColumn
+        assert dialect.suggest_column_types().table[int].value is IntegerColumn
 
 
 class TestOracleDeviations:
@@ -207,13 +217,15 @@ class TestOracleDeviations:
         # list/tuple/set/frozenset -> JSONColumn too: Oracle has no array column
         # type in any release, so ArrayColumn would offer array_length / unnest
         # on a server with nothing to unnest.
-        assert dialect.suggest_column_types().table[annotation] is JSONColumn
+        assert dialect.suggest_column_types().table[annotation].value is JSONColumn
         assert resolve_column_class(dialect, annotation) is JSONColumn
 
     def test_no_entry_answers_array_column(self, dialect):
         # The negative form of the same claim, so the reason it cannot change by
         # accident is on the test rather than only in the docstring.
-        assert ArrayColumn not in dialect.suggest_column_types().table.values()
+        assert ArrayColumn not in {
+            entry.value for entry in dialect.suggest_column_types().table.values()
+        }
 
 
 class TestResolution:
@@ -292,16 +304,16 @@ class TestExtraColumnTypes:
     def test_every_extra_answer_is_a_column_class(self):
         for version in (ORACLE_18C, ORACLE_21C, ORACLE_23AI):
             extra = OracleDialect(version=version).suggest_specific_column_types().table
-            for entry, column_class in extra.items():
-                assert isinstance(column_class, type), entry
-                assert issubclass(column_class, ColumnBase), entry
+            for entry, column_entry in extra.items():
+                assert isinstance(column_entry.value, type), entry
+                assert issubclass(column_entry.value, ColumnBase), entry
 
     def test_every_extra_class_builds_and_renders(self):
         from rhosocial.activerecord.backend.expression.column_types import ColumnBase
 
         dialect = OracleDialect(version=ORACLE_23AI)
-        for column_class in dialect.suggest_specific_column_types().table.values():
-            column = column_class(dialect, "c")
+        for entry in dialect.suggest_specific_column_types().table.values():
+            column = entry.value(dialect, "c")
             assert isinstance(column, ColumnBase)
             # Oracle folds unquoted identifiers to upper case.
             assert column.to_sql() == ('"C"', ())

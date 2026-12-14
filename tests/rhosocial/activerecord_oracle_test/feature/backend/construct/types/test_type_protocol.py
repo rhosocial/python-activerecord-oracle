@@ -55,6 +55,14 @@ def dialect():
     return OracleDialect(version=(23, 0, 0))
 
 
+def _substitute_classes(dialect):
+    """The substitute class per concept, unwrapped from its entry."""
+    return {
+        concept: entry.value
+        for concept, entry in dialect.suggest_substitute_types().mapping.items()
+    }
+
+
 
 def _supported_data_types(dialect):
     """Derive the formatter-backed support map (core retired the old support map).
@@ -236,23 +244,23 @@ class TestSuggestedDataTypes:
 
     def test_keys_disjoint_from_supported(self, dialect):
         supported_keys = set(_supported_data_types(dialect).keys())
-        suggested_keys = set(dialect.suggest_substitute_types().mapping.keys())
+        suggested_keys = set(_substitute_classes(dialect).keys())
         overlap = supported_keys & suggested_keys
         assert not overlap, f"overlap between supported and suggested: {overlap}"
 
     def test_values_are_classes(self, dialect):
-        for name, cls in dialect.suggest_substitute_types().mapping.items():
+        for name, cls in _substitute_classes(dialect).items():
             assert isinstance(cls, type), f"{name}: value is not a class"
 
     def test_values_are_data_type_subclasses(self, dialect):
-        for name, cls in dialect.suggest_substitute_types().mapping.items():
+        for name, cls in _substitute_classes(dialect).items():
             assert issubclass(cls, DataType), f"{name}: {cls} is not a DataType"
 
     def test_substitutes_are_themselves_rendered(self, dialect):
         """Suggesting a class this dialect cannot write would trade a clear
         "not supported" for one whose advice does not work."""
         supported = _supported_data_types(dialect)
-        for name, cls in dialect.suggest_substitute_types().mapping.items():
+        for name, cls in _substitute_classes(dialect).items():
             assert cls.name in supported, (
                 f"suggested[{name!r}] = {cls.__name__}, whose name "
                 f"{cls.name!r} this dialect does not render"
@@ -268,7 +276,7 @@ class TestSuggestedDataTypes:
         assert "OracleRawType" in str(excinfo.value)
 
     def test_array_is_a_named_oracle_type_not_a_serialised_list(self, dialect):
-        assert dialect.suggest_substitute_types().mapping["array"] is CustomType
+        assert _substitute_classes(dialect)["array"] is CustomType
 
     def test_binary_is_a_bounded_raw_not_a_blob(self, dialect):
         """``binary`` is fixed-length, so its substitute must be the *bounded*
@@ -281,7 +289,7 @@ class TestSuggestedDataTypes:
         ``VARCHAR2``" and it does not pad. ``BLOB`` would be further away
         still, because it also drops the declared bound.
         """
-        assert dialect.suggest_substitute_types().mapping["binary"] is OracleRawType
+        assert _substitute_classes(dialect)["binary"] is OracleRawType
 
     @pytest.mark.parametrize("width", [1, 8, 16, 32, 64, 2000])
     def test_binary_renders_the_width_the_caller_declared(self, dialect, width):
@@ -308,14 +316,14 @@ class TestSuggestedDataTypes:
 
         https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/Data-Types.html
         """
-        assert dialect.suggest_substitute_types().mapping["varbinary"] is BlobType
+        assert _substitute_classes(dialect)["varbinary"] is BlobType
         assert dialect.format_data_type(
-            dialect.suggest_substitute_types().mapping["varbinary"](dialect))[0] == "BLOB"
+            _substitute_classes(dialect)["varbinary"](dialect))[0] == "BLOB"
 
     def test_the_two_byte_string_concepts_land_on_different_types(self, dialect):
         """``binary`` is bounded and ``varbinary`` is not; one substitute for
         both made them indistinguishable and gave the unbounded one a ceiling."""
-        sub = dialect.suggest_substitute_types().mapping
+        sub = _substitute_classes(dialect)
         assert sub["binary"] is not sub["varbinary"]
         assert sub["varbinary"] is not OracleRawType
 
@@ -325,7 +333,7 @@ class TestSuggestedDataTypes:
         and a declared ``blob`` and an introspected ``BLOB`` are the same object.
         A substitute class that rendered the same SQL under a second name would
         have made every ``blob`` column look changed."""
-        assert dialect.suggest_substitute_types().mapping["varbinary"](dialect) == \
+        assert _substitute_classes(dialect)["varbinary"](dialect) == \
             OracleTypeParser(dialect).parse("BLOB")
 
     def test_uuid_is_raw_16(self, dialect):
@@ -334,7 +342,7 @@ class TestSuggestedDataTypes:
         version 4 variant 1 UUID as a ``RAW(16)`` value". So the substitute is
         ``RAW(16)``, the width this backend already stores the 16 RFC 4122 bytes
         in."""
-        assert dialect.suggest_substitute_types().mapping["uuid"] is OracleRawType
+        assert _substitute_classes(dialect)["uuid"] is OracleRawType
 
     def test_the_uuid_substitute_renders_16_bytes_with_no_arguments(self, dialect):
         """The defect this replaces: the substitute used to render ``RAW(2000)``
@@ -345,7 +353,7 @@ class TestSuggestedDataTypes:
 
         https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/uuid.html
         """
-        substitute = dialect.suggest_substitute_types().mapping["uuid"]
+        substitute = _substitute_classes(dialect)["uuid"]
         assert dialect.format_data_type(substitute(dialect))[0] == "RAW(16)"
 
     def test_the_uuid_substitute_still_takes_an_explicit_width(self, dialect):
@@ -355,17 +363,19 @@ class TestSuggestedDataTypes:
         assert dialect.format_data_type(OracleRawType(dialect, length=16))[0] == "RAW(16)"
         assert dialect.format_data_type(OracleRawType(dialect, length=32))[0] == "RAW(32)"
 
-    def test_suggest_column_type_and_the_substitute_agree(self, dialect):
-        """One width, one answer: the Python-type route and the substitution
-        route must not drift apart."""
+    def test_the_uuid_data_type_and_the_substitute_agree(self, dialect):
+        """One width, one answer: the DDL table and the substitution route
+        must not drift apart."""
         import uuid as _uuid
-        suggested = dialect.suggest_substitute_types().mapping["uuid"]
+        suggested = _substitute_classes(dialect)["uuid"]
+        declared = dialect.suggest_data_types().table[_uuid.UUID].value
+        assert type(declared) is OracleRawType
         assert dialect.format_data_type(
-            dialect.suggest_column_type(_uuid.UUID)
+            declared
         )[0] == dialect.format_data_type(suggested(dialect))[0] == "RAW(16)"
 
     def test_enum_is_varchar(self, dialect):
-        assert dialect.suggest_substitute_types().mapping["enum"] is VarCharType
+        assert _substitute_classes(dialect)["enum"] is VarCharType
 
 
 # --- unsigned is a field, so it must be honoured or refused ---
@@ -889,7 +899,7 @@ class TestOracleHasNoUUIDType:
 
     def test_the_uuid_substitute_is_not_a_native_uuid_type(self, dialect):
         """Oracle's substitute is ``RAW``, never a word Oracle does not have."""
-        assert dialect.suggest_substitute_types().mapping["uuid"].name == "oracle_raw"
+        assert _substitute_classes(dialect)["uuid"].name == "oracle_raw"
         assert "uuid" not in _supported_data_types(dialect)
 
     def test_uuid_comes_from_substitute_suggestion_not_a_formatter(self, dialect):
@@ -916,7 +926,7 @@ class TestCoreConceptsAreDeclared:
                         "rhosocial.activerecord.backend.expression.types"):
                 core_classes.append(klass)
         rendered = set(_supported_data_types(dialect))
-        suggested = set(dialect.suggest_substitute_types().mapping)
+        suggested = set(_substitute_classes(dialect))
         undeclared = sorted(
             c.name for c in core_classes
             if c.name not in rendered and c.name not in suggested
@@ -927,12 +937,12 @@ class TestCoreConceptsAreDeclared:
         """Oracle has a native XML type, so it renders the XML concept rather
         than substituting text for it."""
         assert "xml" in _supported_data_types(dialect)
-        assert "xml" not in dialect.suggest_substitute_types().mapping
+        assert "xml" not in _substitute_classes(dialect)
         assert dialect.format_data_type(XmlType(dialect))[0] == "XMLTYPE"
 
     def test_interval_is_rendered_not_substituted(self, dialect):
         assert "interval" in _supported_data_types(dialect)
-        assert "interval" not in dialect.suggest_substitute_types().mapping
+        assert "interval" not in _substitute_classes(dialect)
         assert dialect.format_data_type(
             IntervalType(dialect, fields="YEAR TO MONTH"))[0] == "INTERVAL YEAR TO MONTH"
 

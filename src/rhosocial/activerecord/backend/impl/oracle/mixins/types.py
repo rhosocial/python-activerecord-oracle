@@ -67,9 +67,6 @@ from ..expression.types import (
     OracleRawType,
     OracleTimestampLtzType,
 )
-from ..suggestion.column_type_suggestion import (
-    OracleNativeColumnTypeSuggestionMixin,
-)
 from ..suggestion.substitute_type_suggestion import (
     OracleSubstituteTypeSuggestionMixin,
 )
@@ -1233,12 +1230,3 @@ class OracleTypeSupportMixin(OracleSubstituteTypeSuggestionMixin, DataTypeMixin)
     #: collapse finding F.4-4 of the plan appendix records.
     #: https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/Data-Types.html
     _REAL_PRECISION = 63
-
-class OracleTypeSuggestionMixin(OracleNativeColumnTypeSuggestionMixin):
-    """Oracle-native ``suggest_column_type()`` (singular).
-
-    The answer lives in
-    :mod:`~...suggestion.column_type_suggestion`; this class keeps the name the
-    dialect composes and inherits the implementation from the suggestion
-    package. See that mixin for the UUID and JSON version-gate reasoning.
-    """

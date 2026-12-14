@@ -5,22 +5,35 @@ Core freezes a change point's declaration projections with ``_freeze``
 (``migration/schema_change.py``): an expression becomes
 ``("params", ((name, value), ...))`` and everything else is either a primitive
 or a ``("repr", text)`` fallback. These readers decode that shape so a
-suggestion can decide, from the point alone, whether a real node can be built.
-The projections deliberately carry no expression class, so a frozen-only point
-cannot reconstruct a concrete branch/type (e.g. an ADD CONSTRAINT) and must be
-declined rather than guessed. The enriched points instead carry the model's live
-declaration alongside the projection; when a suggestion needs the branch class
-it reads that field and still declines a point that does not provide one.
+suggestion can decide, from the request alone, whether a real node can be
+built. The projections deliberately carry no expression class, so a frozen-only
+point cannot reconstruct a concrete branch/type (e.g. an ADD CONSTRAINT) and
+must be declined rather than guessed. The enriched points instead carry the
+model's live declaration alongside the projection; when a suggestion needs the
+branch class it reads that field and still declines a point that does not
+provide one.
 """
 
 from __future__ import annotations
 
-import dataclasses
 from typing import Any, Dict, Iterable, Mapping, Optional
 
-from rhosocial.activerecord.backend.suggestion import suggestion_property_reports
+from rhosocial.activerecord.backend.suggestion.definitions.change_plan import (
+    ChangePointFallback,
+    ChangePointProperty,
+    change_point_reports,
+)
+from rhosocial.activerecord.backend.suggestion.definitions.state import (
+    SuggestionAnswerStatus,
+    SuggestionValueState,
+)
 
-__all__ = ["answer", "refuse", "projection_name", "projection_params"]
+__all__ = [
+    "answer",
+    "projection_name",
+    "projection_params",
+    "refuse",
+]
 
 
 def projection_params(value: Any) -> Optional[Dict[str, Any]]:
@@ -28,7 +41,7 @@ def projection_params(value: Any) -> Optional[Dict[str, Any]]:
 
     Returns ``None`` for any other shape -- a primitive, a ``("repr", ...)``
     fallback, or a malformed value -- which is how a suggestion tells that the
-    point did not carry a reconstructable declaration.
+    request did not carry a reconstructable declaration.
     """
     if (
         isinstance(value, tuple)
@@ -51,65 +64,72 @@ def projection_name(params: Optional[Dict[str, Any]]) -> Optional[str]:
     return None
 
 
+def _name(item: Any) -> str:
+    """The report name of a property, enum or plain string."""
+    if isinstance(item, ChangePointProperty):
+        return item.value
+    return str(item)
+
+
 def _reports(
-    requested: Iterable[str],
-    honoured: Optional[Iterable[str]],
-    reasons: Optional[Mapping[str, str]],
+    request: Any,
+    honoured: Optional[Iterable[Any]],
+    reasons: Optional[Mapping[Any, str]],
 ) -> Any:
-    """Build property reports, treating an omitted honoured set as "all"."""
-    names = tuple(requested)
-    return suggestion_property_reports(
-        names,
-        names if honoured is None else honoured,
-        reasons,
-    )
+    """Build property reports, treating an omitted honoured set as "all".
+
+    A requested property the answer did not honour without an explicit reason
+    would leave a report with an empty explanation; the shared contract asks
+    every unhonoured report to say why, so a generic reason is filled in.
+    """
+    honoured_items = tuple(request.requested if honoured is None else honoured)
+    honoured_names = {_name(item) for item in honoured_items}
+    reason_map = {_name(key): text for key, text in (reasons or {}).items()}
+    for item in request.requested:
+        name = _name(item)
+        if name not in honoured_names and not reason_map.get(name):
+            reason_map[name] = "this fact did not contribute to the answer"
+    return change_point_reports(request.requested, honoured_items, reason_map)
 
 
 def answer(
-    point: Any,
+    request: Any,
     operations: Any,
+    answer_cls: type,
     *,
-    requested: Iterable[str] = (),
-    honoured: Optional[Iterable[str]] = None,
-    reasons: Optional[Mapping[str, str]] = None,
+    honoured: Optional[Iterable[Any]] = None,
+    reasons: Optional[Mapping[Any, str]] = None,
 ) -> Any:
-    """Return ``point`` with ``operations`` and its property reports filled.
-
-    The four change-point values are frozen dataclasses, so a new instance is
-    returned; a bare label (the legacy shape) has no ``operations`` slot and is
-    passed through unchanged. Every requested property is reported as honoured
-    unless a caller names the ones it did not use.
-    """
-    if dataclasses.is_dataclass(point):
-        return dataclasses.replace(
-            point,
-            operations=operations,
-            property_reports=_reports(requested, honoured, reasons),
-        )
-    return point
+    """Build a satisfied answer carrying ``operations`` (possibly none)."""
+    chain = tuple(operations or ())
+    return answer_cls(
+        SuggestionAnswerStatus.SATISFIED,
+        SuggestionValueState.VALUED if chain else SuggestionValueState.ABSENT,
+        operations=chain,
+        property_reports=_reports(request, honoured, reasons),
+    )
 
 
 def refuse(
-    point: Any,
+    request: Any,
     reason: str,
     *,
-    alternatives: Iterable[str],
-    requested: Iterable[str],
-    honoured: Optional[Iterable[str]] = None,
-    reasons: Optional[Mapping[str, str]] = None,
+    alternatives: Iterable[ChangePointFallback],
+    answer_cls: type,
+    honoured: Optional[Iterable[Any]] = None,
+    reasons: Optional[Mapping[Any, str]] = None,
 ) -> Any:
-    """Return ``point`` with an explicit refusal and its explanation.
+    """Build an explicit refusal with its alternatives and explanation.
 
-    A refusal keeps the tri-state ``False`` while carrying the reason, the real
-    alternatives and one report per requested property, so a caller can tell a
-    genuine "no mechanism" from a silently skipped point.
+    A refusal honours nothing by default: every requested fact gets an
+    unhonoured report, with the generic reason when the caller names none.
     """
-    if dataclasses.is_dataclass(point):
-        return dataclasses.replace(
-            point,
-            operations=False,
-            alternatives=tuple(alternatives),
-            reason=reason,
-            property_reports=_reports(requested, honoured, reasons),
-        )
-    return point
+    return answer_cls(
+        SuggestionAnswerStatus.REFUSED,
+        SuggestionValueState.ABSENT,
+        alternatives=tuple(alternatives),
+        reason=reason,
+        property_reports=_reports(
+            request, () if honoured is None else honoured, reasons
+        ),
+    )

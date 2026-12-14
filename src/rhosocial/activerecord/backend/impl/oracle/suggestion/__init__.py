@@ -12,10 +12,7 @@ from .batch_limits_suggestion import (
     OracleBatchLimitsSuggestionMixin,
 )
 from .column_reorder_suggestion import OracleColumnReorderSuggestionMixin
-from .column_type_suggestion import (
-    OracleColumnTypeSuggestionMixin,
-    OracleNativeColumnTypeSuggestionMixin,
-)
+from .column_type_suggestion import OracleColumnTypeSuggestionMixin
 from .create_table_layout_suggestion import OracleCreateTableLayoutSuggestionMixin
 from .data_adapter_suggestion import OracleDataAdapterSuggestionMixin
 from .data_type_suggestion import OracleDataTypeSuggestionMixin
@@ -26,7 +23,8 @@ from .data_type_suggestions import (
 )
 from .dml_returning_suggestion import OracleDMLReturningSuggestionMixin
 from .function_suggestion import OracleFunctionSuggestionMixin
-from .general_suggestions import OracleStringConcatenationSuggestionMixin
+from .index_suggestion import ORACLE_INDEX_TYPES, OracleIndexSuggestionMixin
+from .string_concatenation_suggestion import OracleStringConcatenationSuggestionMixin
 from .generated_key_suggestion import OracleGeneratedKeySuggestionMixin
 from .create_table_suggestion import OracleCreateTableSuggestionMixin
 from .drop_table_suggestion import OracleDropTableSuggestionMixin
@@ -91,6 +89,7 @@ from .table_reshape_suggestion import OracleTableReshapeSuggestionMixin
 __all__ = [
     "ORACLE_DATA_TYPE_SUGGESTIONS",
     "ORACLE_IN_LIST_CEILING",
+    "ORACLE_INDEX_TYPES",
     "ORACLE_SPECIFIC_DATA_TYPE_SUGGESTIONS",
     "OracleBatchLimitsSuggestionMixin",
     "OracleColumnReorderSuggestionMixin",
@@ -101,7 +100,7 @@ __all__ = [
     "OracleDataTypeSuggestionsMixin",
     "OracleDMLReturningSuggestionMixin",
     "OracleFunctionSuggestionMixin",
-    "OracleNativeColumnTypeSuggestionMixin",
+    "OracleIndexSuggestionMixin",
     "OracleSpecificColumnTypeSuggestionMixin",
     "OracleSpecificDataAdapterSuggestionMixin",
     "OracleSpecificDataTypeSuggestionMixin",

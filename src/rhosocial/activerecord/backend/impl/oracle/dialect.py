@@ -121,7 +121,6 @@ from .mixins import (
     OracleTriggerMixin,
     OracleTruncateMixin,
     OracleTypeSupportMixin,
-    OracleTypeSuggestionMixin,
     OracleLiteralValueMixin,
     OracleTypeDDLMixin,
     OracleVectorMixin,
@@ -154,6 +153,7 @@ from .suggestion import (
     OracleAlterDropSequenceSuggestionMixin,
     OracleAlterTableOptionsSuggestionMixin,
     OracleStringConcatenationSuggestionMixin,
+    OracleIndexSuggestionMixin,
     OracleDataTypeSuggestionsMixin,
     OracleDMLReturningSuggestionMixin,
     OracleDropTableSuggestionMixin,
@@ -193,6 +193,7 @@ class OracleDialect(
     # Backend suggestions first: no core mixin may shadow their answers.
     OracleCreateTableLayoutSuggestionMixin,
     OracleStringConcatenationSuggestionMixin,
+    OracleIndexSuggestionMixin,
     # The four migration change-point suggestions; each echoes the frozen point
     # with its tri-state answer filled in. They reuse the partition nodes below
     # for the one in-place scheme change Oracle can express (HASH coalesce).
@@ -329,7 +330,6 @@ class OracleDialect(
     # core default, which raises), so this dialect's answers win.
     OracleDataTypeSuggestionsMixin,
     OracleTypeSupportMixin,
-    OracleTypeSuggestionMixin,
     OracleVectorMixin,
     OracleViewMixin,
     OracleExplainMixin,

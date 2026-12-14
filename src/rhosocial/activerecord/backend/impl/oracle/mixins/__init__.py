@@ -48,7 +48,7 @@ from .ddl_table import OracleTableMixin
 from .transaction import OracleTransactionMixin
 from .trigger import OracleTriggerMixin
 from .truncate import OracleTruncateMixin
-from .types import OracleTypeSupportMixin, OracleTypeSuggestionMixin
+from .types import OracleTypeSupportMixin
 from .literal import OracleLiteralValueMixin
 from .vector import OracleVectorMixin
 from .ddl_view import OracleViewMixin
@@ -99,7 +99,6 @@ __all__ = [
     "OracleTriggerMixin",
     "OracleTruncateMixin",
     "OracleTypeSupportMixin",
-    "OracleTypeSuggestionMixin",
     "OracleLiteralValueMixin",
     "OracleVectorMixin",
     "OracleViewMixin",

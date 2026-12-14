@@ -497,7 +497,7 @@ class TestFunctionSupport:
         assert isinstance(suggestion, FunctionSuggestion)
         funcs = suggestion.functions
         assert isinstance(funcs, frozenset)
-        assert suggestion.state == "actions"
+        assert suggestion.state.value == "valued"
         assert len(funcs) > 0
 
     def test_common_functions_available(self):
