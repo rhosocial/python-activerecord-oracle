@@ -498,13 +498,13 @@ class TestDialectSupport:
             assert not hasattr(dialect, gone), gone
 
     def test_dialect_free_construction_renders_through_explicit_dialect(self):
-        """A node built with no dialect renders when one is passed to ``to_sql``.
+        """A node built with no dialect renders under a render-time dialect.
 
         Rendering is a dialect operation, so a node assembled before a backend
         exists (a declaration-time tree, for example) must render once the
-        caller supplies the dialect at the render call rather than at
-        construction.
+        caller binds the dialect for the render rather than at construction.
         """
+        from rhosocial.activerecord.backend.expression.bases.bases import RenderDialect
         from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
         from rhosocial.activerecord.backend.impl.oracle.expression import (
             OracleConnectByIsLeafExpression,
@@ -512,7 +512,8 @@ class TestDialectSupport:
 
         dialect = OracleDialect(version=(19, 0, 0))
         expr = OracleConnectByIsLeafExpression()
-        sql, params = expr.to_sql(dialect)
+        with RenderDialect(dialect):
+            sql, params = expr.to_sql()
 
         assert sql == "CONNECT_BY_ISLEAF"
         assert params == ()
