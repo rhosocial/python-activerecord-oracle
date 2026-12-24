@@ -9,7 +9,7 @@ from enum import Enum
 from typing import Any, List, Optional, Sequence, Tuple, TYPE_CHECKING, cast
 
 from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression
-from rhosocial.activerecord.backend.expression.objects import Type
+from rhosocial.activerecord.backend.expression.objects import QualifiedIdentifier, Type
 from rhosocial.activerecord.backend.expression.statements.ddl_type import (
     DropTypeStatement,
     TypeAlterAction,
@@ -19,14 +19,28 @@ from ...._scan import (
     collapse_whitespace,
     contains_any_word,
     contains_word_sequence,
+    cut_from_word,
     fullmatch_dotted_identifier,
     fullmatch_identifier,
+    leading_word_in,
+    remove_word_with_space,
+    scan_identifier_part,
     squash_whitespace,
     strip_leading_word_with_space,
 )
 
 if TYPE_CHECKING:
     from ....dialect import OracleDialect
+
+#: The closed set of markers that would end the statement or open a comment
+#: inside it.  A spelling carries one or not; nothing else about its shape
+#: decides anything.
+_SQL_TOKEN_MARKERS = frozenset((";", "--", "/*", "*/"))
+
+
+def _has_token_marker(text: str) -> bool:
+    """Whether *text* carries one of the markers in :data:`_SQL_TOKEN_MARKERS`."""
+    return any(marker in text for marker in _SQL_TOKEN_MARKERS)
 
 
 def _validate_name(value: str, field_name: str) -> None:
@@ -37,7 +51,7 @@ def _validate_name(value: str, field_name: str) -> None:
 def _validate_fragment(value: str, field_name: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"{field_name} must be a non-empty string")
-    if any(token in value for token in (";", "--", "/*", "*/")):
+    if _has_token_marker(value):
         raise ValueError(f"{field_name} must not contain SQL statement or comment tokens")
     return value.strip()
 
@@ -46,6 +60,125 @@ def _validate_optional_name(value: Optional[str], field_name: str) -> Optional[s
     if value is not None:
         _validate_name(value, field_name)
     return value
+
+
+def _read_type_reference_parts(text: str) -> Tuple[Tuple[str, ...], bool]:
+    """Read *text* as the identifier parts of a type reference.
+
+    Returns the parts exactly as written and whether any of them was quoted.
+    A reference has an owner and a name, so two parts is the whole of it:
+    Oracle resolves a type through its owner and has no level above it, which
+    is why a third part is refused rather than rendered.
+
+    Raises:
+        ValueError: The text is not one or two identifier parts joined by single
+            dots.  Anything else -- a terminator, a comment, a stray operator,
+            whitespace around a dot -- is refused here, while the value is being
+            built, so that no renderer has to read the spelling to find out.
+    """
+    parts: List[str] = []
+    has_quoted_part = False
+    index = 0
+    length = len(text)
+    while True:
+        if index >= length:
+            raise ValueError("Oracle type reference must name a type")
+        part_quoted = text[index] == '"'
+        end = scan_identifier_part(text, index)
+        if end is None:
+            raise ValueError("Oracle type reference must be written as identifiers: owner.name")
+        parts.append(text[index:end])
+        has_quoted_part = has_quoted_part or part_quoted
+        if end == length:
+            break
+        if text[end] != ".":
+            raise ValueError("Oracle type reference must be written as identifiers: owner.name")
+        index = end + 1
+    if len(parts) > 2:
+        raise ValueError(
+            "Oracle type references have an owner and a name; there is no level above the owner"
+        )
+    return tuple(parts), has_quoted_part
+
+
+class OracleTypeReference:
+    """A reference to a named type: owner and name, read and validated once.
+
+    The parts are read with the backend's own identifier scanner, which is why a
+    dot inside a quoted part stays inside that part and why text that is not a
+    whole number of identifier parts is refused when the value is built instead
+    of being written into the DDL.  Construction is the only place the spelling
+    is looked at; :meth:`render` answers from the fields.
+
+    Rendering follows the reference the caller wrote.  A qualified spelling that
+    carries no quotes is quoted and folded part by part through
+    :class:`~rhosocial.activerecord.backend.expression.objects.QualifiedIdentifier`,
+    while a quoted part or an unqualified name is written exactly as given --
+    quoting decides case, and the caller already decided it there.
+    """
+
+    __slots__ = ("_spelling", "_owner", "_name", "_has_quoted_part")
+
+    def __init__(self, value: Any) -> None:
+        if not isinstance(value, str) or not value.strip():
+            raise TypeError("Oracle type reference must be a non-empty string")
+        spelling = value.strip()
+        parts, has_quoted_part = _read_type_reference_parts(spelling)
+        self._spelling = spelling
+        self._has_quoted_part = has_quoted_part
+        self._owner = parts[0] if len(parts) == 2 else None
+        self._name = parts[-1]
+
+    @property
+    def spelling(self) -> str:
+        """The reference exactly as the caller wrote it, without surrounding space."""
+        return self._spelling
+
+    @property
+    def owner(self) -> Optional[str]:
+        """The owner part as written, or ``None`` for an unqualified reference."""
+        return self._owner
+
+    @property
+    def name(self) -> str:
+        """The type's own name as written."""
+        return self._name
+
+    def render(self, dialect: "OracleDialect") -> str:
+        """Render the reference through the dialect's own quoting."""
+        if self._owner is None or self._has_quoted_part:
+            return self._spelling
+        identifier = QualifiedIdentifier(dialect, schema=self._owner, name=self._name)
+        sql, params = identifier.to_sql()
+        if params:
+            raise ValueError("Oracle type references render without bind parameters")
+        return cast(str, sql)
+
+
+class OracleTypeSpelling:
+    """One data-type spelling, checked once when it is built.
+
+    A data type is not an identifier -- ``NUMBER(10)``, ``TIMESTAMP(6) WITH
+    TIME ZONE`` -- so it cannot be read against an identifier character policy.
+    What it is read against is the closed set of markers that would end the
+    statement or open a comment inside it, and that reading happens here, when
+    the value is built, so that no formatter has to inspect the text at all.
+    """
+
+    __slots__ = ("_spelling",)
+
+    def __init__(self, value: Any) -> None:
+        if not isinstance(value, str) or not value.strip():
+            raise TypeError("Oracle data type spelling must be a non-empty string")
+        spelling = value.strip()
+        if _has_token_marker(spelling):
+            raise ValueError("Oracle data type must not contain SQL statement or comment tokens")
+        self._spelling = spelling
+
+    @property
+    def spelling(self) -> str:
+        """The data type exactly as the caller wrote it, without surrounding space."""
+        return self._spelling
 
 
 def _normalize_flag(value: Optional[bool], alias: Optional[bool], field_name: str) -> Optional[bool]:
@@ -405,6 +538,35 @@ class OracleTypeMethod:
         if isinstance(self.return_type, str):
             _validate_fragment(self.return_type, "return_type")
 
+    @property
+    def drop_specification(self) -> str:
+        """The specification ``DROP`` writes for a declaration.
+
+        ``DROP`` spells the specification, not the declaration: Oracle refuses
+        the ``RETURN`` clause there, and a leading ``DROP`` word is the
+        statement's own, not the method's.  The reduction is applied to the
+        declaration here, where the spelling is understood and where it is done
+        once, so the DDL formatter renders a value instead of trimming rendered
+        text.
+
+        Raises:
+            ValueError: The declaration reduces to nothing, so there is no
+                specification to drop.
+        """
+        if self.declaration is None:
+            raise ValueError("DROP method requires a method name or declaration")
+        declaration = collapse_whitespace(self.declaration.strip())
+        declaration = cut_from_word(declaration, "RETURN").strip()
+        declaration = remove_word_with_space(declaration, "DROP").strip()
+        if not declaration:
+            raise ValueError("DROP method requires a method name or declaration")
+        if not leading_word_in(
+            declaration,
+            ("MAP", "ORDER", "MEMBER", "STATIC", "CONSTRUCTOR"),
+        ):
+            declaration = f"MEMBER FUNCTION {declaration}"
+        return declaration
+
 
 class _ResolvedFlagView:
     """Read-only merged view over Oracle's alias spellings of one tri-state flag.
@@ -527,6 +689,7 @@ class OracleTypeDefinitionBase(_ResolvedFlagView, TypeDefinition):
         invoker_rights: Any,
     ) -> None:
         self.under = _validate_optional_name(under, "under")
+        self._resolved_under = OracleTypeReference(self.under) if self.under is not None else None
         self.final = final
         self.not_final = not_final
         self.instantiable = instantiable
@@ -562,6 +725,16 @@ class OracleTypeDefinitionBase(_ResolvedFlagView, TypeDefinition):
         self.invoker_rights = _normalize_invoker_rights(invoker_rights)
         if self.authid is not None and self.invoker_rights:
             raise ValueError("authid and invoker_rights are mutually exclusive")
+
+    @property
+    def resolved_under(self) -> Optional[OracleTypeReference]:
+        """The supertype ``UNDER`` names, read and validated when the definition was built.
+
+        ``under`` keeps the caller's spelling verbatim, so the generic
+        ``get_params()`` round trip reproduces the same branch; the reference the
+        formatter renders is this one.
+        """
+        return self._resolved_under
 
 
 class OracleObjectTypeDefinition(OracleTypeDefinitionBase):
@@ -867,6 +1040,27 @@ class OracleAlterTypeDependentHandling(str, Enum):
     CASCADE_INCLUDING_TABLE_DATA = "CASCADE INCLUDING TABLE DATA"
     CASCADE_NOT_INCLUDING_TABLE_DATA = "CASCADE NOT INCLUDING TABLE DATA"
     CASCADE_CONVERT_TO_SUBSTITUTABLE = "CASCADE CONVERT TO SUBSTITUTABLE"
+
+    @property
+    def cascades(self) -> bool:
+        """Whether this handling walks the dependent objects.
+
+        ``FORCE`` is only grammatical beside the CASCADE family, and the family
+        is a closed set of members -- so the question is asked of the member,
+        where the answer is decided, rather than of the word it spells.
+        """
+        return self in _CASCADE_DEPENDENT_HANDLINGS
+
+
+#: The CASCADE family: the only dependent handlings ``FORCE`` may accompany.
+_CASCADE_DEPENDENT_HANDLINGS = frozenset(
+    (
+        OracleAlterTypeDependentHandling.CASCADE,
+        OracleAlterTypeDependentHandling.CASCADE_INCLUDING_TABLE_DATA,
+        OracleAlterTypeDependentHandling.CASCADE_NOT_INCLUDING_TABLE_DATA,
+        OracleAlterTypeDependentHandling.CASCADE_CONVERT_TO_SUBSTITUTABLE,
+    )
+)
 
 
 class OracleTypeAlterAction(TypeAlterAction):

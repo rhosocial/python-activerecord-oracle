@@ -50,6 +50,8 @@ from rhosocial.activerecord.backend.impl.oracle.expression.statements.ddl.type i
     OracleSqljTypeDefinition,
     OracleTypeAttribute,
     OracleTypeMethod,
+    OracleTypeReference,
+    OracleTypeSpelling,
     OracleVarrayTypeDefinition,
     _coerce_attribute,
     _coerce_attributes,
@@ -524,6 +526,15 @@ class TestObjectAndSqljDefinitions:
         )
         assert defn.under == "base_t"
 
+    def test_under_rejects_a_non_identifier_reference(self, dialect: OracleDialect) -> None:
+        """The supertype is read when the definition is built, not when it renders."""
+        with pytest.raises(ValueError):
+            OracleObjectTypeDefinition(
+                dialect,
+                attributes=[OracleTypeAttribute("id", "NUMBER")],
+                under="app.base_t; DROP TYPE sample_t",
+            )
+
     @pytest.mark.parametrize(
         "kwargs",
         [
@@ -679,6 +690,40 @@ class TestAlterActionClasses:
     def test_dependent_clause_without_handling(self, dialect: OracleDialect) -> None:
         action = OracleAlterTypeFinalAction(dialect, final=True, force=True)
         assert dialect._format_dependent_clause(action) == "CASCADE FORCE"
+
+    @pytest.mark.parametrize(
+        "handling,cascades",
+        [
+            (OracleAlterTypeDependentHandling.CASCADE, True),
+            (OracleAlterTypeDependentHandling.CASCADE_INCLUDING_TABLE_DATA, True),
+            (OracleAlterTypeDependentHandling.CASCADE_NOT_INCLUDING_TABLE_DATA, True),
+            (OracleAlterTypeDependentHandling.CASCADE_CONVERT_TO_SUBSTITUTABLE, True),
+            (OracleAlterTypeDependentHandling.INVALIDATE, False),
+        ],
+    )
+    def test_dependent_handling_cascade_family(
+        self, handling: OracleAlterTypeDependentHandling, cascades: bool
+    ) -> None:
+        """``FORCE`` is grammatical beside the CASCADE family only."""
+        assert handling.cascades is cascades
+
+    def test_method_action_group_composes_one_trailing_clause(self, dialect: OracleDialect) -> None:
+        """A group carries one dependent clause, after all of its members."""
+        add = OracleAlterTypeAddMethodAction(
+            dialect,
+            OracleTypeMethod(kind="MEMBER FUNCTION", name="f", parameters=[], return_type="NUMBER"),
+            dependent_handling="CASCADE",
+        )
+        another = OracleAlterTypeAddMethodAction(
+            dialect, OracleTypeMethod(kind="MEMBER PROCEDURE", name="g", parameters=[])
+        )
+        sql, params = dialect._format_method_action_group([add, another])
+        assert sql == ("ADD MEMBER FUNCTION f() RETURN NUMBER, ADD MEMBER PROCEDURE g() CASCADE")
+        assert params == ()
+
+    def test_drop_specification_reduces_a_declaration(self) -> None:
+        method = OracleTypeMethod(declaration="MEMBER FUNCTION h RETURN NUMBER")
+        assert method.drop_specification == "MEMBER FUNCTION h"
 
 
 class TestStatementExpressions:
@@ -872,6 +917,27 @@ class TestFormattingPrimitives:
 
     def test_format_type_reference_quoted_passthrough(self, dialect: OracleDialect) -> None:
         assert dialect._format_type_reference('"MixedCase"') == '"MixedCase"'
+
+    def test_format_type_reference_owner_and_quoted_part(self, dialect: OracleDialect) -> None:
+        assert dialect._format_type_reference('app."MixedCase"') == 'app."MixedCase"'
+
+    @pytest.mark.parametrize("value", ["a.b.c", "a b", "x--y", "app.base_t; DROP"])
+    def test_format_type_reference_rejects_non_identifier_parts(
+        self, dialect: OracleDialect, value: str
+    ) -> None:
+        """A reference is one or two identifiers; anything else is not a reference."""
+        with pytest.raises(ValueError):
+            dialect._format_type_reference(value)
+
+    def test_type_reference_reads_owner_and_name(self) -> None:
+        reference = OracleTypeReference("app.sample_t")
+        assert reference.owner == "app"
+        assert reference.name == "sample_t"
+        assert reference.spelling == "app.sample_t"
+
+    def test_type_spelling_refuses_a_statement_marker(self) -> None:
+        with pytest.raises(ValueError):
+            OracleTypeSpelling("NUMBER(10); DROP TABLE t")
 
     @pytest.mark.parametrize("value", ["", 5, "x; y"])
     def test_format_type_reference_bad(self, dialect: OracleDialect, value: Any) -> None:

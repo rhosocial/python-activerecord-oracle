@@ -19,12 +19,7 @@ from rhosocial.activerecord.backend.expression.statements import (
 
 from .if_exists import supports_statement_if_exists
 
-from .._scan import (
-    collapse_whitespace,
-    cut_from_word,
-    leading_word_in,
-    remove_word_with_space,
-)
+from .._scan import collapse_whitespace
 from ..expression.statements.ddl.type import (
     OracleDropTypeBodyStatement,
     OracleAlterTypeAddAttributeAction,
@@ -48,13 +43,13 @@ from ..expression.statements.ddl.type import (
     OracleTypeAttribute,
     OracleTypeDefinitionBase,
     OracleTypeMethod,
+    OracleTypeReference,
+    OracleTypeSpelling,
     OracleVarrayTypeDefinition,
     _normalize_invoker_rights,
     _normalize_method_kind,
     _ResolvedFlagView,
     _validate_accessible_by,
-    _validate_method_name,
-    _validate_method_parameter,
 )
 
 #: What to write instead, for each refused ``IF [NOT] EXISTS`` form.  The clause
@@ -247,28 +242,32 @@ class OracleTypeDDLMixin(UserDefinedTypeMixin):
         return type.to_sql()[0]
 
     def _format_type_value(self, value: Any) -> str:
+        """Render one data-type spelling.
+
+        A node renders itself; a string is wrapped in an
+        :class:`OracleTypeSpelling`, which refuses a statement-breaking marker
+        when the value is built.  Nothing here reads the text to decide
+        anything about it.
+        """
         if isinstance(value, BaseExpression):
             sql, params = value.to_sql()
             if params:
                 raise ValueError("Oracle type declarations must render without bind parameters")
             return cast(str, sql)
-        if not isinstance(value, str) or not value.strip():
-            raise TypeError("Oracle data type must be a BaseExpression or non-empty string")
-        if any(token in value for token in (";", "--", "/*", "*/")):
-            raise ValueError("Oracle data type must not contain SQL statement or comment tokens")
-        return value.strip()
+        return OracleTypeSpelling(value).spelling
 
     def _format_type_reference(self, value: Any) -> str:
+        """Render the named type a supertype clause refers to.
+
+        A reference is a value: its owner and name were read and validated when
+        it was built, so there is no spelling left to interpret here -- it is
+        rendered through the dialect's own qualified-name formatter, or exactly
+        as it was written when the caller already decided the quoting.
+        """
         if isinstance(value, BaseExpression):
             return self._format_type_value(value)
-        if not isinstance(value, str) or not value.strip():
-            raise TypeError("Oracle type reference must be a non-empty string")
-        text = value.strip()
-        if any(token in text for token in (";", "--", "/*", "*/")):
-            raise ValueError("Oracle type reference must not contain SQL tokens")
-        if "." in text and '"' not in text:
-            return ".".join(self.format_identifier(part) for part in text.split("."))
-        return text
+        reference = value if isinstance(value, OracleTypeReference) else OracleTypeReference(value)
+        return reference.render(self)
 
     def _format_external_name(self, value: str) -> str:
         escaped = value.replace("'", "''")
@@ -285,9 +284,15 @@ class OracleTypeDDLMixin(UserDefinedTypeMixin):
         return " ".join(parts)
 
     def _format_method_parameter(self, parameter: Any) -> str:
+        """Render one method parameter.
+
+        The parameter was validated when the method was built, so there is
+        nothing to inspect here -- only a node to render and a spelling to
+        write.
+        """
         if isinstance(parameter, BaseExpression):
             return self._format_type_value(parameter)
-        return cast(str, _validate_method_parameter(parameter))
+        return cast(str, parameter)
 
     def _format_method(self, method: OracleTypeMethod) -> str:
         if method.declaration is not None:
@@ -298,7 +303,6 @@ class OracleTypeDDLMixin(UserDefinedTypeMixin):
             kind = _normalize_method_kind(method.kind)
             if kind is None or method.name is None:
                 raise ValueError("structured method kind and name are required")
-            _validate_method_name(method.name)
             parameters = method.parameters
             if parameters is None:
                 parameter_values = []
@@ -332,34 +336,28 @@ class OracleTypeDDLMixin(UserDefinedTypeMixin):
         return declaration
 
     def _format_drop_method(self, method: OracleTypeMethod) -> str:
-        if method.name is not None:
-            _validate_method_name(method.name)
-            kind = _normalize_method_kind(method.kind) or "MEMBER FUNCTION"
-            parameters = method.parameters
-            if isinstance(parameters, (str, BaseExpression)):
-                parameter_values = [parameters]
-            elif parameters is not None:
-                parameter_values = list(parameters)
-            else:
-                parameter_values = []
-            rendered_parameters = [
-                self._format_method_parameter(parameter) for parameter in parameter_values
-            ]
-            parameter_sql = f"({', '.join(rendered_parameters)})"
-            return f"{kind} {method.name}{parameter_sql}"
-        if method.declaration is None:
-            raise ValueError("DROP method requires a method name or declaration")
-        declaration = collapse_whitespace(method.declaration.strip())
-        declaration = cut_from_word(declaration, "RETURN").strip()
-        declaration = remove_word_with_space(declaration, "DROP").strip()
-        if not declaration:
-            raise ValueError("DROP method requires a method name or declaration")
-        if not leading_word_in(
-            declaration,
-            ("MAP", "ORDER", "MEMBER", "STATIC", "CONSTRUCTOR"),
-        ):
-            declaration = f"MEMBER FUNCTION {declaration}"
-        return declaration
+        """Render the specification being dropped.
+
+        A structured method spells its own kind, name and parameters; a
+        declaration is reduced to a specification by
+        :attr:`OracleTypeMethod.drop_specification`, where the free text is
+        understood -- nothing here trims a word out of rendered SQL.
+        """
+        if method.name is None:
+            return method.drop_specification
+        kind = _normalize_method_kind(method.kind) or "MEMBER FUNCTION"
+        parameters = method.parameters
+        if isinstance(parameters, (str, BaseExpression)):
+            parameter_values = [parameters]
+        elif parameters is not None:
+            parameter_values = list(parameters)
+        else:
+            parameter_values = []
+        rendered_parameters = [
+            self._format_method_parameter(parameter) for parameter in parameter_values
+        ]
+        parameter_sql = f"({', '.join(rendered_parameters)})"
+        return f"{kind} {method.name}{parameter_sql}"
 
     def _format_attributes(self, attributes: Iterable[OracleTypeAttribute]) -> str:
         return ", ".join(self._format_attribute(attribute) for attribute in attributes)
@@ -424,7 +422,7 @@ class OracleTypeDDLMixin(UserDefinedTypeMixin):
             oid_sql = f"OID '{escaped}'"
             parts.insert(1 if parts and parts[0] == "FORCE" else 0, oid_sql)
         if expr.under is not None:
-            parts.append(f"UNDER {self._format_type_reference(expr.under)}")
+            parts.append(f"UNDER {self._format_type_reference(expr.resolved_under)}")
         else:
             parts.append(f"{expr.keyword} OBJECT")
         parts.append(f"({self._format_attributes(expr.attributes)})")
@@ -439,7 +437,7 @@ class OracleTypeDDLMixin(UserDefinedTypeMixin):
             escaped = expr.oid.replace("'", "''")
             parts.append(f"OID '{escaped}'")
         if expr.under is not None:
-            parts.append(f"UNDER {self._format_type_reference(expr.under)}")
+            parts.append(f"UNDER {self._format_type_reference(expr.resolved_under)}")
         else:
             parts.append(f"{expr.keyword} OBJECT")
         external_name = expr.external_name
@@ -483,17 +481,22 @@ class OracleTypeDDLMixin(UserDefinedTypeMixin):
         return f"{prefix}AS TABLE OF ({element_sql}) {persistable}"
 
     def _format_dependent_clause(self, expr: OracleTypeAlterAction) -> str:
+        """The dependent-handling clause an action carries.
+
+        Whether ``FORCE`` may follow the clause is a property of the handling
+        member, not of how the member spells itself: the CASCADE family is a
+        closed set, and the enum answers the question.
+        """
         handling = expr.dependent_handling
         if handling is None:
             if not expr.force:
                 return ""
             return "CASCADE FORCE"
-        text = handling.value
         if expr.force:
-            if not text.startswith("CASCADE"):
+            if not handling.cascades:
                 raise ValueError("ALTER TYPE force requires a CASCADE dependent clause")
-            return f"{text} FORCE"
-        return text
+            return f"{handling.value} FORCE"
+        return handling.value
 
     def format_type_definition(self, expr: TypeDefinition) -> Tuple[str, tuple]:
         if not self.supports_type_objects():
@@ -624,14 +627,24 @@ class OracleTypeDDLMixin(UserDefinedTypeMixin):
             clause = self._format_attributes(attributes)
         return f"{keyword} ATTRIBUTE ({clause}) {suffix}".rstrip(), ()
 
+    def _format_method_action_body(self, action: Any) -> str:
+        """The ADD/DROP method statement, without its dependent-handling clause.
+
+        A group carries one trailing handling clause for all of its members, so
+        each member is asked for the statement alone.  The statement is composed
+        from the method, not recovered by trimming a suffix off rendered text.
+        """
+        if isinstance(action, OracleAlterTypeAddMethodAction):
+            return f"ADD {self._format_method(action.resolved_method)}"
+        if isinstance(action, OracleAlterTypeDropMethodAction):
+            return f"DROP {self._format_drop_method(action.resolved_method)}"
+        raise UnsupportedFeatureError(
+            self.name,
+            f"ALTER TYPE method action {action.action_kind}",
+        )
+
     def _format_method_action_group(self, actions: List[TypeAlterAction]) -> Tuple[str, tuple]:
-        action_parts: List[str] = []
-        for action in actions:
-            action_sql, _ = self.format_type_alter_action(action)
-            suffix = self._format_dependent_clause(cast(OracleTypeAlterAction, action))
-            if suffix and action_sql.endswith(suffix):
-                action_sql = action_sql[: -len(suffix)].rstrip()
-            action_parts.append(action_sql)
+        action_parts = [self._format_method_action_body(action) for action in actions]
         suffix = self._format_alter_dependent_group(actions)
         return f"{', '.join(action_parts)} {suffix}".rstrip(), ()
 
@@ -693,15 +706,9 @@ class OracleTypeDDLMixin(UserDefinedTypeMixin):
                 f"{self._format_dependent_clause(expr)}".rstrip(),
                 (),
             )
-        if isinstance(expr, OracleAlterTypeDropMethodAction):
+        if isinstance(expr, (OracleAlterTypeAddMethodAction, OracleAlterTypeDropMethodAction)):
             return (
-                f"DROP {self._format_drop_method(expr.resolved_method)} "
-                f"{self._format_dependent_clause(expr)}".rstrip(),
-                (),
-            )
-        if isinstance(expr, OracleAlterTypeAddMethodAction):
-            return (
-                f"ADD {self._format_method(expr.resolved_method)} "
+                f"{self._format_method_action_body(expr)} "
                 f"{self._format_dependent_clause(expr)}".rstrip(),
                 (),
             )
