@@ -7,6 +7,7 @@ This is the Oracle backend for [rhosocial-activerecord](https://github.com/rhoso
 
 - [CLI usage](cli/README.md) — all nine subcommands, connection flags, introspection types and output formats.
 - [Database Introspection](../introspection.md) — reading Oracle schema metadata.
+- [EXPLAIN and Plan Analysis](explain.md) — the typed `PLAN_TABLE` result and its index-usage verdict.
 - [Date/Time Expressions](../datetime-expressions.md) — Oracle date/time handling.
 - [Partitioning: DDL, Suggestions and Introspection](../partition.md) — partitioned tables, lifecycle suggestions and introspection.
 - [DML read-back and RETURNING INTO](returning.md) — how INSERT, UPDATE and DELETE obtain their row, and the fallback read timing.

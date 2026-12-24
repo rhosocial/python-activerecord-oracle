@@ -311,6 +311,22 @@ class OracleBackendMixin(
         autocommit = config.autocommit if isinstance(config, _AutocommitHolder) else True
         return not autocommit
 
+    def _parse_explain_result(self, raw_rows, sql: str, duration: float):
+        """Project PLAN_TABLE rows onto :class:`OracleExplainResult`.
+
+        This is the framework hook ``SyncExplainBackendMixin`` /
+        ``AsyncExplainBackendMixin`` calls once ``fetch_all()`` has read the
+        rows the ``EXPLAIN PLAN`` statement wrote.  It is pure parsing with no
+        I/O, so the synchronous and the asynchronous backend share it while
+        each still runs its own ``explain()`` coroutine/function -- neither
+        calls the other.
+        """
+        from ..explain import OracleExplainResult
+
+        return OracleExplainResult.from_raw_rows(
+            raw_rows=raw_rows, sql=sql, duration=duration
+        )
+
     CONNECTION_ERROR_CODES = {12541, 12514, 12170, 1017, 1033, 1089, 3135}
 
     def _is_connection_error(self, error: Exception) -> bool:

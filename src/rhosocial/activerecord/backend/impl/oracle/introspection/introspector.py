@@ -880,8 +880,32 @@ class OracleIntrospectorMixin(IntrospectorMixin):
         table_name: str,
         schema: str,
     ) -> List[IndexInfo]:
+        """Project ``INDEX_NAME``/``INDEX_TYPE``/... rows onto ``IndexInfo``.
+
+        Three facts core's ``IndexInfo`` can express come from this engine's
+        own vocabulary:
+
+        * ``is_visible`` is ``VISIBILITY``: an ``INVISIBLE`` index is one the
+          optimiser may not choose on its own.
+        * ``IndexColumnInfo.expression`` is ``COLUMN_EXPRESSION`` from
+          ``ALL_IND_EXPRESSIONS``; it is ``None`` for a plain column key.
+        * ``extra["iot"]`` marks an index on an index-organized table
+          (``ALL_TABLES.IOT_TYPE``, or the ``IOT - TOP`` index type).
+
+        ``IndexType`` maps only what core's enum holds: the B-tree family
+        (``NORMAL``, ``NORMAL/REV``, ``FUNCTION-BASED NORMAL`` and its
+        ``/REV`` spelling, and the ``IOT - TOP`` top index).  A bitmap, domain,
+        cluster or LOB index stays ``UNKNOWN`` because core has no member for
+        it, and inventing one would be a structural claim the enum does not
+        make; ``extra["oracle_index_type"]`` keeps the exact spelling, with
+        ``extra["bitmap"]`` / ``extra["function_based"]`` set beside it.
+        """
         index_type_map = {
             "NORMAL": IndexType.BTREE,
+            "NORMAL/REV": IndexType.BTREE,
+            "FUNCTION-BASED NORMAL": IndexType.BTREE,
+            "FUNCTION-BASED NORMAL/REV": IndexType.BTREE,
+            "IOT - TOP": IndexType.BTREE,
         }
         index_map: Dict[str, IndexInfo] = {}
         for row in rows:
@@ -892,13 +916,17 @@ class OracleIntrospectorMixin(IntrospectorMixin):
             constraint_type = str(row.get("CONSTRAINT_TYPE") or "").upper()
             is_primary = constraint_type == "P"
             if idx_name not in index_map:
-                idx_type_str = (row.get("INDEX_TYPE") or "NORMAL").upper()
-                uniqueness = row.get("UNIQUENESS", "NONUNIQUE")
+                idx_type_str = str(row.get("INDEX_TYPE") or "NORMAL").upper()
+                uniqueness = str(row.get("UNIQUENESS") or "NONUNIQUE").upper()
+                visibility = str(row.get("VISIBILITY") or "VISIBLE").upper()
+                iot_type = str(row.get("IOT_TYPE") or "").upper()
                 extra: Dict[str, Any] = {"oracle_index_type": idx_type_str}
-                if idx_type_str == "BITMAP":
+                if "BITMAP" in idx_type_str:
                     extra["bitmap"] = True
-                elif idx_type_str.startswith("FUNCTION-BASED"):
+                if idx_type_str.startswith("FUNCTION-BASED"):
                     extra["function_based"] = True
+                if iot_type in ("IOT", "IOT_OVERFLOW", "IOT_MAPPING") or idx_type_str.startswith("IOT"):
+                    extra["iot"] = True
                 index_map[idx_name] = IndexInfo(
                     name=idx_name,
                     table_name=table_name,
@@ -909,6 +937,7 @@ class OracleIntrospectorMixin(IntrospectorMixin):
                     is_unique=uniqueness == "UNIQUE" or is_primary,
                     is_primary=is_primary,
                     index_type=index_type_map.get(idx_type_str, IndexType.UNKNOWN),
+                    is_visible=visibility != "INVISIBLE",
                     columns=[],
                     extra=extra,
                 )
@@ -917,12 +946,13 @@ class OracleIntrospectorMixin(IntrospectorMixin):
                 # index itself are read from the column that brings them.
                 index_map[idx_name].is_primary = True
                 index_map[idx_name].is_unique = True
-            descend = row.get("DESCEND", "ASC")
+            descend = str(row.get("DESCEND") or "ASC").upper()
             index_map[idx_name].columns.append(
                 IndexColumnInfo(
                     name=row.get("COLUMN_NAME", ""),
                     ordinal_position=int(row.get("COLUMN_POSITION", 1)),
                     is_descending=descend == "DESC",
+                    expression=row.get("COLUMN_EXPRESSION") or None,
                 )
             )
         return list(index_map.values())

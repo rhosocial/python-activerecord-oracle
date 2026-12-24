@@ -1,11 +1,23 @@
-# explain/__init__.py
+# src/rhosocial/activerecord/backend/impl/oracle/explain/__init__.py
+"""Oracle EXPLAIN PLAN result types.
+
+This package models the rows ``EXPLAIN PLAN ... FOR <statement>`` writes to
+``PLAN_TABLE``: the typed row, the plan they form, and the index-usage verdict
+derived from it.
 """
-Oracle EXPLAIN result types.
 
-This module provides type definitions for Oracle EXPLAIN PLAN output,
-enabling structured access to query execution plans.
-"""
+from .types import (
+    OracleExplainResult,
+    OracleExplainRow,
+    OraclePlanAccessKind,
+    OraclePlanAccessSummary,
+    OraclePlanOperationCatalogue,
+)
 
-from .types import OracleExplainRow, OracleExplainResult
-
-__all__ = ['OracleExplainRow', 'OracleExplainResult']
+__all__ = [
+    "OracleExplainResult",
+    "OracleExplainRow",
+    "OraclePlanAccessKind",
+    "OraclePlanAccessSummary",
+    "OraclePlanOperationCatalogue",
+]

@@ -929,6 +929,20 @@ class OracleIntrospectionMixin:
         index that also backs a unique constraint. The joined
         ``CONSTRAINT_TYPE`` is projected as ``CONSTRAINT_TYPE`` precisely so the
         parser can tell the two apart.
+
+        Two facts core's ``IndexInfo`` can express need a third source each, and
+        both joins are ``LEFT`` so an ordinary index is never dropped:
+
+        * ``ALL_IND_EXPRESSIONS.COLUMN_EXPRESSION`` is the key text of a
+          function-based index's column. ``ALL_IND_COLUMNS`` names such a column
+          ``SYS_NC...$`` (or by its alias), so the expression has to come from
+          the expression view, matched on index owner/name and column position.
+        * ``ALL_TABLES.IOT_TYPE`` says the indexed object is index-organized
+          (``IOT``, ``IOT_OVERFLOW``, ``IOT_MAPPING``). ``ALL_INDEXES.TABLE_TYPE``
+          cannot answer this: in ``ALL_INDEXES`` it is always ``TABLE``.
+
+        ``VISIBILITY`` rides on ``ALL_INDEXES`` itself: ``INVISIBLE`` marks an
+        index the optimiser may not choose on its own.
         """
         from rhosocial.activerecord.backend.expression import (
             JoinClause, JoinType, Parameter, OrderByClause, QueryStatement,
@@ -966,6 +980,30 @@ class OracleIntrospectionMixin:
                 ),
             ),
         )
+        with_owner_table = JoinClause(
+            self,
+            left_table=with_primary_key,
+            right_table=self._relation("all_tables", "t"),
+            join_type=JoinType.LEFT,
+            condition=self._all_of(
+                self._equals(self._column("owner", "t"), self._column("table_owner", "i")),
+                self._equals(self._column("table_name", "t"), self._column("table_name", "i")),
+            ),
+        )
+        with_expression = JoinClause(
+            self,
+            left_table=with_owner_table,
+            right_table=self._relation("all_ind_expressions", "ie"),
+            join_type=JoinType.LEFT,
+            condition=self._all_of(
+                self._equals(self._column("index_owner", "ie"), self._column("owner", "i")),
+                self._equals(self._column("index_name", "ie"), self._column("index_name", "i")),
+                self._equals(
+                    self._column("column_position", "ie"),
+                    self._column("column_position", "ic"),
+                ),
+            ),
+        )
         return QueryStatement(
             self,
             select=[
@@ -976,8 +1014,11 @@ class OracleIntrospectionMixin:
                 self._column("column_name", "ic", "COLUMN_NAME"),
                 self._column("column_position", "ic", "COLUMN_POSITION"),
                 self._column("descend", "ic", "DESCEND"),
+                self._column("visibility", "i", "VISIBILITY"),
+                self._column("iot_type", "t", "IOT_TYPE"),
+                self._column("column_expression", "ie", "COLUMN_EXPRESSION"),
             ],
-            from_=with_primary_key,
+            from_=with_expression,
             where=self._where(
                 self._equals(
                     self._column("table_owner", "i"), Parameter(self, str(schema).upper())

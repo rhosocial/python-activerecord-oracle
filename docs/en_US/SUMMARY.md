@@ -6,6 +6,10 @@
 
 * [DML read-back and RETURNING INTO](returning.md)
 
+## Query Plans
+
+* [EXPLAIN and Plan Analysis](explain.md)
+
 ## Command Line
 
 * [CLI usage](cli/README.md)

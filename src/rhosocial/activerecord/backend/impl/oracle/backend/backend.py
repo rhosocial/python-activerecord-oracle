@@ -24,6 +24,7 @@ from rhosocial.activerecord.backend.errors import (
     QueryError,
     TransactionError,
 )
+from rhosocial.activerecord.backend.explain import SyncExplainBackendMixin
 from rhosocial.activerecord.backend.result import QueryResult
 from rhosocial.activerecord.backend.options import ExecutionOptions
 from rhosocial.activerecord.backend.schema import StatementType
@@ -83,7 +84,13 @@ def _is_numeric_python_type(python_type: Optional[Type]) -> bool:
     return False
 
 
-class OracleBackend(IntrospectorBackendMixin, OracleConcurrencyMixin, OracleBackendMixin, StorageBackend):
+class OracleBackend(
+    IntrospectorBackendMixin,
+    OracleConcurrencyMixin,
+    OracleBackendMixin,
+    SyncExplainBackendMixin,
+    StorageBackend,
+):
     """Oracle-specific backend implementation."""
 
     def __init__(self, **kwargs):

@@ -15,16 +15,20 @@ if TYPE_CHECKING:  # pragma: no cover
 _EXPLAIN_PLAN_FOR = "EXPLAIN PLAN FOR "
 
 #: Columns every supported Oracle release puts in PLAN_TABLE.
+#:
+#: ``POSITION`` is the row's position among its parent's children (sibling
+#: order, which ``ID`` only approximates), and ``PROJECTION`` is the set of
+#: columns the step needed -- the fact a covering-index question is actually
+#: asked about.  ``OTHER_XML`` is deliberately absent: it is a large opaque
+#: CLOB/XML payload (outline data, SQL ids, partition info) that no typed
+#: field in the row model reads, and projecting it would make every EXPLAIN
+#: cost a CLOB transfer for a value the result only carries unexamined.  A
+#: caller that wants it can project it from ``PLAN_TABLE`` itself; the raw
+#: dictionary cells of every row stay on ``OracleExplainResult.raw_rows``.
 PLAN_TABLE_QUERY = (
-    "SELECT ID, PARENT_ID, DEPTH, OPERATION, OPTIONS, OBJECT_NAME, "
+    "SELECT ID, PARENT_ID, DEPTH, POSITION, OPERATION, OPTIONS, OBJECT_NAME, "
     "OBJECT_TYPE, COST, CARDINALITY, BYTES, ACCESS_PREDICATES, "
-    "FILTER_PREDICATES FROM PLAN_TABLE "
-    "WHERE STATEMENT_ID = ? ORDER BY ID"
-)
-PLAN_TABLE_QUERY = (
-    "SELECT ID, PARENT_ID, DEPTH, OPERATION, OPTIONS, OBJECT_NAME, "
-    "OBJECT_TYPE, COST, CARDINALITY, BYTES, ACCESS_PREDICATES, "
-    "FILTER_PREDICATES FROM PLAN_TABLE "
+    "FILTER_PREDICATES, PROJECTION FROM PLAN_TABLE "
     "WHERE STATEMENT_ID = ? ORDER BY ID"
 )
 

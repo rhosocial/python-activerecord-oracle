@@ -23,6 +23,7 @@ from rhosocial.activerecord.backend.errors import (
     QueryError,
     TransactionError,
 )
+from rhosocial.activerecord.backend.explain import AsyncExplainBackendMixin
 from rhosocial.activerecord.backend.result import QueryResult
 from rhosocial.activerecord.backend.options import ExecutionOptions
 from rhosocial.activerecord.backend.schema import StatementType
@@ -55,7 +56,12 @@ from ..version import (
 from .backend import OracleBackend
 
 
-class AsyncOracleBackend(OracleBackendMixin, IntrospectorBackendMixin, AsyncStorageBackend):
+class AsyncOracleBackend(
+    OracleBackendMixin,
+    IntrospectorBackendMixin,
+    AsyncExplainBackendMixin,
+    AsyncStorageBackend,
+):
     """Oracle asynchronous backend implementation using oracledb thin mode."""
 
     # The async backend owns the same library logger as its sync twin so one
