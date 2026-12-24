@@ -276,6 +276,9 @@ class TestDialectProtocolConformance:
 # satisfies one by accident, the negative test fails and forces a conscious
 # decision (move to ORACLE_PROTOCOLS or revert).
 ORACLE_NOT_IMPLEMENTED = [
+    # Oracle has no INSERT OR IGNORE/REPLACE spelling; the core node refuses
+    # the modifier instead of rendering a plain INSERT.
+    dialect_protocols.InsertOrClauseSupport,
     # DDL in Oracle commits implicitly, so it is not transactional.
     dialect_protocols.TransactionalDDLSupport,
     # UUID value expressions (generation / nil-max constants / cast) are not
