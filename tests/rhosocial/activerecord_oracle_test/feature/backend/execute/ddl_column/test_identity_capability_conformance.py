@@ -31,7 +31,7 @@ the path refuses by name instead of silently dropping the key. The live servers
 are all 12+, so the below-12 refusal is a dialect-level test and the live case
 covers 12+.
 """
-from rhosocial.activerecord.base.derivation import _TableDeriver
+from rhosocial.activerecord.base.derivation import TableDeriver
 
 import uuid
 
@@ -366,7 +366,7 @@ class TestLegacyAutoIncrement:
                 _column(
                     dialect,
                     constraints=[_pk_constraint(dialect)],
-                    attributes=_TableDeriver.integer_auto_increment_parts(dialect, IntegerType(dialect))[1],
+                    attributes=TableDeriver.integer_auto_increment_parts(dialect, IntegerType(dialect))[1],
                 )
             ],
         )
@@ -494,7 +494,7 @@ class TestIdentityColumnShapes:
                 _column(
                     dialect,
                     constraints=[_pk_constraint(dialect)],
-                    attributes=_TableDeriver.integer_auto_increment_parts(dialect, IntegerType(dialect))[1],
+                    attributes=TableDeriver.integer_auto_increment_parts(dialect, IntegerType(dialect))[1],
                 )
             ],
         )
