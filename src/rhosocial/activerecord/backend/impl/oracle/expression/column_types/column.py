@@ -15,7 +15,7 @@ These live on ``OracleColumnDefinition`` (deriving the generic
 from typing import Optional, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.expression.statements import ColumnDefinition
-from rhosocial.activerecord.base import ColumnOptions
+from rhosocial.activerecord.backend.declaration import ColumnOptions
 
 if TYPE_CHECKING:  # pragma: no cover
     from rhosocial.activerecord.backend.dialect import SQLDialectBase
