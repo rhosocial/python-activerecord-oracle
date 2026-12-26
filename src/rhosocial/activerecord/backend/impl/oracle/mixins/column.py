@@ -329,6 +329,13 @@ class OracleModifyColumnMixin:
     def supports_row_movement(self) -> bool:
         return True
 
+    def supports_modify_default_attributes(self) -> bool:
+        return True
+
+    def supports_default_on_null(self) -> bool:
+        """Oracle introduced DEFAULT ON NULL in 12.1."""
+        return self.version_at_least((12, 1, 0))
+
     def format_set_unused_action(self, expr: "OracleSetUnusedColumnsAction") -> Tuple[str, tuple]:
         """Format ``SET UNUSED (c1, c2)`` for ALTER TABLE."""
         if self.version < (9, 0, 0):
@@ -426,3 +433,41 @@ class OracleModifyColumnMixin:
                 ),
             )
         return ("ENABLE ROW MOVEMENT" if expr.enable else "DISABLE ROW MOVEMENT"), ()
+
+    def format_modify_default_attributes_action(
+        self, expr: "OracleModifyDefaultAttributesAction"
+    ) -> Tuple[str, tuple]:
+        """Format ``MODIFY DEFAULT ATTRIBUTES ...`` for ALTER TABLE."""
+        if self.version < (9, 0, 0):
+            raise UnsupportedFeatureError(
+                self.name,
+                "ALTER TABLE MODIFY DEFAULT ATTRIBUTES",
+                suggestion=(
+                    f"Oracle {self.version} does not support MODIFY DEFAULT "
+                    "ATTRIBUTES; it requires Oracle 9i or later."
+                ),
+            )
+        sql = "MODIFY DEFAULT ATTRIBUTES"
+        if getattr(expr, "partition_name", None) is not None:
+            sql += f" FOR PARTITION {self.format_identifier(expr.partition_name)}"
+        sql += f" TABLESPACE {self.format_identifier(expr.tablespace_name)}"
+        return sql, ()
+
+    def format_modify_column_default_on_null_action(
+        self, expr: "OracleModifyColumnDefaultOnNullAction"
+    ) -> Tuple[str, tuple]:
+        """Format ``MODIFY (col DEFAULT [ON NULL] expr)`` for ALTER TABLE."""
+        if self.version < (12, 1, 0):
+            raise UnsupportedFeatureError(
+                self.name,
+                "ALTER TABLE MODIFY column DEFAULT ON NULL",
+                suggestion=(
+                    f"Oracle {self.version} does not support DEFAULT ON NULL; "
+                    "it requires Oracle 12c (12.1) or later."
+                ),
+            )
+        col = self.format_identifier(expr.column_name)
+        default_sql = self.inline_sql_literal(expr.default)
+        if expr.on_null:
+            return f"MODIFY ({col} DEFAULT ON NULL {default_sql})", ()
+        return f"MODIFY ({col} DEFAULT {default_sql})", ()

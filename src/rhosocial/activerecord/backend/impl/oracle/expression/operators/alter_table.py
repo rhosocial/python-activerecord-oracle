@@ -247,3 +247,85 @@ class OracleModifyColumnVisibilityAction(AlterTableAction):
     def format_method(self) -> str:
         """The dialect formatting method that renders this expression."""
         return "format_modify_column_visibility_action"
+
+
+class OracleModifyDefaultAttributesAction(AlterTableAction):
+    """Oracle ``ALTER TABLE ... MODIFY DEFAULT ATTRIBUTES ...`` action.
+
+    Changes default physical attributes for a partitioned table, or for a
+    named partition when ``partition_name`` is supplied.
+
+    This covers the storage-clause subset that is clearly modelable as a
+    typed action: ``TABLESPACE``.  Other default-attribute clauses (logging,
+    compression, PCTFREE, etc.) are intentionally not guessed here.
+
+    Args:
+        dialect: the Oracle dialect instance.
+        tablespace_name: target tablespace for future partition segments.
+        partition_name: optional partition name for ``FOR PARTITION``.
+    """
+
+    def __init__(
+        self,
+        dialect: "OracleDialect",
+        *,
+        tablespace_name: str,
+        partition_name: str | None = None,
+    ):
+        super().__init__(dialect)
+        if not isinstance(tablespace_name, str) or not tablespace_name.strip():
+            raise ValueError("tablespace_name must be a non-empty string")
+        if partition_name is not None and (
+            not isinstance(partition_name, str) or not partition_name.strip()
+        ):
+            raise ValueError("partition_name must be a non-empty string when provided")
+        self.tablespace_name = tablespace_name
+        self.partition_name = partition_name
+
+    @property
+    def format_method(self) -> str:
+        """The dialect formatting method that renders this expression."""
+        return "format_modify_default_attributes_action"
+
+
+class OracleModifyColumnDefaultOnNullAction(AlterTableAction):
+    """Oracle ``ALTER TABLE ... MODIFY (col DEFAULT [ON NULL] expr)`` action.
+
+    Sets a column default with an explicit ``ON NULL`` toggle.  Oracle 12c
+    introduced ``DEFAULT ON NULL`` so that an explicit ``NULL`` on insert is
+    replaced by the default value (unlike plain ``DEFAULT``, which applies
+    only when the column is omitted).
+
+    This is a dedicated Oracle action because the core ``AlterColumnAction``
+    default path has no ``ON NULL`` concept.
+
+    Args:
+        dialect: the Oracle dialect instance.
+        column_name: name of the column to change.
+        default: default value (rendered as a SQL literal by the formatter).
+            ``None`` renders as SQL ``NULL``.
+        on_null: when True emit ``DEFAULT ON NULL``; when False emit
+            ``DEFAULT``.
+    """
+
+    def __init__(
+        self,
+        dialect: "OracleDialect",
+        column_name: str,
+        *,
+        default: object = None,
+        on_null: bool = True,
+    ):
+        super().__init__(dialect)
+        if not isinstance(column_name, str) or not column_name.strip():
+            raise ValueError("column_name must be a non-empty string")
+        if not isinstance(on_null, bool):
+            raise ValueError("on_null must be a boolean")
+        self.column_name = column_name
+        self.default = default
+        self.on_null = on_null
+
+    @property
+    def format_method(self) -> str:
+        """The dialect formatting method that renders this expression."""
+        return "format_modify_column_default_on_null_action"

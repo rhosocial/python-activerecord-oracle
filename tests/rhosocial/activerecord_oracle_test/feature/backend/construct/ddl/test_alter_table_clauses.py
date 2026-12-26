@@ -17,7 +17,9 @@ from rhosocial.activerecord.backend.expression.statements import AlterTableState
 from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
 from rhosocial.activerecord.backend.impl.oracle.expression import (
     OracleDropUnusedColumnsAction,
+    OracleModifyColumnDefaultOnNullAction,
     OracleModifyColumnVisibilityAction,
+    OracleModifyDefaultAttributesAction,
     OracleMoveTableAction,
     OracleReadOnlyAction,
     OracleRowMovementAction,
@@ -39,6 +41,8 @@ class TestAlterTableCapabilities:
         assert dialect.supports_shrink_space() is True
         assert dialect.supports_read_only() is True
         assert dialect.supports_row_movement() is True
+        assert dialect.supports_modify_default_attributes() is True
+        assert dialect.supports_default_on_null() is True
 
 
 class TestOracleSetUnusedColumnsAction:
@@ -284,3 +288,113 @@ class TestOracleModifyColumnVisibilityAction:
         d12 = OracleDialect(version=(12, 1, 0))
         with pytest.raises(ValueError, match="column_name"):
             OracleModifyColumnVisibilityAction(d12, "", visible=False)
+
+
+class TestOracleModifyDefaultAttributesAction:
+    def test_modify_default_attributes_tablespace(self, dialect):
+        alter = AlterTableStatement(
+            dialect,
+            Table(dialect, "t"),
+            action=OracleModifyDefaultAttributesAction(dialect, tablespace_name="users"),
+        )
+        sql, params = alter.to_sql()
+        assert sql == 'ALTER TABLE "T" MODIFY DEFAULT ATTRIBUTES TABLESPACE "USERS"'
+        assert params == ()
+
+    def test_modify_default_attributes_for_partition_tablespace(self, dialect):
+        alter = AlterTableStatement(
+            dialect,
+            Table(dialect, "t"),
+            action=OracleModifyDefaultAttributesAction(
+                dialect, tablespace_name="users", partition_name="p1"
+            ),
+        )
+        sql, params = alter.to_sql()
+        assert sql == (
+            'ALTER TABLE "T" MODIFY DEFAULT ATTRIBUTES FOR PARTITION "P1" '
+            'TABLESPACE "USERS"'
+        )
+        assert params == ()
+
+    def test_modify_default_attributes_tablespace_name_validation(self, dialect):
+        with pytest.raises(ValueError, match="tablespace_name"):
+            OracleModifyDefaultAttributesAction(dialect, tablespace_name="")
+
+    def test_modify_default_attributes_partition_name_validation(self, dialect):
+        with pytest.raises(ValueError, match="partition_name"):
+            OracleModifyDefaultAttributesAction(
+                dialect, tablespace_name="users", partition_name=" "
+            )
+
+    def test_modify_default_attributes_below_9i_raises(self):
+        d8 = OracleDialect(version=(8, 1, 0))
+        alter = AlterTableStatement(
+            d8,
+            Table(d8, "t"),
+            action=OracleModifyDefaultAttributesAction(d8, tablespace_name="users"),
+        )
+        with pytest.raises(UnsupportedFeatureError, match="MODIFY DEFAULT ATTRIBUTES"):
+            alter.to_sql()
+
+
+class TestOracleModifyColumnDefaultOnNullAction:
+    def test_default_on_null(self):
+        d12 = OracleDialect(version=(12, 1, 0))
+        alter = AlterTableStatement(
+            d12,
+            Table(d12, "t"),
+            action=OracleModifyColumnDefaultOnNullAction(
+                d12, "c1", default="x", on_null=True
+            ),
+        )
+        sql, params = alter.to_sql()
+        assert sql == "ALTER TABLE \"T\" MODIFY (\"C1\" DEFAULT ON NULL 'x')"
+        assert params == ()
+
+    def test_default_without_on_null_toggle(self):
+        d12 = OracleDialect(version=(12, 1, 0))
+        alter = AlterTableStatement(
+            d12,
+            Table(d12, "t"),
+            action=OracleModifyColumnDefaultOnNullAction(
+                d12, "c1", default=7, on_null=False
+            ),
+        )
+        sql, params = alter.to_sql()
+        assert sql == 'ALTER TABLE "T" MODIFY ("C1" DEFAULT 7)'
+        assert params == ()
+
+    def test_default_on_null_with_null_literal(self):
+        d12 = OracleDialect(version=(12, 1, 0))
+        alter = AlterTableStatement(
+            d12,
+            Table(d12, "t"),
+            action=OracleModifyColumnDefaultOnNullAction(
+                d12, "c1", default=None, on_null=True
+            ),
+        )
+        sql, params = alter.to_sql()
+        assert sql == 'ALTER TABLE "T" MODIFY ("C1" DEFAULT ON NULL NULL)'
+        assert params == ()
+
+    def test_default_on_null_version_gate(self):
+        d11 = OracleDialect(version=(11, 2, 0))
+        alter = AlterTableStatement(
+            d11,
+            Table(d11, "t"),
+            action=OracleModifyColumnDefaultOnNullAction(
+                d11, "c1", default=1, on_null=True
+            ),
+        )
+        with pytest.raises(UnsupportedFeatureError, match="DEFAULT ON NULL"):
+            alter.to_sql()
+
+    def test_default_on_null_name_validation(self):
+        d12 = OracleDialect(version=(12, 1, 0))
+        with pytest.raises(ValueError, match="column_name"):
+            OracleModifyColumnDefaultOnNullAction(d12, "", default=1, on_null=True)
+
+    def test_default_on_null_bool_validation(self):
+        d12 = OracleDialect(version=(12, 1, 0))
+        with pytest.raises(ValueError, match="on_null must be a boolean"):
+            OracleModifyColumnDefaultOnNullAction(d12, "c1", default=1, on_null=1)  # type: ignore[arg-type]

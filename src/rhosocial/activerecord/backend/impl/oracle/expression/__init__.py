@@ -25,6 +25,8 @@ from .operators import (
     OracleMoveTableAction,
     OracleModifyColumnVisibilityAction, OracleShrinkSpaceAction,
     OracleReadOnlyAction, OracleRowMovementAction,
+    OracleModifyDefaultAttributesAction,
+    OracleModifyColumnDefaultOnNullAction,
     OracleEnableConstraintAction,
     OracleDisableConstraintAction,
     OracleModifyConstraintAction,
@@ -133,6 +135,8 @@ __all__ = [
     'OracleMoveTableAction',
     'OracleModifyColumnVisibilityAction', 'OracleShrinkSpaceAction',
     'OracleReadOnlyAction', 'OracleRowMovementAction',
+    'OracleModifyDefaultAttributesAction',
+    'OracleModifyColumnDefaultOnNullAction',
     # Constraint-state actions (ENABLE / DISABLE / MODIFY CONSTRAINT)
     'OracleEnableConstraintAction', 'OracleDisableConstraintAction',
     'OracleModifyConstraintAction',

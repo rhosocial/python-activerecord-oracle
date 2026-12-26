@@ -18,6 +18,8 @@ def test_ddl_exports_migration_surface():
         "OracleReadOnlyAction",
         "OracleRowMovementAction",
         "OracleModifyColumnVisibilityAction",
+        "OracleModifyDefaultAttributesAction",
+        "OracleModifyColumnDefaultOnNullAction",
         # partition maintenance
         "OracleAddPartitionStatement",
         "OracleDropPartitionStatement",

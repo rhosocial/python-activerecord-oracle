@@ -70,6 +70,8 @@ from .operators.alter_table import (
     OracleReadOnlyAction,
     OracleRowMovementAction,
     OracleModifyColumnVisibilityAction,
+    OracleModifyDefaultAttributesAction,
+    OracleModifyColumnDefaultOnNullAction,
 )
 from .operators.constraint_state import (
     OracleEnableConstraintAction,
@@ -204,6 +206,8 @@ __all__ = [
     "OracleDropUnusedColumnsAction",
     "OracleMoveTableAction",
     "OracleModifyColumnVisibilityAction",
+    "OracleModifyDefaultAttributesAction",
+    "OracleModifyColumnDefaultOnNullAction",
     "OracleShrinkSpaceAction",
     "OracleReadOnlyAction",
     "OracleRowMovementAction",
