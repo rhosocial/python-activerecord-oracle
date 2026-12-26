@@ -376,7 +376,7 @@ class OracleModifyColumnMixin:
                     "MOVE; it requires Oracle 9i or later."
                 ),
             )
-        if getattr(expr, "online", False) and self.version < (12, 2, 0):
+        if expr.online and self.version < (12, 2, 0):
             raise UnsupportedFeatureError(
                 self.name,
                 "ALTER TABLE MOVE ONLINE",
@@ -386,7 +386,7 @@ class OracleModifyColumnMixin:
                 ),
             )
         sql = "MOVE"
-        if getattr(expr, "online", False):
+        if expr.online:
             sql += " ONLINE"
         if expr.tablespace_name is not None:
             sql += f" TABLESPACE {self.format_identifier(expr.tablespace_name)}"
@@ -448,7 +448,7 @@ class OracleModifyColumnMixin:
                 ),
             )
         sql = "MODIFY DEFAULT ATTRIBUTES"
-        if getattr(expr, "partition_name", None) is not None:
+        if expr.partition_name is not None:
             sql += f" FOR PARTITION {self.format_identifier(expr.partition_name)}"
         sql += f" TABLESPACE {self.format_identifier(expr.tablespace_name)}"
         return sql, ()
