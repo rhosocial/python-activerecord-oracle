@@ -22,7 +22,8 @@ from .functions import (
 from .operators import (
     OraclePivot, OracleUnpivot,
     OracleSetUnusedColumnsAction, OracleDropUnusedColumnsAction,
-    OracleMoveTableAction, OracleShrinkSpaceAction,
+    OracleMoveTableAction,
+    OracleModifyColumnVisibilityAction, OracleShrinkSpaceAction,
     OracleReadOnlyAction, OracleRowMovementAction,
     OracleEnableConstraintAction,
     OracleDisableConstraintAction,
@@ -129,7 +130,8 @@ __all__ = [
     'OraclePurgeObjectType', 'OraclePurgeStatement',
     # ALTER TABLE table-level clause actions
     'OracleSetUnusedColumnsAction', 'OracleDropUnusedColumnsAction',
-    'OracleMoveTableAction', 'OracleShrinkSpaceAction',
+    'OracleMoveTableAction',
+    'OracleModifyColumnVisibilityAction', 'OracleShrinkSpaceAction',
     'OracleReadOnlyAction', 'OracleRowMovementAction',
     # Constraint-state actions (ENABLE / DISABLE / MODIFY CONSTRAINT)
     'OracleEnableConstraintAction', 'OracleDisableConstraintAction',

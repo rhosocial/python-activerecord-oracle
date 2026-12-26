@@ -88,13 +88,23 @@ class OracleMoveTableAction(AlterTableAction):
 
     Args:
         dialect: the Oracle dialect instance.
+        tablespace_name: optional target tablespace name.
+        online: when True, emit ``ONLINE`` (Oracle 12c+).
     """
 
     def __init__(
         self,
         dialect: "OracleDialect",
+        *,
+        tablespace_name: str | None = None,
+        online: bool = False,
     ):
         super().__init__(dialect)
+        if tablespace_name is not None:
+            if not isinstance(tablespace_name, str) or not tablespace_name.strip():
+                raise ValueError("tablespace_name must be a non-empty string when provided")
+        self.tablespace_name = tablespace_name
+        self.online = bool(online)
 
     @property
     def format_method(self) -> str:
@@ -206,3 +216,34 @@ class OracleRowMovementAction(AlterTableAction):
     def format_method(self) -> str:
         """The dialect formatting method that renders this expression."""
         return "format_row_movement_statement"
+
+
+class OracleModifyColumnVisibilityAction(AlterTableAction):
+    """Oracle ``ALTER TABLE ... MODIFY (col VISIBLE|INVISIBLE)`` action.
+
+    Changes a column's visibility. Invisible columns are omitted from
+    ``SELECT *`` expansion but remain addressable by name (Oracle 12c+).
+
+    Args:
+        dialect: the Oracle dialect instance.
+        column_name: name of the column to change.
+        visible: when True emit ``VISIBLE``; when False emit ``INVISIBLE``.
+    """
+
+    def __init__(
+        self,
+        dialect: "OracleDialect",
+        column_name: str,
+        *,
+        visible: bool,
+    ):
+        super().__init__(dialect)
+        if not isinstance(column_name, str) or not column_name.strip():
+            raise ValueError("column_name must be a non-empty string")
+        self.column_name = column_name
+        self.visible = bool(visible)
+
+    @property
+    def format_method(self) -> str:
+        """The dialect formatting method that renders this expression."""
+        return "format_modify_column_visibility_action"

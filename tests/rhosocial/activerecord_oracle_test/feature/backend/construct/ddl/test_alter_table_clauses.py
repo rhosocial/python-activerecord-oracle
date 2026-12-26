@@ -17,6 +17,7 @@ from rhosocial.activerecord.backend.expression.statements import AlterTableState
 from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
 from rhosocial.activerecord.backend.impl.oracle.expression import (
     OracleDropUnusedColumnsAction,
+    OracleModifyColumnVisibilityAction,
     OracleMoveTableAction,
     OracleReadOnlyAction,
     OracleRowMovementAction,
@@ -219,3 +220,67 @@ class TestAlterTableVersionBoundary:
         for action, expected in cases:
             alter = AlterTableStatement(d10, Table(d10, "t"), action=action)
             assert alter.to_sql()[0] == expected
+
+
+class TestOracleMoveTableActionExtended:
+    def test_move_tablespace(self, dialect):
+        alter = AlterTableStatement(
+            dialect, Table(dialect, "t"), action=OracleMoveTableAction(dialect, tablespace_name="users")
+        )
+        sql, params = alter.to_sql()
+        assert sql == 'ALTER TABLE "T" MOVE TABLESPACE "USERS"'
+        assert params == ()
+
+    def test_move_online_tablespace(self):
+        d12 = OracleDialect(version=(12, 2, 0))
+        alter = AlterTableStatement(
+            d12, Table(d12, "t"), action=OracleMoveTableAction(d12, online=True, tablespace_name="users")
+        )
+        sql, params = alter.to_sql()
+        assert sql == 'ALTER TABLE "T" MOVE ONLINE TABLESPACE "USERS"'
+        assert params == ()
+
+    def test_move_online_below_12_2_raises(self):
+        d121 = OracleDialect(version=(12, 1, 0))
+        alter = AlterTableStatement(
+            d121, Table(d121, "t"), action=OracleMoveTableAction(d121, online=True)
+        )
+        with pytest.raises(UnsupportedFeatureError, match="MOVE ONLINE"):
+            alter.to_sql()
+
+    def test_move_tablespace_name_validation(self, dialect):
+        with pytest.raises(ValueError, match="tablespace_name"):
+            OracleMoveTableAction(dialect, tablespace_name="")
+
+
+class TestOracleModifyColumnVisibilityAction:
+    def test_modify_column_invisible(self):
+        d12 = OracleDialect(version=(12, 1, 0))
+        alter = AlterTableStatement(
+            d12, Table(d12, "t"), action=OracleModifyColumnVisibilityAction(d12, "c1", visible=False)
+        )
+        sql, params = alter.to_sql()
+        assert sql == 'ALTER TABLE "T" MODIFY ("C1" INVISIBLE)'
+        assert params == ()
+
+    def test_modify_column_visible(self):
+        d12 = OracleDialect(version=(12, 1, 0))
+        alter = AlterTableStatement(
+            d12, Table(d12, "t"), action=OracleModifyColumnVisibilityAction(d12, "c1", visible=True)
+        )
+        sql, params = alter.to_sql()
+        assert sql == 'ALTER TABLE "T" MODIFY ("C1" VISIBLE)'
+        assert params == ()
+
+    def test_modify_column_visibility_version_gate(self):
+        d11 = OracleDialect(version=(11, 2, 0))
+        alter = AlterTableStatement(
+            d11, Table(d11, "t"), action=OracleModifyColumnVisibilityAction(d11, "c1", visible=False)
+        )
+        with pytest.raises(UnsupportedFeatureError, match="visibility"):
+            alter.to_sql()
+
+    def test_modify_column_visibility_name_validation(self):
+        d12 = OracleDialect(version=(12, 1, 0))
+        with pytest.raises(ValueError, match="column_name"):
+            OracleModifyColumnVisibilityAction(d12, "", visible=False)

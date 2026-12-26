@@ -14,6 +14,7 @@ class _Valued(Protocol):
 if TYPE_CHECKING:
     from ..expression.operators.alter_table import (
         OracleDropUnusedColumnsAction,
+        OracleModifyColumnVisibilityAction,
         OracleMoveTableAction,
         OracleReadOnlyAction,
         OracleRowMovementAction,
@@ -173,6 +174,23 @@ class OracleModifyColumnMixin:
         col_sql, col_params = self.format_column_definition(col)
         sql = f"MODIFY ({col_sql})"
         return sql, col_params
+
+    def format_modify_column_visibility_action(
+        self, expr: "OracleModifyColumnVisibilityAction"
+    ) -> Tuple[str, tuple]:
+        """Format ``MODIFY (col VISIBLE|INVISIBLE)`` for ALTER TABLE."""
+        if self.version < (12, 1, 0):
+            raise UnsupportedFeatureError(
+                self.name,
+                "ALTER TABLE MODIFY column visibility",
+                suggestion=(
+                    f"Oracle {self.version} does not support column visibility; "
+                    "it requires Oracle 12c (12.1) or later."
+                ),
+            )
+        visibility = "VISIBLE" if expr.visible else "INVISIBLE"
+        col = self.format_identifier(expr.column_name)
+        return f"MODIFY ({col} {visibility})", ()
 
     def format_rename_column_action(self, expr: "RenameObject") -> Tuple[str, tuple]:
         """Format RENAME COLUMN action for ALTER TABLE."""
@@ -351,7 +369,21 @@ class OracleModifyColumnMixin:
                     "MOVE; it requires Oracle 9i or later."
                 ),
             )
-        return "MOVE", ()
+        if getattr(expr, "online", False) and self.version < (12, 2, 0):
+            raise UnsupportedFeatureError(
+                self.name,
+                "ALTER TABLE MOVE ONLINE",
+                suggestion=(
+                    f"Oracle {self.version} does not support MOVE ONLINE; "
+                    "it requires Oracle 12.2 or later."
+                ),
+            )
+        sql = "MOVE"
+        if getattr(expr, "online", False):
+            sql += " ONLINE"
+        if expr.tablespace_name is not None:
+            sql += f" TABLESPACE {self.format_identifier(expr.tablespace_name)}"
+        return sql, ()
 
     def format_shrink_space_statement(self, expr: "OracleShrinkSpaceAction") -> Tuple[str, tuple]:
         """Format ``SHRINK SPACE [CASCADE]`` for ALTER TABLE."""
