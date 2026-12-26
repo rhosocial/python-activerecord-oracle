@@ -1,0 +1,182 @@
+﻿# src/rhosocial/activerecord/backend/impl/oracle/expression/ddl.py
+"""Oracle migration-facing DDL surface.
+
+Re-exports base DDL statements/actions and Oracle-specific DDL statements.
+Import migration DDL from this module so migrations stay bound to the Oracle
+backend's own expression namespace.
+"""
+
+from rhosocial.activerecord.backend.expression.statements.ddl_table import (
+    CreateTableStatement,
+    DropTableStatement,
+)
+from rhosocial.activerecord.backend.expression.statements.ddl_alter import (
+    AlterTableStatement,
+    AlterTableAction,
+    AlterTableActionType,
+    AddColumnAction,
+    DropColumnAction,
+    AlterColumnAction,
+    AddTableConstraintAction,
+    DropTableConstraintAction,
+    AlterConstraintAction,
+    RenameTableAction,
+    RenameColumnAction,
+    AddIndexAction,
+    DropIndexAction,
+    ColumnAlterOperation,
+)
+from rhosocial.activerecord.backend.expression.statements.ddl_index import (
+    CreateIndexStatement,
+    DropIndexStatement,
+)
+from rhosocial.activerecord.backend.expression.statements.ddl_view import (
+    CreateViewStatement,
+    DropViewStatement,
+    CreateMaterializedViewStatement,
+    DropMaterializedViewStatement,
+)
+from rhosocial.activerecord.backend.expression.statements.ddl_schema import (
+    CreateSchemaStatement,
+    DropSchemaStatement,
+)
+from rhosocial.activerecord.backend.expression.statements.ddl_sequence import (
+    CreateSequenceStatement,
+    DropSequenceStatement,
+    AlterSequenceStatement,
+)
+from rhosocial.activerecord.backend.expression.statements.ddl_trigger import (
+    CreateTriggerStatement,
+    DropTriggerStatement,
+)
+from rhosocial.activerecord.backend.expression.statements.ddl_function import (
+    CreateFunctionStatement,
+    DropFunctionStatement,
+)
+from rhosocial.activerecord.backend.expression.statements.ddl_type import (
+    CreateTypeStatement,
+    AlterTypeStatement,
+    DropTypeStatement,
+)
+from rhosocial.activerecord.backend.expression.statements.ddl_truncate import (
+    TruncateStatement,
+)
+
+from .operators.alter_table import (
+    OracleSetUnusedColumnsAction,
+    OracleDropUnusedColumnsAction,
+    OracleMoveTableAction,
+    OracleShrinkSpaceAction,
+    OracleReadOnlyAction,
+    OracleRowMovementAction,
+)
+from .operators.constraint_state import (
+    OracleEnableConstraintAction,
+    OracleDisableConstraintAction,
+    OracleModifyConstraintAction,
+)
+from .statements.sequence import (
+    OracleCreateSequenceStatement,
+    OracleDropSequenceStatement,
+)
+from .statements.materialized_view import (
+    OracleCreateMaterializedViewStatement,
+    OracleDropMaterializedViewStatement,
+    OracleRefreshMaterializedViewStatement,
+)
+from .statements.trigger import (
+    OracleEnableTriggerStatement,
+    OracleDisableTriggerStatement,
+)
+from .statements.comment import OracleCommentOnStatement
+from .statements.ddl.routine import (
+    OracleCreateProcedureStatement,
+    OracleCreateFunctionStatement,
+    OracleCreatePackageStatement,
+    OracleCreatePackageBodyStatement,
+    OracleDropRoutineStatement,
+)
+from .statements.ddl.synonym import (
+    OracleCreateSynonymStatement,
+    OracleDropSynonymStatement,
+)
+from .statements.ddl.database_link import (
+    OracleCreateDatabaseLinkStatement,
+    OracleDropDatabaseLinkStatement,
+)
+from .statements.ddl.type import (
+    OracleObjectTypeDefinition,
+    OracleVarrayTypeDefinition,
+    OracleNestedTableTypeDefinition,
+    OracleCreateTypeBodyStatement,
+    OracleDropTypeBodyStatement,
+)
+
+__all__ = [
+    "CreateTableStatement",
+    "DropTableStatement",
+    "TruncateStatement",
+    "AlterTableStatement",
+    "AlterTableAction",
+    "AlterTableActionType",
+    "AddColumnAction",
+    "DropColumnAction",
+    "AlterColumnAction",
+    "AddTableConstraintAction",
+    "DropTableConstraintAction",
+    "AlterConstraintAction",
+    "RenameTableAction",
+    "RenameColumnAction",
+    "AddIndexAction",
+    "DropIndexAction",
+    "ColumnAlterOperation",
+    "CreateIndexStatement",
+    "DropIndexStatement",
+    "CreateViewStatement",
+    "DropViewStatement",
+    "CreateMaterializedViewStatement",
+    "DropMaterializedViewStatement",
+    "CreateSchemaStatement",
+    "DropSchemaStatement",
+    "CreateSequenceStatement",
+    "DropSequenceStatement",
+    "AlterSequenceStatement",
+    "CreateTriggerStatement",
+    "DropTriggerStatement",
+    "CreateFunctionStatement",
+    "DropFunctionStatement",
+    "CreateTypeStatement",
+    "AlterTypeStatement",
+    "DropTypeStatement",
+    "OracleSetUnusedColumnsAction",
+    "OracleDropUnusedColumnsAction",
+    "OracleMoveTableAction",
+    "OracleShrinkSpaceAction",
+    "OracleReadOnlyAction",
+    "OracleRowMovementAction",
+    "OracleEnableConstraintAction",
+    "OracleDisableConstraintAction",
+    "OracleModifyConstraintAction",
+    "OracleCreateSequenceStatement",
+    "OracleDropSequenceStatement",
+    "OracleCreateMaterializedViewStatement",
+    "OracleDropMaterializedViewStatement",
+    "OracleRefreshMaterializedViewStatement",
+    "OracleEnableTriggerStatement",
+    "OracleDisableTriggerStatement",
+    "OracleCommentOnStatement",
+    "OracleCreateProcedureStatement",
+    "OracleCreateFunctionStatement",
+    "OracleCreatePackageStatement",
+    "OracleCreatePackageBodyStatement",
+    "OracleDropRoutineStatement",
+    "OracleCreateSynonymStatement",
+    "OracleDropSynonymStatement",
+    "OracleCreateDatabaseLinkStatement",
+    "OracleDropDatabaseLinkStatement",
+    "OracleObjectTypeDefinition",
+    "OracleVarrayTypeDefinition",
+    "OracleNestedTableTypeDefinition",
+    "OracleCreateTypeBodyStatement",
+    "OracleDropTypeBodyStatement",
+]

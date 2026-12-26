@@ -170,3 +170,6 @@ __all__ = [
     'OraclePercentileDiscFunction', 'OracleJsonValueFunction',
     'OracleJsonQueryFunction', 'OracleJsonTableFunction',
 ]
+
+from . import ddl  # migration-facing DDL surface
+
