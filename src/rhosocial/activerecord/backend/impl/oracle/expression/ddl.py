@@ -75,6 +75,23 @@ from .operators.constraint_state import (
     OracleDisableConstraintAction,
     OracleModifyConstraintAction,
 )
+from .operators.partition_lifecycle import (
+    OracleAddPartitionStatement,
+    OracleDropPartitionStatement,
+    OracleSplitPartitionStatement,
+    OracleMergePartitionsStatement,
+    OracleExchangePartitionStatement,
+    OracleCoalescePartitionExpression,
+    OracleMovePartitionStatement,
+    OracleTruncatePartitionStatement,
+)
+from .query_parts.partition import (
+    OraclePartitionByRange,
+    OraclePartitionByList,
+    OraclePartitionByHash,
+    OracleIntervalPartitionClause,
+    OracleReferencePartitionClause,
+)
 from .statements.sequence import (
     OracleCreateSequenceStatement,
     OracleDropSequenceStatement,
@@ -157,6 +174,19 @@ __all__ = [
     "OracleEnableConstraintAction",
     "OracleDisableConstraintAction",
     "OracleModifyConstraintAction",
+    "OracleAddPartitionStatement",
+    "OracleDropPartitionStatement",
+    "OracleSplitPartitionStatement",
+    "OracleMergePartitionsStatement",
+    "OracleExchangePartitionStatement",
+    "OracleCoalescePartitionExpression",
+    "OracleMovePartitionStatement",
+    "OracleTruncatePartitionStatement",
+    "OraclePartitionByRange",
+    "OraclePartitionByList",
+    "OraclePartitionByHash",
+    "OracleIntervalPartitionClause",
+    "OracleReferencePartitionClause",
     "OracleCreateSequenceStatement",
     "OracleDropSequenceStatement",
     "OracleCreateMaterializedViewStatement",
@@ -180,3 +210,4 @@ __all__ = [
     "OracleCreateTypeBodyStatement",
     "OracleDropTypeBodyStatement",
 ]
+
