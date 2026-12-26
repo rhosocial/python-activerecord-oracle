@@ -1,4 +1,4 @@
-﻿# src/rhosocial/activerecord/backend/impl/oracle/expression/ddl.py
+# src/rhosocial/activerecord/backend/impl/oracle/expression/ddl.py
 """Oracle migration-facing DDL surface.
 
 Re-exports base DDL statements/actions and Oracle-specific DDL statements.
