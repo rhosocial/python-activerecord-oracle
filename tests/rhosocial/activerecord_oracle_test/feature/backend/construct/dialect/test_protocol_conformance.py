@@ -153,6 +153,8 @@ ORACLE_PROTOCOLS = [
     dialect_protocols.ReturningDeleteSupport,
     dialect_protocols.ReturningOptionsSupport,
     dialect_protocols.SetOperationSupport,
+    dialect_protocols.NamedArgumentSupport,
+    dialect_protocols.OperatorPredicateSupport,
     dialect_protocols.TemporalTableSupport,
     dialect_protocols.UpsertSupport,
     dialect_protocols.WildcardSupport,
