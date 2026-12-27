@@ -1,16 +1,35 @@
 # src/rhosocial/activerecord/backend/impl/oracle/mixins/set_operation.py
-"""Oracle set-operation formatting mixin."""
+"""Oracle set-operation spelling and capability declarations.
 
-from typing import Tuple, TYPE_CHECKING
+Oracle has no ``EXCEPT``: the set difference is spelled ``MINUS``. That is the
+only spelling Oracle needs to override, so it is answered by the same hook the
+core formatters already call -- :meth:`set_operation_keyword` -- rather than by
+an override of a whole formatter. One hook, both node shapes: a binary
+``SetOperation`` (``SELECT ... MINUS SELECT ...``) and a
+``SetOperationStatement`` (``SELECT ... MINUS SELECT ...``) spell the same
+word, and neither can drift from the other or from the capability probes.
 
-from rhosocial.activerecord.backend.expression.sources import SetOperation
+Oracle's compound grammar also constrains where clauses may sit: a compound
+query takes one ``ORDER BY`` (over the whole result, naming columns of the
+first select list), and the set operators cannot be grouped with parentheses.
+Accordingly ``supports_set_operation_parenthesized_arms`` keeps its
+conservative default of ``False``, so an arm carrying its own ORDER BY /
+LIMIT/OFFSET is refused with the arm named instead of being rendered as
+``(SELECT ...) MINUS (SELECT ...)``, which Oracle rejects.
 
-if TYPE_CHECKING:
-    pass
+This module therefore declares capabilities and the word mapping only; the
+formatting itself is the core ``SetOperationMixin``'s, capability-gated there.
+"""
 
-#: The node's operation words mapped to the spelling Oracle needs. Oracle has
-#: no ``EXCEPT``; the set difference is spelled ``MINUS``. The other three words
-#: render with the standard spelling.
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:  # pragma: no cover
+    from rhosocial.activerecord.backend.expression.sources.query_sources import (
+        SetOperationKind,
+    )
+
+#: Oracle's spelling of each operation word. The tree carries the standard
+#: word; only the set difference is spelled differently.
 _OP_SPELLINGS = {
     "union": "UNION",
     "union_all": "UNION ALL",
@@ -20,12 +39,7 @@ _OP_SPELLINGS = {
 
 
 class OracleSetOperationMixin:
-    """Oracle-specific set-operation expression formatting & capability checks.
-
-    The generic ``SetOperationMixin`` renders the operator from the node's
-    ``op`` word; Oracle spells the set difference ``MINUS`` where the standard
-    says ``EXCEPT``, so this mixin maps the word to Oracle's spelling.
-    """
+    """Oracle set-operation capability declarations and word mapping."""
 
     #: No group-level master gate: each member probe answers its own question.
     __capability_gate__ = False
@@ -40,34 +54,28 @@ class OracleSetOperationMixin:
         return True
 
     def supports_except(self) -> bool:
+        """Oracle supports the set difference, spelled ``MINUS``."""
         return True
 
     def supports_set_operation_order_by(self) -> bool:
+        """One ORDER BY may follow the whole compound result."""
         return True
 
     def supports_set_operation_limit_offset(self) -> bool:
+        """OFFSET/FETCH over a compound result arrived with Oracle 12c."""
         return self.version_at_least((12, 0, 0))
 
     def supports_set_operation_for_update(self) -> bool:
+        """A locking clause is not a compound-query clause on Oracle."""
         return False
 
-    def format_set_operation(self, expr: "SetOperation") -> Tuple[str, tuple]:
-        """Format a set operation, spelling the set difference as ``MINUS``.
-
-        The node carries the operation as a word (``union`` / ``union_all`` /
-        ``intersect`` / ``except``); the wording is Oracle's, not the node's, so
-        the node stays language-neutral and every backend maps the same word to
-        its own spelling.
+    def set_operation_keyword(self, op: "SetOperationKind") -> str:
+        """The word Oracle writes for *op*: ``MINUS`` for the set difference.
 
         Args:
-            expr: The node exposing ``op`` (a word form), ``left`` and
-                ``right``.
+            op: The operation word the node carries.
 
         Returns:
-            Tuple of (SQL string, parameters tuple), carrying the operands'
-            parameters in order.
+            Oracle's spelling of the operator.
         """
-        left_sql, left_params = expr.left.to_sql()
-        right_sql, right_params = expr.right.to_sql()
-        base_sql = f"{left_sql} {_OP_SPELLINGS[expr.op]} {right_sql}"
-        return base_sql, tuple(left_params + right_params)
+        return _OP_SPELLINGS[str(op)]
