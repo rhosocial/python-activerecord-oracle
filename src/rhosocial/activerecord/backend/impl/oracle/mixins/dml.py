@@ -1,15 +1,8 @@
 # src/rhosocial/activerecord/backend/impl/oracle/mixins/dml.py
-from typing import Any, List, Optional, Protocol, Tuple, runtime_checkable
+from typing import Any, List, Optional, Tuple
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression import bases
-
-
-@runtime_checkable
-class _ActionCarrier(Protocol):
-    """An expression that names a requested conflict action."""
-
-    action: Any
 
 
 class OracleDMLOperationMixin(object):
@@ -42,20 +35,18 @@ class OracleDMLOperationMixin(object):
         return True
 
     def format_on_conflict_clause(self, expr) -> Tuple[str, tuple]:
-        """Format ON CONFLICT clause for Oracle.
+        """Refuse an INSERT conflict clause: Oracle expresses upsert via MERGE.
 
-        Oracle has no native ON CONFLICT semantics; the equivalent is the
-        MERGE statement. This method does not produce MERGE SQL directly
-        (that is handled by ``build_merge_statement``); it only validates
-        the requested action and returns a placeholder fragment.
+        The previous implementation returned an empty fragment for DO NOTHING,
+        which made the clause silently disappear from the statement. A part the
+        dialect cannot express is now refused, never dropped.
         """
-        action = expr.action if isinstance(expr, _ActionCarrier) else None
-        if action == "do_update":
-            raise NotImplementedError(
-                "Oracle ON CONFLICT DO UPDATE is expressed via MERGE; "
-                "use build_merge_statement instead."
-            )
-        return "", ()
+        raise UnsupportedFeatureError(
+            self.name,
+            "ON CONFLICT clause in INSERT",
+            "Oracle has no ON CONFLICT clause; upsert is expressed via the MERGE "
+            "statement (see build_merge_statement).",
+        )
 
     def supports_insert_first(self) -> bool:
         return True

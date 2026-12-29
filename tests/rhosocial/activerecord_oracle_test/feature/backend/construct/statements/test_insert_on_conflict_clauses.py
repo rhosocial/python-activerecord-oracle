@@ -31,7 +31,12 @@ class TestOnConflictCapabilities:
 
     def test_supports_upsert_via_merge(self, dialect):
         assert dialect.supports_upsert() is True
-        assert dialect.get_upsert_syntax_type() == "MERGE"
+        # MERGE is a separate statement, not an INSERT conflict clause.
+        assert dialect.supports_on_conflict_clause() is False
+        assert dialect.supports_on_conflict_target() is False
+        assert dialect.supports_on_conflict_do_nothing() is False
+        assert dialect.supports_on_conflict_do_update() is False
+        assert dialect.supports_on_conflict_update_where() is False
 
     def test_does_not_support_on_conflict_clause(self, dialect):
         assert dialect.supports_on_conflict_clause() is False
