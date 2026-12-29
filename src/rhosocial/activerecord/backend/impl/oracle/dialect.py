@@ -181,6 +181,7 @@ from .suggestion import (
     OracleTableConstraintChangeSuggestionMixin,
     OracleTableIndexChangeSuggestionMixin,
     OracleTableReshapeSuggestionMixin,
+    OracleUpsertSuggestionMixin,
 )
 from .reserved_words import ORACLE_RESERVED_WORDS
 from .show import OracleShowDialectMixin
@@ -251,6 +252,11 @@ class OracleDialect(
     # pre-23ai IN-list ceiling so no operation type can overflow (see the
     # mixin's docstring for the measured bind ceiling).
     OracleBatchLimitsSuggestionMixin,
+    # What an INSERT does when the row already exists. Oracle has no conflict
+    # clause -- the intent is a separate MERGE statement -- so this answer
+    # refuses every table request and sits with the other pure suggestion
+    # answers, ahead of every core mixin.
+    OracleUpsertSuggestionMixin,
     # The bases below come in bundles: a backend mixin, then the core bundle
     # it stands in for. The backend's answer has to come first -- a mixin
     # placed after the class it overrides never wins -- so a new mixin goes

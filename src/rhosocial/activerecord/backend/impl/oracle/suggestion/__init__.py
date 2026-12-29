@@ -85,6 +85,7 @@ from .substitute_type_suggestion import OracleSubstituteTypeSuggestionMixin
 from .table_constraint_change_suggestion import OracleTableConstraintChangeSuggestionMixin
 from .table_index_change_suggestion import OracleTableIndexChangeSuggestionMixin
 from .table_reshape_suggestion import OracleTableReshapeSuggestionMixin
+from .upsert_suggestion import OracleUpsertSuggestionMixin
 
 __all__ = [
     "ORACLE_DATA_TYPE_SUGGESTIONS",
@@ -153,4 +154,5 @@ __all__ = [
     "OracleTableConstraintChangeSuggestionMixin",
     "OracleTableIndexChangeSuggestionMixin",
     "OracleTableReshapeSuggestionMixin",
+    "OracleUpsertSuggestionMixin",
 ]
