@@ -5,6 +5,10 @@ from .if_exists import supports_statement_if_exists
 
 if TYPE_CHECKING:  # pragma: no cover
     from ..expression.statements.trigger import OracleDisableTriggerStatement, OracleEnableTriggerStatement
+    from rhosocial.activerecord.backend.expression.statements.ddl_trigger import (
+        CreateTriggerStatement,
+        DropTriggerStatement,
+    )
 
 
 class OracleTriggerMixin(object):
@@ -65,7 +69,7 @@ class OracleTriggerMixin(object):
         """Oracle trigger bodies are written in PL/SQL."""
         return True
 
-    def format_create_trigger_statement(self, expr) -> Tuple[str, tuple]:
+    def format_create_trigger_statement(self, expr: "CreateTriggerStatement") -> Tuple[str, tuple]:
         """Format CREATE OR REPLACE TRIGGER statement (Oracle syntax).
 
         Composes an Oracle trigger DDL from a trigger expression. Oracle
@@ -146,7 +150,7 @@ class OracleTriggerMixin(object):
 
         return " ".join(parts), ()
 
-    def format_drop_trigger_statement(self, expr) -> Tuple[str, tuple]:
+    def format_drop_trigger_statement(self, expr: "DropTriggerStatement") -> Tuple[str, tuple]:
         """Format ``DROP TRIGGER [IF EXISTS]`` (Oracle syntax)."""
         from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 

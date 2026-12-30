@@ -11,7 +11,10 @@ pattern the reader has to infer — is kept.
 
 from __future__ import annotations
 
-from typing import Protocol, Tuple, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, Tuple, runtime_checkable
+
+if TYPE_CHECKING:  # pragma: no cover
+    from rhosocial.activerecord.backend.expression.types import DataType
 
 
 @runtime_checkable
@@ -60,7 +63,7 @@ class OracleDataTypeSupport(Protocol):
 
     # --- dispatch entry points ---
 
-    def format_data_type(self, expr) -> Tuple[str, tuple]:
+    def format_data_type(self, expr: "DataType") -> Tuple[str, tuple]:
         """Render any ``DataType`` through the ``format_data_type_<name>`` family."""
         ...
 

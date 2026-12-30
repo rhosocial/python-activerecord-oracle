@@ -7,12 +7,15 @@ the capability contract.  Regenerate via scripts/p7_generate_protocols.py
 when mixins gain new public rendering methods.
 """
 
-from typing import Tuple
+from typing import TYPE_CHECKING, Tuple
+
+if TYPE_CHECKING:  # pragma: no cover
+    from rhosocial.activerecord.backend.expression.query_parts import LimitOffsetClause
 
 from typing import Protocol
 
 class OraclePaginationSupport(Protocol):
     """Auto-generated capability protocol (P7)."""
 
-    def format_limit_offset_clause(self, expr) -> Tuple[str, tuple]:
+    def format_limit_offset_clause(self, expr: "LimitOffsetClause") -> Tuple[str, tuple]:
         ...  # pragma: no cover

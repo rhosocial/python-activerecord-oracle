@@ -7,12 +7,13 @@ the capability contract.  Regenerate via scripts/p7_generate_protocols.py
 when mixins gain new public rendering methods.
 """
 
-from typing import Any, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Protocol, Tuple
 
-from typing import Protocol
+if TYPE_CHECKING:  # pragma: no cover
+    from rhosocial.activerecord.backend.expression.statements import QueryStatement
 
 class OracleExpressionSupport(Protocol):
     """Auto-generated capability protocol (P7)."""
 
-    def format_query_statement(self, expr) -> Tuple[str, tuple]:
+    def format_query_statement(self, expr: "QueryStatement") -> Tuple[str, tuple]:
         ...  # pragma: no cover

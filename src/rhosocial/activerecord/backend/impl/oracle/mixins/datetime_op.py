@@ -2,9 +2,19 @@
 """Oracle date/time expression formatting mixin."""
 
 from enum import Enum
-from typing import Any, Tuple
+from typing import Any, Tuple, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+
+if TYPE_CHECKING:  # pragma: no cover
+    from rhosocial.activerecord.backend.expression.functions.datetime import (
+        DateTruncExpression,
+        DatetimeAddExpression,
+        DatetimeDiffExpression,
+        DatetimeSubtractExpression,
+        IntervalExpression,
+        SecondsBetweenExpression,
+    )
 
 
 def _word(value: Any) -> Any:
@@ -40,7 +50,7 @@ class OracleDateTimeMixin:
 
     __capability_kind__ = "container"
 
-    def format_date_trunc_expression(self, expr: "Any") -> Tuple[str, Tuple]:
+    def format_date_trunc_expression(self, expr: "DateTruncExpression") -> Tuple[str, Tuple]:
         source_sql, source_params = expr.source.to_sql()
         formats = {
             "year": "YYYY",
@@ -60,7 +70,7 @@ class OracleDateTimeMixin:
             )
         return self.apply_alias(sql, source_params, expr)
 
-    def format_interval_expression(self, expr: "Any") -> Tuple[str, Tuple]:
+    def format_interval_expression(self, expr: "IntervalExpression") -> Tuple[str, Tuple]:
         unit = _word(expr.unit).upper()
         if unit in {"YEAR", "MONTH"}:
             sql = f"NUMTOYMINTERVAL({self.p()}, '{unit}')"
@@ -70,7 +80,7 @@ class OracleDateTimeMixin:
             sql = f"NUMTODSINTERVAL({self.p()}, '{unit}')"
         return self.apply_alias(sql, (expr.value,), expr)
 
-    def format_datetime_add_expression(self, expr: "Any") -> Tuple[str, Tuple]:
+    def format_datetime_add_expression(self, expr: "DatetimeAddExpression") -> Tuple[str, Tuple]:
         source_sql, source_params = expr.source.to_sql()
         interval_sql, interval_params = expr.interval.to_sql()
         sql = f"{source_sql} + {interval_sql}"
@@ -78,7 +88,7 @@ class OracleDateTimeMixin:
             sql, source_params + interval_params, expr
         )
 
-    def format_datetime_subtract_expression(self, expr: "Any") -> Tuple[str, Tuple]:
+    def format_datetime_subtract_expression(self, expr: "DatetimeSubtractExpression") -> Tuple[str, Tuple]:
         source_sql, source_params = expr.source.to_sql()
         interval_sql, interval_params = expr.interval.to_sql()
         sql = f"{source_sql} - {interval_sql}"
@@ -86,7 +96,7 @@ class OracleDateTimeMixin:
             sql, source_params + interval_params, expr
         )
 
-    def format_datetime_diff_expression(self, expr: "Any") -> Tuple[str, Tuple]:
+    def format_datetime_diff_expression(self, expr: "DatetimeDiffExpression") -> Tuple[str, Tuple]:
         """Difference between two dates, in the unit asked for.
 
         Oracle cannot subtract one DATE from another -- the ``-`` operator is
@@ -115,7 +125,7 @@ class OracleDateTimeMixin:
             sql = f"(MONTHS_BETWEEN({end_sql}, {start_sql}) / 12)"
         return self.apply_alias(sql, end_params + start_params, expr)
 
-    def format_seconds_between_expression(self, expr: "Any") -> Tuple[str, Tuple]:
+    def format_seconds_between_expression(self, expr: "SecondsBetweenExpression") -> Tuple[str, Tuple]:
         """Signed, fractional seconds from ``expr.start`` to ``expr.end``.
 
         Oracle's ``-`` is not a seconds count. Two DATE values subtract to a

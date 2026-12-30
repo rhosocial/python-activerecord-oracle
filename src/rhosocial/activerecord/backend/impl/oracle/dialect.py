@@ -188,6 +188,7 @@ from .show import OracleShowDialectMixin
 
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression.bases import BaseExpression
+    from rhosocial.activerecord.backend.expression.functions import ExistsPredicate
 
 
 class OracleDialect(
@@ -558,7 +559,7 @@ class OracleDialect(
             sql = f"{sql}{self.source_alias_separator()}" f"{self.format_identifier(expr.alias)}"
         return sql, expr.query_params
 
-    def format_exists_predicate(self, expr: Any) -> Tuple[str, tuple]:
+    def format_exists_predicate(self, expr: "ExistsPredicate") -> Tuple[str, tuple]:
         """Render a scalar ``EXISTS`` as ``CASE WHEN ... THEN 1 ELSE 0 END``.
 
         Core's ``exists()`` uses ``ExistsPredicate`` as an aliased scalar select

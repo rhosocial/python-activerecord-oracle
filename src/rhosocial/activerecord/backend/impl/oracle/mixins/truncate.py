@@ -1,9 +1,12 @@
 # src/rhosocial/activerecord/backend/impl/oracle/mixins/truncate.py
 """Oracle TRUNCATE statement formatting mixin."""
 
-from typing import Tuple
+from typing import TYPE_CHECKING, Tuple
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+
+if TYPE_CHECKING:  # pragma: no cover
+    from rhosocial.activerecord.backend.expression.statements import TruncateStatement
 
 
 class OracleTruncateMixin:
@@ -35,7 +38,7 @@ class OracleTruncateMixin:
             )
         return True
 
-    def format_truncate_statement(self, expr) -> Tuple[str, tuple]:
+    def format_truncate_statement(self, expr: "TruncateStatement") -> Tuple[str, tuple]:
         """Format ``TRUNCATE TABLE`` for Oracle.
 
         Raises:

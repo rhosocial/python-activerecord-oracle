@@ -1,10 +1,13 @@
 # src/rhosocial/activerecord/backend/impl/oracle/mixins/pagination.py
 """Oracle pagination (LIMIT/OFFSET) formatting mixin."""
 
-from typing import Any, List, Tuple
+from typing import Any, List, Tuple, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.bases import ToSQLProtocol
+
+if TYPE_CHECKING:  # pragma: no cover
+    from rhosocial.activerecord.backend.expression.query_parts import LimitOffsetClause
 
 
 class OraclePaginationMixin:
@@ -16,7 +19,7 @@ class OraclePaginationMixin:
 
     __capability_kind__ = "container"
 
-    def format_limit_offset_clause(self, expr) -> Tuple[str, tuple]:
+    def format_limit_offset_clause(self, expr: "LimitOffsetClause") -> Tuple[str, tuple]:
         """Format LIMIT and OFFSET clause for Oracle."""
         all_params: List[Any] = []
         sql_parts: List[str] = []

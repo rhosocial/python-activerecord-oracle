@@ -9,7 +9,17 @@ when mixins gain new public rendering methods.
 
 from typing import Tuple
 
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ..expression.operators.alter_table import (
+        OracleDropUnusedColumnsAction,
+        OracleMoveTableAction,
+        OracleReadOnlyAction,
+        OracleRowMovementAction,
+        OracleSetUnusedColumnsAction,
+        OracleShrinkSpaceAction,
+    )
 
 class OracleModifyColumnSupport(Protocol):
     """Auto-generated capability protocol (P7)."""
@@ -40,15 +50,15 @@ class OracleModifyColumnSupport(Protocol):
         ...  # pragma: no cover
     def supports_row_movement(self) -> bool:
         ...  # pragma: no cover
-    def format_set_unused_action(self, expr) -> Tuple[str, tuple]:
+    def format_set_unused_action(self, expr: "OracleSetUnusedColumnsAction") -> Tuple[str, tuple]:
         ...  # pragma: no cover
-    def format_drop_unused_columns_action(self, expr) -> Tuple[str, tuple]:
+    def format_drop_unused_columns_action(self, expr: "OracleDropUnusedColumnsAction") -> Tuple[str, tuple]:
         ...  # pragma: no cover
-    def format_move_table_statement(self, expr) -> Tuple[str, tuple]:
+    def format_move_table_statement(self, expr: "OracleMoveTableAction") -> Tuple[str, tuple]:
         ...  # pragma: no cover
-    def format_shrink_space_statement(self, expr) -> Tuple[str, tuple]:
+    def format_shrink_space_statement(self, expr: "OracleShrinkSpaceAction") -> Tuple[str, tuple]:
         ...  # pragma: no cover
-    def format_read_only_statement(self, expr) -> Tuple[str, tuple]:
+    def format_read_only_statement(self, expr: "OracleReadOnlyAction") -> Tuple[str, tuple]:
         ...  # pragma: no cover
-    def format_row_movement_statement(self, expr) -> Tuple[str, tuple]:
+    def format_row_movement_statement(self, expr: "OracleRowMovementAction") -> Tuple[str, tuple]:
         ...  # pragma: no cover

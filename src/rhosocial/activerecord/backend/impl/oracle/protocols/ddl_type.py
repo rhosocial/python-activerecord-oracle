@@ -3,7 +3,22 @@
 
 from __future__ import annotations
 
-from typing import Any, Protocol, Tuple, Type, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, Tuple, Type, runtime_checkable
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ..expression.statements.ddl.type import (
+        OracleCreateTypeBodyStatement,
+        OracleDropTypeBodyStatement,
+        OracleTypeAlterAction,
+        OracleTypeDefinitionBase,
+    )
+    from rhosocial.activerecord.backend.expression.statements.ddl_type import (
+        AlterTypeStatement,
+        CreateTypeStatement,
+        DropTypeStatement,
+        TypeDefinition,
+        TypeAlterAction,
+    )
 
 from rhosocial.activerecord.backend.dialect.protocols import (
     AlterTypeSupport,
@@ -116,31 +131,31 @@ class OracleTypeDDLSupport(
         """Whether SQLJ type definitions are supported."""
         ...
 
-    def format_type_definition(self, expr: Any) -> Tuple[str, tuple]:
+    def format_type_definition(self, expr: "TypeDefinition | OracleTypeDefinitionBase") -> Tuple[str, tuple]:
         """Format a type definition."""
         ...
 
-    def format_type_alter_action(self, expr: Any) -> Tuple[str, tuple]:
+    def format_type_alter_action(self, expr: "TypeAlterAction | OracleTypeAlterAction") -> Tuple[str, tuple]:
         """Format an ALTER TYPE action."""
         ...
 
-    def format_create_type_statement(self, expr: Any) -> Tuple[str, tuple]:
+    def format_create_type_statement(self, expr: "CreateTypeStatement") -> Tuple[str, tuple]:
         """Format CREATE TYPE."""
         ...
 
-    def format_alter_type_statement(self, expr: Any) -> Tuple[str, tuple]:
+    def format_alter_type_statement(self, expr: "AlterTypeStatement") -> Tuple[str, tuple]:
         """Format ALTER TYPE."""
         ...
 
-    def format_drop_type_statement(self, expr: Any) -> Tuple[str, tuple]:
+    def format_drop_type_statement(self, expr: "DropTypeStatement") -> Tuple[str, tuple]:
         """Format DROP TYPE."""
         ...
 
-    def format_create_type_body_statement(self, expr: Any) -> Tuple[str, tuple]:
+    def format_create_type_body_statement(self, expr: "OracleCreateTypeBodyStatement") -> Tuple[str, tuple]:
         """Format CREATE TYPE BODY."""
         ...
 
-    def format_drop_type_body_statement(self, expr: Any) -> Tuple[str, tuple]:
+    def format_drop_type_body_statement(self, expr: "OracleDropTypeBodyStatement") -> Tuple[str, tuple]:
         """Format DROP TYPE BODY."""
         ...
 
