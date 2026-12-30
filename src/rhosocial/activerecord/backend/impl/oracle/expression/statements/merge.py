@@ -6,7 +6,7 @@ Oracle's MERGE is the same ``MergeStatement`` node with one Oracle-only tail:
 declared here, on a subclass, rather than accepted as a preformatted string:
 the error-logging table is a catalogue object and the limit is a number.
 """
-from typing import TYPE_CHECKING, Any, List, Optional
+from typing import TYPE_CHECKING, List, Optional, Union
 
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.statements.dml import MergeStatement
@@ -14,6 +14,13 @@ from rhosocial.activerecord.backend.expression.statements.dml import MergeStatem
 if TYPE_CHECKING:  # pragma: no cover
     from rhosocial.activerecord.backend.dialect import SQLDialectBase
     from rhosocial.activerecord.backend.expression.bases.bases import SQLPredicate
+    from rhosocial.activerecord.backend.expression.sources import (
+        LateralExpression,
+        NamedRelationRef,
+        Subquery,
+        TableFunctionExpression,
+        ValuesExpression,
+    )
     from rhosocial.activerecord.backend.expression.statements import (
         MergeAction,
         PartitionSelection,
@@ -35,7 +42,13 @@ class OracleMergeStatement(MergeStatement):
         self,
         dialect: "SQLDialectBase",
         target_table: Table,
-        source: Any,
+        source: Union[
+            "Subquery",
+            "NamedRelationRef",
+            "ValuesExpression",
+            "TableFunctionExpression",
+            "LateralExpression",
+        ],
         on_condition: "SQLPredicate",
         when_matched: Optional[List["MergeAction"]] = None,
         when_not_matched: Optional[List["MergeAction"]] = None,

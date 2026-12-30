@@ -47,7 +47,7 @@ class TestReturningFormatting:
         clause = ReturningClause(
             dialect,
             expressions=[Column(dialect, "id"), Column(dialect, "name")],
-            output_into=":1, :2",
+            output_into=(":1", ":2"),
         )
         sql, _ = dialect.format_returning_clause(clause)
         assert sql == 'RETURNING "ID", "NAME" INTO :1, :2'

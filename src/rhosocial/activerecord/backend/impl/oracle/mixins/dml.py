@@ -1,8 +1,14 @@
 # src/rhosocial/activerecord/backend/impl/oracle/mixins/dml.py
-from typing import Any, List, Optional, Tuple
+from typing import Any, List, Optional, Tuple, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression import bases
+
+if TYPE_CHECKING:  # pragma: no cover
+    from rhosocial.activerecord.backend.expression.statements import (
+        MergeStatement,
+        OnConflictClause,
+    )
 
 
 class OracleDMLOperationMixin(object):
@@ -42,7 +48,7 @@ class OracleDMLOperationMixin(object):
     def supports_hint_in_insert(self) -> bool:
         return True
 
-    def format_on_conflict_clause(self, expr) -> Tuple[str, tuple]:
+    def format_on_conflict_clause(self, expr: "OnConflictClause") -> Tuple[str, tuple]:
         """Refuse an INSERT conflict clause: Oracle expresses upsert via MERGE.
 
         The previous implementation returned an empty fragment for DO NOTHING,
@@ -56,7 +62,7 @@ class OracleDMLOperationMixin(object):
             "statement (see MergeStatement).",
         )
 
-    def format_merge_statement(self, expr) -> Tuple[str, tuple]:
+    def format_merge_statement(self, expr: "MergeStatement") -> Tuple[str, tuple]:
         """Format MERGE using Oracle's grammar.
 
         Oracle differs from the SQL:2008 shape the core formatter spells:
@@ -114,11 +120,28 @@ class OracleDMLOperationMixin(object):
         matched_updates = []
         matched_deletes = []
         for action in expr.when_matched:
-            self.validate_merge_action(action, "WHEN MATCHED")
+            self.validate_merge_action_branch(action)
+            self.validate_merge_action_assignments(action)
+            if action.action_type is MergeActionType.DO_NOTHING:
+                self.validate_merge_do_nothing(action)
             if action.action_type is MergeActionType.DELETE:
                 matched_deletes.append(action)
             else:
                 matched_updates.append(action)
+
+        update_branches = []
+        for action in matched_updates:
+            assignments = []
+            for col, value_expr in action.assignments.items():
+                value_sql, value_params = value_expr.to_sql()
+                assignments.append(f"{self.format_identifier(col)} = {value_sql}")
+                all_params.extend(value_params)
+            branch = f"WHEN MATCHED THEN UPDATE SET {', '.join(assignments)}"
+            if action.condition is not None:
+                cond_sql, cond_params = action.condition.to_sql()
+                branch += f" WHERE {cond_sql}"
+                all_params.extend(cond_params)
+            update_branches.append(branch)
 
         if len(matched_deletes) > 1:
             raise UnsupportedFeatureError(
@@ -137,24 +160,23 @@ class OracleDMLOperationMixin(object):
                     "Oracle's matched DELETE is spelled DELETE WHERE <condition>; "
                     "pass a condition (1 = 1 to delete every matched row).",
                 )
-            if len(matched_updates) != 1:
+            if len(update_branches) != 1:
                 raise UnsupportedFeatureError(
                     self.name,
                     "MERGE ... DELETE WHERE without one UPDATE clause",
                     "Oracle spells a matched DELETE as a DELETE WHERE tail on "
                     "the UPDATE clause; supply exactly one UPDATE action beside it.",
                 )
-            branch = self.format_merge_update_branch(matched_updates[0], all_params)
             cond_sql, cond_params = delete_action.condition.to_sql()
-            branch += f" DELETE WHERE {cond_sql}"
+            update_branches[0] += f" DELETE WHERE {cond_sql}"
             all_params.extend(cond_params)
-            parts.append(branch)
-        else:
-            for action in matched_updates:
-                parts.append(self.format_merge_update_branch(action, all_params))
+        parts.extend(update_branches)
 
         for action in expr.when_not_matched:
-            self.validate_merge_action(action, "WHEN NOT MATCHED")
+            self.validate_merge_action_branch(action)
+            self.validate_merge_action_assignments(action)
+            if action.action_type is MergeActionType.DO_NOTHING:
+                self.validate_merge_do_nothing(action)
             insert_cols, insert_vals = [], []
             for col, value_expr in action.assignments.items():
                 insert_cols.append(self.format_identifier(col))
@@ -210,41 +232,6 @@ class OracleDMLOperationMixin(object):
             parts.append(tail)
 
         return " ".join(parts), tuple(all_params)
-
-    def format_merge_update_branch(self, action, all_params: list) -> str:
-        """Render ``WHEN MATCHED THEN UPDATE SET ... [WHERE cond]``.
-
-        Oracle's matched DELETE is a ``DELETE WHERE`` tail on this clause, so
-        the update branch is rendered on its own and the caller appends the
-        tail when it has one.
-
-        Raises:
-            UnsupportedFeatureError: The action is not an UPDATE.
-            ValueError: The UPDATE carries no assignments.
-        """
-        from rhosocial.activerecord.backend.expression.statements import MergeActionType
-
-        self.validate_merge_statement_gate(action)
-        self.validate_merge_action(action, "WHEN MATCHED")
-        if action.action_type is not MergeActionType.UPDATE:
-            raise UnsupportedFeatureError(
-                self.name,
-                f"MERGE ... WHEN MATCHED THEN {action.action_type.value}",
-                "Only an UPDATE action has an Oracle matched-UPDATE branch.",
-            )
-        if not action.assignments:
-            raise ValueError("An UPDATE action requires at least one assignment.")
-        assignments = []
-        for col, value_expr in action.assignments.items():
-            value_sql, value_params = value_expr.to_sql()
-            assignments.append(f"{self.format_identifier(col)} = {value_sql}")
-            all_params.extend(value_params)
-        branch = f"WHEN MATCHED THEN UPDATE SET {', '.join(assignments)}"
-        if action.condition is not None:
-            cond_sql, cond_params = action.condition.to_sql()
-            branch += f" WHERE {cond_sql}"
-            all_params.extend(cond_params)
-        return branch
 
     def supports_insert_first(self) -> bool:
         return True
