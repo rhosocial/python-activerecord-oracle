@@ -167,16 +167,16 @@ def social_graph_data(oracle_backend):
                             labels=["person"],
                             properties=TablePropertiesClause(dialect, columns=["id", "name", "city"]))
     et_follows = EdgeTableDefinition(dialect, EdgeTableObject(dialect, "follows"), ["follower_id"], ["followed_id"],
-                           references_source=("people", ["id"]),
-                           references_destination=("people", ["id"]),
+                           references_source=(Table(dialect, "people"), ["id"]),
+                           references_destination=(Table(dialect, "people"), ["id"]),
                            labels=["follows"])
     et_posts = EdgeTableDefinition(dialect, EdgeTableObject(dialect, "posts"), ["author_id"], ["id"],
-                         references_source=("people", ["id"]),
-                         references_destination=("posts", ["id"]),
+                         references_source=(Table(dialect, "people"), ["id"]),
+                         references_destination=(Table(dialect, "posts"), ["id"]),
                          labels=["posts"])
     et_likes = EdgeTableDefinition(dialect, EdgeTableObject(dialect, "likes"), ["user_id"], ["post_id"],
-                         references_source=("people", ["id"]),
-                         references_destination=("posts", ["id"]),
+                         references_source=(Table(dialect, "people"), ["id"]),
+                         references_destination=(Table(dialect, "posts"), ["id"]),
                          labels=["likes"])
     create_expr = CreatePropertyGraphStatement(
         dialect, PropertyGraph(dialect, GRAPH_NAME), [vt_people], [et_follows, et_posts, et_likes]
@@ -407,8 +407,8 @@ class TestOracleSocialGraph:
 
         vt = VertexTable(dialect, NodeTable(dialect, "people"), labels=["person"])
         et = EdgeTableDefinition(dialect, EdgeTableObject(dialect, "follows"), ["follower_id"], ["followed_id"],
-                       references_source=("people", ["id"]),
-                       references_destination=("people", ["id"]),
+                       references_source=(Table(dialect, "people"), ["id"]),
+                       references_destination=(Table(dialect, "people"), ["id"]),
                        labels=["follows"])
         create_expr = CreatePropertyGraphStatement(dialect, PropertyGraph(dialect, GRAPH_NAME), [vt], [et])
         backend.execute(*create_expr.to_sql())
@@ -496,8 +496,8 @@ class TestAsyncOracleSocialGraph:
 
         vt = VertexTable(dialect, NodeTable(dialect, "people"), labels=["person"])
         et = EdgeTableDefinition(dialect, EdgeTableObject(dialect, "follows"), ["follower_id"], ["followed_id"],
-                       references_source=("people", ["id"]),
-                       references_destination=("people", ["id"]),
+                       references_source=(Table(dialect, "people"), ["id"]),
+                       references_destination=(Table(dialect, "people"), ["id"]),
                        labels=["follows"])
         create_expr = CreatePropertyGraphStatement(dialect, PropertyGraph(dialect, "async_graph"), [vt], [et])
         await backend.execute(*create_expr.to_sql())

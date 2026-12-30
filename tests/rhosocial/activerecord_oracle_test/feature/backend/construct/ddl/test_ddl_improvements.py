@@ -31,10 +31,10 @@ class TestTableCapabilityGating:
             dialect,
             Table(dialect, "inheriting_table"),
             [],
-            inherits=["parent_a", "parent_b"],
+            inherits=[Table(dialect, "parent_a"), Table(dialect, "parent_b")],
         )
 
-        assert expression.inherits == ["parent_a", "parent_b"]
+        assert [parent.name for parent in expression.inherits] == ["parent_a", "parent_b"]
         assert dialect.supports_table_inheritance() is False
         with pytest.raises(UnsupportedFeatureError, match="INHERITS"):
             expression.to_sql()
