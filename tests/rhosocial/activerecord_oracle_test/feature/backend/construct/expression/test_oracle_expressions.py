@@ -504,7 +504,7 @@ class TestDialectSupport:
         exists (a declaration-time tree, for example) must render once the
         caller binds the dialect for the render rather than at construction.
         """
-        from rhosocial.activerecord.backend.expression.bases.bases import RenderDialect
+        from rhosocial.activerecord.backend.expression.bases.bases import FormatDialect
         from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
         from rhosocial.activerecord.backend.impl.oracle.expression import (
             OracleConnectByIsLeafExpression,
@@ -512,7 +512,7 @@ class TestDialectSupport:
 
         dialect = OracleDialect(version=(19, 0, 0))
         expr = OracleConnectByIsLeafExpression()
-        with RenderDialect(dialect):
+        with FormatDialect(dialect):
             sql, params = expr.to_sql()
 
         assert sql == "CONNECT_BY_ISLEAF"
