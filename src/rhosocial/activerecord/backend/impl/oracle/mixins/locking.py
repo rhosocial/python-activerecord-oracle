@@ -60,7 +60,7 @@ class OracleLockingMixin(object):
 
     # region syntax helpers
     def get_lock_wait_syntax(self, wait_seconds: int) -> str:
-        """Render inline lock wait syntax for a wait duration.
+        """Format inline lock wait syntax for a wait duration.
 
         Args:
             wait_seconds: non-negative integer seconds.
@@ -142,7 +142,7 @@ class OracleLockingMixin(object):
     def format_oracle_for_update_expression(
         self, expr: "OracleForUpdateExpression"
     ) -> Tuple[str, tuple]:
-        """Render an ``OracleForUpdateExpression``.
+        """Format an ``OracleForUpdateExpression``.
 
         Oracle's options are mutually exclusive and ordered ``FOR UPDATE [OF
         cols] [NOWAIT | WAIT n | SKIP LOCKED]``; the constructor is what
@@ -167,12 +167,12 @@ class OracleLockingMixin(object):
     def format_oracle_lock_table_statement(
         self, expr: "OracleLockTableStatement"
     ) -> Tuple[str, tuple]:
-        """Render an ``OracleLockTableStatement``.
+        """Format an ``OracleLockTableStatement``.
 
         A table-level lock is a statement the dialect spells, so the node
         holds the table, the mode and the NOWAIT flag and the text is
         assembled here -- the split the org rules' §16.2 asks for, and which
-        this node previously did not observe (it rendered itself). The mode
+        this node previously did not observe (it formatted itself). The mode
         is uppercased on the way out so a caller writing "share" gets
         Oracle's spelling; the constructor is what refuses a mode Oracle has
         no form of.

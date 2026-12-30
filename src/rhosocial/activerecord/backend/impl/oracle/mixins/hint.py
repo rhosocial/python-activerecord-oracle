@@ -31,9 +31,9 @@ class OracleHintMixin:
     def format_oracle_hint_expression(
         self, expr: "OracleHintExpression"
     ) -> Tuple[str, tuple]:
-        """Render the hints as an optimizer comment after the keyword.
+        """Format the hints as an optimizer comment after the keyword.
 
-        A node with no hints renders nothing, so it can be added
+        A node with no hints formats nothing, so it can be added
         unconditionally; the hint text itself is caller-authored SQL.
         """
         if not expr.hints:

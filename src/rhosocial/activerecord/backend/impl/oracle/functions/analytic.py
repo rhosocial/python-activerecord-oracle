@@ -19,7 +19,7 @@ def listagg(
 ) -> "bases.BaseExpression":
     """Oracle LISTAGG: aggregate values into a delimited list.
 
-    Builds :class:`OracleListaggFunction`, the backend's derived function
+    Creates :class:`OracleListaggFunction`, the backend's derived function
     node, so ``WITHIN GROUP`` and ``ON OVERFLOW`` travel on the node's own
     contract fields rather than as metadata the formatter reflects back.
 
@@ -51,7 +51,7 @@ def percentile_cont(
 ) -> "bases.BaseExpression":
     """Oracle PERCENTILE_CONT: continuous percentile (ordered-set aggregate).
 
-    Builds :class:`OraclePercentileContFunction`, whose
+    Creates :class:`OraclePercentileContFunction`, whose
     ``within_group_order_by`` contract field carries the clause to the
     formatter.
 
@@ -79,7 +79,7 @@ def percentile_disc(
 ) -> "bases.BaseExpression":
     """Oracle PERCENTILE_DISC: discrete percentile (ordered-set aggregate).
 
-    Builds :class:`OraclePercentileDiscFunction`, whose
+    Creates :class:`OraclePercentileDiscFunction`, whose
     ``within_group_order_by`` contract field carries the clause to the
     formatter.
 

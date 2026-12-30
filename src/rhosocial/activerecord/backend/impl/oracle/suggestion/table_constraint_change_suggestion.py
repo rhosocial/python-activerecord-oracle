@@ -122,7 +122,7 @@ def _declaration_key(declaration: Any) -> Tuple[Any, ...]:
             (_action_word(branch.on_delete), _action_word(branch.on_update), str(branch.match_type))
         )
     if isinstance(branch, TableCheckConstraint):
-        # A predicate is not value-comparable; its rendered text is the closest
+        # A predicate is not value-comparable; its formatted text is the closest
         # stable identity available without inventing an equality protocol.
         try:
             parts.append(branch.condition.to_sql()[0])
@@ -135,12 +135,12 @@ class OracleTableConstraintChangeSuggestionMixin:
     """Suggest real ADD/DROP CONSTRAINT chains where Oracle can spell them."""
 
     def _constraint_is_spellable(self, declaration: Any) -> bool:
-        """Whether this backend can render the declaration as an ADD constraint.
+        """Whether this backend can format the declaration as an ADD constraint.
 
         The kind itself is decided by real probes on this dialect, not by a
         string comparison: Oracle can spell PRIMARY KEY, UNIQUE, CHECK and
         FOREIGN KEY, but has no EXCLUDE branch (``supports_exclude_constraint``
-        is ``False``). Traits whose rendered spelling Oracle refuses -- ``NOT
+        is ``False``). Traits whose formatted spelling Oracle refuses -- ``NOT
         VALID``, ``ENFORCED``, FK ``MATCH`` / ``ON UPDATE`` and the three
         unspellable ``ON DELETE`` actions -- are declined by the same probes.
         """
@@ -173,7 +173,7 @@ class OracleTableConstraintChangeSuggestionMixin:
         ) and not self.supports_constraint_enforced():
             return False
         if declaration.validation is not None:
-            # The shared renderer only puts a validation trait on CHECK/FK, and
+            # The shared formatter only puts a validation trait on CHECK/FK, and
             # its "NOT VALID" word is not Oracle's "NOVALIDATE".
             if not isinstance(branch, (TableCheckConstraint, TableForeignKeyConstraint)):
                 return False
@@ -204,7 +204,7 @@ class OracleTableConstraintChangeSuggestionMixin:
         return True
 
     def _drop_chain(self, request: Any, names: List[Optional[str]]) -> Any:
-        """Build one ``ALTER TABLE ... DROP CONSTRAINT`` statement per name."""
+        """Create one ``ALTER TABLE ... DROP CONSTRAINT`` statement per name."""
         if not self.supports_drop_constraint():
             return refuse(
                 request,

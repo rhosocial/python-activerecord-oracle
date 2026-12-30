@@ -418,7 +418,7 @@ class OracleRowIDAdapter(BaseSQLTypeAdapter):
         if isinstance(value, (self.OracleRowID, self.OracleURowID)):
             return value.value
         # A value holder (an enum member, a driver record, a namespace) is
-        # unwrapped to the value it carries; anything else is rendered.  The
+        # unwrapped to the value it carries; anything else is formatted.  The
         # attribute is read directly rather than through getattr/hasattr so
         # the absence of ``value`` is the ordinary AttributeError path.
         try:

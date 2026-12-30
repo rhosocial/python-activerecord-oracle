@@ -50,7 +50,7 @@ class OracleTableMixin(object):
     Capability flags and the Oracle-only clause formatters (tablespace,
     compression) sit beside the statements they qualify, which is what keeps
     the table domain one group. This mixin intentionally does NOT duplicate the
-    canonical column-definition renderers: a column renders through
+    canonical column-definition formatters: a column formats through
     ``OracleDDLColumnMixin`` in :mod:`.ddl_column`, reached from
     ``format_create_table_statement`` below, and a table-level constraint
     through the same module's ``format_table_constraint``.
@@ -84,7 +84,7 @@ class OracleTableMixin(object):
         Measured on 18c / 21c / 26ai: the driver rejects the statement
         before the server sees it -- "DPY-4009: 0 positional bind values are
         required but 1 were provided" -- so the portable spelling is
-        refused rather than rendered for the driver to reject.
+        refused rather than formatted for the driver to reject.
         """
         return False
     def supports_inline_index(self) -> bool:
@@ -140,7 +140,7 @@ class OracleTableMixin(object):
 
         Oracle accepts the native ``IF NOT EXISTS`` clause from 19c Release
         Update 19.28 and in the 23ai base release, so on those servers the
-        clause is rendered as written. Below that capability the request is
+        clause is formatted as written. Below that capability the request is
         still honoured through the documented fallback: an anonymous PL/SQL
         block that checks ``user_tables`` and only executes the DDL when the
         table does not exist. The fallback cannot wrap a global temporary
@@ -151,7 +151,7 @@ class OracleTableMixin(object):
             TypeError: ``expr.table`` is not a
                 :class:`~rhosocial.activerecord.backend.expression.objects.Table`.
                 Any other catalogue object carries its own ``format_method``, so
-                it would render its own name here and the statement would
+                it would format its own name here and the statement would
                 silently create a table named after, say, an index.
             UnsupportedFeatureError: ``expr.if_not_exists`` was requested below
                 the native capability in a shape the fallback cannot express.
@@ -198,7 +198,7 @@ class OracleTableMixin(object):
         parts.append("TABLE")
         if native_if_not_exists:
             parts.append("IF NOT EXISTS")
-        # The table is a catalogue object on the expression, so it is rendered
+        # The table is a catalogue object on the expression, so it is formatted
         # by its own protocol -- an owner, when the expression carries one, is
         # quoted by the same rules as everywhere else in the backend.
         parts.append(expr.table.to_sql()[0])
@@ -333,7 +333,7 @@ class OracleTableMixin(object):
         Raises:
             TypeError: ``expr.table`` is not a
                 :class:`~rhosocial.activerecord.backend.expression.objects.Table`.
-                Another catalogue object renders its own name, so the statement
+                Another catalogue object formats its own name, so the statement
                 would drop an index and name a table.
             UnsupportedFeatureError: ``expr.if_exists`` was requested below the
                 documented capability, ``expr.restrict`` was requested and the

@@ -55,7 +55,7 @@ def coalesce_oracle(
     """Oracle COALESCE: return the first non-NULL expression.
 
     COALESCE is a classed core node (``CoalesceFunction``), so the factory
-    builds that class -- the generic :class:`FunctionCall` is reserved for
+    creates that class -- the generic :class:`FunctionCall` is reserved for
     user-defined functions and the natives core has not classed yet.
 
     Args:

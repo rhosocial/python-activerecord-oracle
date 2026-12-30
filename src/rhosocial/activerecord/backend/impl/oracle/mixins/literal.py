@@ -24,7 +24,7 @@ Every literal form below was measured on the live server behind scenario
 * **timedelta** -- ``INTERVAL '1 02:03:04.123456' DAY(1) TO SECOND(6)``
   round-trips exactly (measured). The literal's default leading precision is
   two digits -- ``INTERVAL '150 ...' DAY TO SECOND`` is ``ORA-01873`` --
-  so the rendering sizes ``DAY(p)`` to the day count. The sign is the
+  so the formatting sizes ``DAY(p)`` to the day count. The sign is the
   literal's leading character and applies to the whole value:
   ``timedelta(seconds=-1)`` is ``'-0 00:00:01.000000' DAY(1) TO SECOND(6)``
   and reads back as exactly minus one second. A year and a month have no
@@ -80,7 +80,7 @@ class OracleLiteralValueMixin:
     __capability_kind__ = "container"
 
     def format_literal(self, expr: Any) -> str:
-        """Render *value* as inline SQL text, Oracle's spelling where it has one.
+        """Format *value* as inline SQL text, Oracle's spelling where it has one.
 
         The dispatch order is load-bearing in two places, both because a
         Python type is a subclass of another: ``bool`` is an ``int``, so the

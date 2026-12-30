@@ -7,7 +7,7 @@ have no generic equivalent:
 * ``INVISIBLE`` — column hidden from ``SELECT *`` (Oracle 12c+).
 
 These live on ``OracleColumnDefinition`` (deriving the generic
-``ColumnDefinition``) and are rendered by the Oracle
+``ColumnDefinition``) and are formatted by the Oracle
 ``format_column_definition`` override. They are declared through
 ``OracleColumnOptions`` (deriving the generic ``ColumnOptions``).
 """
@@ -69,7 +69,7 @@ class OracleColumnOptions(ColumnOptions):
         self.invisible = invisible
 
     def column_definition_class(self):
-        """Build an ``OracleColumnDefinition`` for these options."""
+        """Create an ``OracleColumnDefinition`` for these options."""
         return OracleColumnDefinition
 
     def apply_to(self, column) -> None:

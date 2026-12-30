@@ -14,7 +14,7 @@ Storage choices, and their honest limits:
   from WKT either needs the connection's SDO object type (``conn.gettype``,
   a database round trip) or must happen server-side.  This adapter therefore
   does **not** claim native SDO binding.  ``options={"format":
-  "sdo_constructor"}`` emits the ``SDO_GEOMETRY(...)`` SQL expression built
+  "sdo_constructor"}`` emits the ``SDO_GEOMETRY(...)`` SQL expression created
   from the existing ``type_values.spatial`` helpers; that text is an SQL
   expression, not a bind value, and the caller must place it in SQL.  Reading
   native values works: oracledb's SDO object, its dict form, and
@@ -282,7 +282,7 @@ def _polygons_from_ring_slices(
 def _sdo_collection_from_slices(
     slices: Sequence[Tuple[int, List[Any]]], srid: Optional[int]
 ) -> GeometryCollection:
-    """Build a neutral collection from SDO collection elements."""
+    """Create a neutral collection from SDO collection elements."""
     geometries: List[Geometry] = []
     pending_rings: List[Tuple[Tuple[float, float], ...]] = []
 
@@ -391,7 +391,7 @@ def _sdo_from_value(value: Any) -> SDOGeometry:
 
 
 def _geometry_to_sdo_constructor(geometry: Geometry) -> str:
-    """Build the ``SDO_GEOMETRY(...)`` SQL expression for a neutral geometry.
+    """Create the ``SDO_GEOMETRY(...)`` SQL expression for a neutral geometry.
 
     This is an SQL expression, not a bindable value; see the module docstring.
     """
@@ -412,7 +412,7 @@ def _geometry_to_sdo_constructor(geometry: Geometry) -> str:
 
 
 def _ewkt(geometry: Geometry, force_srid: Optional[bool]) -> str:
-    """Render WKT or EWKT depending on the SRID and the caller's preference."""
+    """Format WKT or EWKT depending on the SRID and the caller's preference."""
     wkt = geometry.to_wkt()
     if force_srid is False or geometry.srid is None:
         return wkt
@@ -508,7 +508,7 @@ def _to_sdo_point(point: Any) -> SDOPoint:
 
 
 def _oracle_vector_text(vector: Vector) -> str:
-    """Render the Oracle VECTOR text form."""
+    """Format the Oracle VECTOR text form."""
     for value in vector.values:
         if isinstance(value, float) and not math.isfinite(value):
             raise ValueError(

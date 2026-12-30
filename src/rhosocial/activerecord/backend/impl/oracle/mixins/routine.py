@@ -70,7 +70,7 @@ class OracleRoutineMixin:
         return True
 
     def format_package_object(self, expr: "OraclePackage") -> Tuple[str, tuple]:
-        """Render a PL/SQL package name.
+        """Format a PL/SQL package name.
 
         A package is a container of routines rather than a callable one, so the
         shared object tree gives it no kind; Oracle declares
@@ -102,7 +102,7 @@ class OracleRoutineMixin:
         return self.format_qualified_name(expr)
 
     def format_parameters(self, expr: list) -> Tuple[str, tuple]:
-        """Render formal parameters as a comma-separated declaration list."""
+        """Format formal parameters as a comma-separated declaration list."""
         formatted = []
         for param in expr:
             parts = [self.format_identifier(param.name)]
@@ -120,7 +120,7 @@ class OracleRoutineMixin:
 
         Raises:
             TypeError: ``expr.procedure`` is not a ``Procedure``. A function
-                would render its own name, so the statement would create a
+                would format its own name, so the statement would create a
                 function and name a procedure.
             UnsupportedFeatureError: The Oracle version is below 9i.
         """
@@ -159,7 +159,7 @@ class OracleRoutineMixin:
 
         Raises:
             TypeError: ``expr.function`` is not a ``Function``. A procedure
-                would render its own name, so the statement would create a
+                would format its own name, so the statement would create a
                 procedure and name a function.
             UnsupportedFeatureError: The Oracle version is below 9i.
         """
@@ -201,7 +201,7 @@ class OracleRoutineMixin:
 
         Raises:
             TypeError: ``expr.package`` is not an ``OraclePackage``. Any other
-                catalogue object renders its own name, so the statement would
+                catalogue object formats its own name, so the statement would
                 declare something else and name a package.
             UnsupportedFeatureError: The Oracle version is below 9i.
         """
@@ -269,7 +269,7 @@ class OracleRoutineMixin:
 
         Raises:
             TypeError: ``expr.routine`` is not a ``RoutineObject``. A table
-                renders its own name, so the statement would drop a table and
+                formats its own name, so the statement would drop a table and
                 name a routine -- or, for a PACKAGE, name something that has no
                 kind of its own here.
             UnsupportedFeatureError: The Oracle version is below 9i.

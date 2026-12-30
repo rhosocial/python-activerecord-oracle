@@ -3,8 +3,8 @@
 
 Oracle has no ``SHOW`` statement, so what MySQL answers with ``SHOW ...`` is
 answered here by reading the data dictionary views (``V$SESSION``, ``V$SQL``,
-``V$DATABASE``, ...). Each ``compose_query_*`` method builds that read as an
-expression tree and renders it -- projections are columns and function calls,
+``V$DATABASE``, ...). Each ``compose_query_*`` method creates that read as an
+expression tree and formats it -- projections are columns and function calls,
 filters are predicate nodes, ordering is an ``OrderByClause`` -- so the SQL is
 spelled by the nodes rather than assembled from string fragments here (org
 rules §16.2).
@@ -34,7 +34,7 @@ if TYPE_CHECKING:
         OracleQueryNlsParametersExpression,
     )
 
-#: ``TO_CHAR`` format for the timestamp columns these reads project. Rendered
+#: ``TO_CHAR`` format for the timestamp columns these reads project. Formatted
 #: here as a literal so the value is SQL data rather than a Python format.
 _TIMESTAMP_FORMAT = "YYYY-MM-DD HH24:MI:SS"
 
@@ -50,7 +50,7 @@ class OracleShowDialectMixin:
     __capability_kind__ = "container"
 
     # ============================================================
-    # Shared building blocks
+    # Shared constructing blocks
     # ============================================================
 
     def _show_column(
@@ -448,49 +448,49 @@ class OracleShowDialectMixin:
     def format_oracle_query_sessions_expression(
         self, expr: "OracleQuerySessionsExpression"
     ) -> Tuple[str, tuple]:
-        """Render the ``V$SESSION`` read for a sessions query node."""
+        """Format the ``V$SESSION`` read for a sessions query node."""
         return self.compose_query_sessions_sql(expr)
 
     def format_oracle_query_running_sql_expression(
         self, expr: "OracleQueryRunningSQLExpression"
     ) -> Tuple[str, tuple]:
-        """Render the ``V$SQL`` read for a running-SQL query node."""
+        """Format the ``V$SQL`` read for a running-SQL query node."""
         return self.compose_query_running_sql_sql(expr)
 
     def format_oracle_query_database_info_expression(
         self, expr: "OracleQueryDatabaseInfoExpression"
     ) -> Tuple[str, tuple]:
-        """Render the ``V$DATABASE`` read for a database-info query node."""
+        """Format the ``V$DATABASE`` read for a database-info query node."""
         return self.compose_query_database_info_sql(expr)
 
     def format_oracle_query_instance_info_expression(
         self, expr: "OracleQueryInstanceInfoExpression"
     ) -> Tuple[str, tuple]:
-        """Render the ``V$INSTANCE`` read for an instance-info query node."""
+        """Format the ``V$INSTANCE`` read for an instance-info query node."""
         return self.compose_query_instance_info_sql(expr)
 
     def format_oracle_query_objects_expression(
         self, expr: "OracleQueryObjectsExpression"
     ) -> Tuple[str, tuple]:
-        """Render the object-catalogue read for an objects query node."""
+        """Format the object-catalogue read for an objects query node."""
         return self.compose_query_objects_sql(expr)
 
     def format_oracle_query_locks_expression(
         self, expr: "OracleQueryLocksExpression"
     ) -> Tuple[str, tuple]:
-        """Render the ``V$LOCK`` read for a locks query node."""
+        """Format the ``V$LOCK`` read for a locks query node."""
         return self.compose_query_locks_sql(expr)
 
     def format_oracle_query_wait_events_expression(
         self, expr: "OracleQueryWaitEventsExpression"
     ) -> Tuple[str, tuple]:
-        """Render the ``V$SESSION_WAIT`` read for a wait-events query node."""
+        """Format the ``V$SESSION_WAIT`` read for a wait-events query node."""
         return self.compose_query_wait_events_sql(expr)
 
     def format_oracle_query_nls_parameters_expression(
         self, expr: "OracleQueryNlsParametersExpression"
     ) -> Tuple[str, tuple]:
-        """Render the NLS parameter read for an NLS query node."""
+        """Format the NLS parameter read for an NLS query node."""
         return self.compose_query_nls_parameters_sql(expr)
 
     def _select_objects_view(self, owner: Optional[str]) -> str:

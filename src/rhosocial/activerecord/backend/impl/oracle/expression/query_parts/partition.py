@@ -12,7 +12,7 @@ Phase 5 scope (this module):
 * ``partition_definition_options`` — carries Oracle's per-partition
   ``SUBPARTITIONS n`` override in a definition's ``options`` node.
 * ``OraclePartitionValue`` / ``OraclePartitionMaxValue`` — boundary value
-  expressions rendered as safely-escaped inline literals (Oracle DDL does
+  expressions formatted as safely-escaped inline literals (Oracle DDL does
   not accept bind variables).
 * ``OraclePartitionClause`` and strategy subclasses:
   ``OraclePartitionByRange``, ``OraclePartitionByList``,
@@ -96,7 +96,7 @@ class OraclePartitionMaxValue(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_partition_max_value"
 
 
@@ -104,7 +104,7 @@ class OraclePartitionValue(BaseExpression):
     """Parameter value used in Oracle partition boundary definitions.
 
     Oracle DDL does not accept bind variables, so boundary values are
-    rendered as safely-escaped inline literals by the dialect formatter.
+    formatted as safely-escaped inline literals by the dialect formatter.
     The value still flows through the Expression/Dialect layer so escaping
     stays centralized in the dialect.
 
@@ -113,7 +113,7 @@ class OraclePartitionValue(BaseExpression):
         ValueError: if a numeric value is non-finite.
     """
 
-    #: ``None`` is a partition bound value -- Oracle renders it as ``NULL`` --
+    #: ``None`` is a partition bound value -- Oracle formats it as ``NULL`` --
     #: so the position carries it rather than missing it.
     NULLABLE_REQUIRED = frozenset({"value"})
 
@@ -136,7 +136,7 @@ class OraclePartitionValue(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_partition_value"
 
 
@@ -155,7 +155,7 @@ def partition_definition_options(
     ``PartitionDefinitionExpression`` carries backend-specific storage
     details in its ``options`` node; Oracle's only such detail is the
     per-partition hash subpartition count. Validation stays here so a bad
-    count is refused when the definition is built, not when it renders.
+    count is refused when the definition is created, not when it formats.
 
     Raises:
         TypeError: if ``subpartitions_count`` is not an ``int``.
@@ -201,10 +201,10 @@ class OracleSubpartitionClause(BaseExpression):
     and a partition may override only its subpartition definitions or count,
     never the strategy.
 
-    For HASH subpartitioning, ``count`` renders ``SUBPARTITIONS N``; for
+    For HASH subpartitioning, ``count`` formats ``SUBPARTITIONS N``; for
     RANGE / LIST subpartitioning, individual subpartition definitions are
     declared per-partition via ``PartitionDefinitionExpression.subpartitions``.
-    ``templates`` renders ``SUBPARTITION TEMPLATE (...)`` so new top-level
+    ``templates`` formats ``SUBPARTITION TEMPLATE (...)`` so new top-level
     partitions inherit the same subpartition names and boundaries.
 
     Raises:
@@ -243,7 +243,7 @@ class OracleSubpartitionClause(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_subpartition_by"
 
 
@@ -365,7 +365,7 @@ class OracleIntervalPartitionClause(OraclePartitionClause):
             interval expression) describing the interval. Oracle accepts
             literal expressions such as ``NUMTOYMINTERVAL(1,'YEAR')`` or
             ``INTERVAL '1' MONTH``; these are passed through as-is via
-            the dialect's expression rendering.
+            the dialect's expression formatting.
         partitions: at least one seed partition definition.
 
     Raises:
@@ -419,7 +419,7 @@ class OracleReferencePartitionClause(OraclePartitionClause):
 
     Args:
         fk_constraint: name of the FOREIGN KEY constraint on the child
-            table that references the parent. Rendered as an identifier.
+            table that references the parent. Formatted as an identifier.
 
     Raises:
         ValueError: if ``fk_constraint`` is empty.
@@ -447,7 +447,7 @@ class OracleReferencePartitionClause(OraclePartitionClause):
         expression, which is what a generic strategy clause needs and what this
         clause deliberately does not have -- the foreign key decides placement,
         so the base check must not be inherited. The identifier is the one thing
-        this clause cannot render without.
+        this clause cannot format without.
         """
         if not isinstance(self.fk_constraint, str) or not self.fk_constraint.strip():
             raise TypeError(

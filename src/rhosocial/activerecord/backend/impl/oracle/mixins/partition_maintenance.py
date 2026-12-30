@@ -41,17 +41,17 @@ class OraclePartitionMaintenanceMixin(PartitionMaintenanceMixin):
     __capability_gate__ = False
 
     def _partition_table_sql(self, expr) -> str:
-        """Render the table a partition-maintenance statement acts on.
+        """Format the table a partition-maintenance statement acts on.
 
         Every maintenance statement names a table, so the table -- owner and
         all -- is held as a
         :class:`~rhosocial.activerecord.backend.expression.objects.Table` and
-        rendered by its own protocol. Partition *names* stay bare identifiers:
+        formatted by its own protocol. Partition *names* stay bare identifiers:
         a partition lives inside the table and has no namespace of its own.
 
         Raises:
             TypeError: ``expr.table`` is not a ``Table``. An index or a view
-                renders its own name, so ``ALTER TABLE`` would act on that name
+                formats its own name, so ``ALTER TABLE`` would act on that name
                 while the statement claims a table.
         """
         from rhosocial.activerecord.backend.expression.objects import Table

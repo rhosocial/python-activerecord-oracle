@@ -66,7 +66,7 @@ class OracleAsOfClause(BaseExpression):
     Args:
         dialect: the Oracle dialect instance.
         mode: ``TIMESTAMP`` or ``SCN`` -- the member, or the word it carries.
-        value: the timestamp/SCN value. Accepts a ``BaseExpression`` (rendered
+        value: the timestamp/SCN value. Accepts a ``BaseExpression`` (formatted
             via ``to_sql()``) or a raw SQL fragment string, e.g.
             ``"SYSTIMESTAMP - INTERVAL '1' DAY"``.
 
@@ -86,7 +86,7 @@ class OracleAsOfClause(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_as_of_clause"
 
 
@@ -120,7 +120,7 @@ class OracleVersionsBetweenClause(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_versions_between_clause"
 
 
@@ -135,7 +135,7 @@ class OracleFlashbackTableStatement(BaseExpression):
     Args:
         dialect: the Oracle dialect instance.
         table: the table to flash back. The object carries its owner, so the
-            name is rendered by the dialect rather than concatenated here.
+            name is formatted by the dialect rather than concatenated here.
         to_scn: restore to this SCN.
         to_timestamp: restore to this timestamp (a ``BaseExpression`` or raw
             SQL fragment string).
@@ -192,7 +192,7 @@ class OracleFlashbackTableStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_flashback_table_statement"
 
 
@@ -303,5 +303,5 @@ class OraclePurgeStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_purge_statement"

@@ -39,7 +39,7 @@ class OracleVectorLiteralExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_vector_literal_expression"
 
 
@@ -64,5 +64,5 @@ class OracleVectorOperandExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_vector_operand_expression"

@@ -10,8 +10,8 @@ no name for*. A prefixed name that marks nothing is a false claim about what the
 backend has, and it is the same class of defect as a type definition that
 disagrees with the server.
 
-Concretely, a class earns the prefix only when **its rendering is not what the
-core concept would render**, which is the one situation in which a second class
+Concretely, a class earns the prefix only when **its formatting is not what the
+core concept would format**, which is the one situation in which a second class
 is the only way to say what Oracle says:
 
 =============================================== ============================== ======
@@ -29,7 +29,7 @@ class                                           Oracle type                    k
 
 The first five are types Oracle has and the core concepts do not model under
 *any* name: the national character set, the two deprecated ``LONG`` forms, and
-Oracle's bounded byte string. Each renders a word no core formatter here can
+Oracle's bounded byte string. Each formats a word no core formatter here can
 produce.
 
 The other three are the cases where the core concept exists but **Oracle's
@@ -37,7 +37,7 @@ word for the concept is not what the core formatter writes**, and the
 difference is storage rather than spelling: ``BINARY_FLOAT``/``BINARY_DOUBLE``
 are 4/8-byte IEEE 754 values, while ``format_data_type_float``/``_double`` write
 ``FLOAT(p)`` — "a subtype of the ``NUMBER`` data type"; and ``WITH LOCAL TIME
-ZONE`` stores no offset while the core ``TimestampTzType`` renders ``WITH TIME
+ZONE`` stores no offset while the core ``TimestampTzType`` formats ``WITH TIME
 ZONE``. Collapsing either pair into one class made a declaration and the
 catalog row it produced compare equal while naming a different Oracle column,
 so the schema differ could not see the change and a write-back changed the
@@ -46,7 +46,7 @@ column. All three were measured on the three wired servers (18.4 XE, 21.3 XE,
 ``.claude/plan/2026-10-08/secondary-gaps-investigation.md``.
 
 Six other classes used to sit here and have been **deleted**, because each
-rendered exactly what its own core parent renders — a second name for a concept
+formatted exactly what its own core parent formats — a second name for a concept
 that already had one, with no Oracle type of its own behind it:
 
 * ``OracleIntegerType`` / ``OracleSmallIntType`` / ``OracleBigIntType``. Oracle
@@ -54,7 +54,7 @@ that already had one, with no Oracle type of its own behind it:
   a single row, ``NUMBER(38)``, and ``BIGINT`` is not an ANSI type at all (the
   server rejects it, ``ORA-00902``). This backend writes ``NUMBER(10)`` /
   ``NUMBER(5)`` / ``NUMBER(19)`` — one concept, one width, one ``NUMBER`` — and
-  core ``IntegerType`` / ``SmallIntType`` / ``BigIntType`` already render exactly
+  core ``IntegerType`` / ``SmallIntType`` / ``BigIntType`` already format exactly
   that, so the prefixed key added a name and nothing else.
 * ``OracleVarChar2Type`` / ``OracleCharType``. ``VARCHAR2`` and ``CHAR`` *are*
   Oracle types, but they are the types core's ``varchar`` and ``char`` already
@@ -80,7 +80,7 @@ declared              what the introspection type parser returned ``==``        
 ``BlobType()``        ``OracleBlobType()``         ``False``            ``True``
 ===================== =========================== =================== ========
 
-Six columns that render identical SQL and are the same column, reported by the
+Six columns that format identical SQL and are the same column, reported by the
 schema differ as changed. the introspection type parser now returns the core class, the
 declaration and the introspection agree, and the round trip is byte-identical as
 well as equal.
@@ -209,7 +209,7 @@ class OracleRawType(VarBinaryType):
     they are one type would be false about storage.
 
     Prefixed because core ``varbinary`` is **substituted** on this backend
-    rather than rendered (``suggest_substitute_types()`` names this class for it):
+    rather than formatted (``suggest_substitute_types()`` names this class for it):
     there is no ``format_data_type_varbinary``, so this class is the only way
     to write a bounded byte string at all.
 
@@ -225,7 +225,7 @@ class OracleRawType(VarBinaryType):
     https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/uuid.html
 
     Args:
-        dialect: The dialect that renders the type. First positional
+        dialect: The dialect that formats the type. First positional
             parameter, as for every ``DataType`` — with ``length`` first, a
             caller following the documented convention would have their
             dialect silently stored as the byte count.
@@ -234,7 +234,7 @@ class OracleRawType(VarBinaryType):
             it stores (``OracleUUIDAdapter``'s bytes path,
             ``suggest_data_types()``'s ``uuid.UUID`` entry). The default is that width and
             not the alternative reading of "unspecified", Oracle's 2000-byte
-            ``MAX_STRING_SIZE = STANDARD`` ceiling: a substitute that renders
+            ``MAX_STRING_SIZE = STANDARD`` ceiling: a substitute that formats
             a 2 KB column for a 128-bit identifier is a column that does not
             match what the caller declared, and this class is what
             ``suggest_substitute_types()`` points a caller at for ``uuid``.
@@ -297,7 +297,7 @@ class OracleBinaryFloatType(FloatType):
     Oracle's two binary floating-point types are **not** the ``NUMBER``
     family. ``BINARY_FLOAT`` is a true 4-byte IEEE binary32 value (single
     precision, with ``Inf`` and ``NaN`` among its values), while ``FLOAT(p)``
-    — what core :class:`FloatType` renders — is "a subtype of the ``NUMBER``
+    — what core :class:`FloatType` formats — is "a subtype of the ``NUMBER``
     data type", a decimal-value type whose digits happen to be counted in
     binary. The catalog reports the two words separately and the server
     stores different bytes for them: measured on all three wired servers
@@ -306,9 +306,9 @@ class OracleBinaryFloatType(FloatType):
     ``DATA_LENGTH = 4``, while a ``FLOAT(63)`` column reports
     ``DATA_TYPE = 'FLOAT'`` with ``DATA_PRECISION = 63``.
 
-    Core ``FloatType`` renders ``FLOAT(p)`` (126 by default), so before this
+    Core ``FloatType`` formats ``FLOAT(p)`` (126 by default), so before this
     class the introspection type parser answered the catalog word with
-    ``FloatType(precision=63)`` and re-rendered it as ``FLOAT(63)`` — a
+    ``FloatType(precision=63)`` and re-formatted it as ``FLOAT(63)`` — a
     write-back named a different storage type, and object equality made the
     schema differ treat the 4-byte IEEE column and the NUMBER-based one as
     the same column. That is finding F.4-4 in the appendix of
@@ -336,7 +336,7 @@ class OracleBinaryDoubleType(DoubleType):
     'BINARY_DOUBLE'`` with ``DATA_LENGTH = 8`` on all three wired servers,
     while a ``DOUBLE PRECISION`` column reports ``DATA_TYPE = 'FLOAT'`` with
     ``DATA_PRECISION = 126``. Before this class the introspection type parser answered
-    ``BINARY_DOUBLE`` with core :class:`DoubleType` and re-rendered
+    ``BINARY_DOUBLE`` with core :class:`DoubleType` and re-formatted
     ``FLOAT(126)``, so the differ could not distinguish the IEEE column from
     the NUMBER-based one and a write-back named the other type (finding
     F.4-4).
@@ -372,16 +372,16 @@ class OracleTimestampLtzType(TimestampTzType):
     ``DATA_SCALE = 6``, while the non-local sibling reports
     ``'TIMESTAMP(6) WITH TIME ZONE'``.
 
-    Core :class:`TimestampTzType` renders ``TIMESTAMP(n) WITH TIME ZONE``, so
+    Core :class:`TimestampTzType` formats ``TIMESTAMP(n) WITH TIME ZONE``, so
     before this class the introspection type parser answered the LOCAL word with the core one
-    and re-rendered it **without** ``LOCAL``: a write-back silently changed the
+    and re-formatted it **without** ``LOCAL``: a write-back silently changed the
     column's storage semantics, and object equality made the schema differ
     treat the two columns as one. That is finding F.4-3 of the plan appendix
     (``.claude/plan/2026-10-08/secondary-gaps-investigation.md``), and it is
     what earns this word its own class under the module's prefix rule.
 
     ``precision`` is the core sibling's field, carried unchanged: the class
-    renders ``TIMESTAMP(n) WITH LOCAL TIME ZONE`` and the bare word when none
+    formats ``TIMESTAMP(n) WITH LOCAL TIME ZONE`` and the bare word when none
     is declared. The bare declaration versus the ``TIMESTAMP(6) …`` catalog
     row is left unequal on purpose — that is the server-default-precision
     question (finding F.4-5) tracked separately, not something this class

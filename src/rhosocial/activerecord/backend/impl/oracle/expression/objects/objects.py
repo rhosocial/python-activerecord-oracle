@@ -16,13 +16,13 @@ What Oracle adds on top of the core slots is the ``@"DBLINK"`` suffix:
 
 ``@world`` is part of *the name Oracle resolves*, not a clause bolted on
 afterwards, so it belongs here as a first-class field rather than in a
-formatter. It is rendered by
+formatter. It is formatted by
 :meth:`~...impl.oracle.mixins.namespace.OracleNamespaceMixin.format_table_object`,
 so every statement that names a remote table picks it up for free.
 
 Deliberately **not** modelled here is the flashback clause (``AS OF SCN 123``
 / ``VERSIONS BETWEEN ...``). A flashback clause says *when* to read a
-relation, which is a property of the statement being built, not of the object
+relation, which is a property of the statement being created, not of the object
 in the catalogue; two queries against the same table differ only by their
 flashback clause, yet they name one and the same table. It therefore travels
 on the query side -- see
@@ -61,7 +61,7 @@ class OracleRemoteName:
     ``**slots``. That is not a style preference: both the serializer's
     ``get_params`` and its ``_reconstruct`` read
     ``inspect.signature(cls.__init__)``, and this class *is* that ``__init__`` for
-    every class built on it. Behind ``*args`` / ``**slots`` the serializer found
+    every class created on it. Behind ``*args`` / ``**slots`` the serializer found
     two parameters named ``args`` and ``slots``, could resolve neither, warned,
     and emitted ``{"dblink": None, "dblink_need_quote": True}`` -- the name, the
     owner and the three quoting flags silently gone. Reconstructing that payload
@@ -88,17 +88,17 @@ class OracleRemoteName:
         """Record the object's identity plus the database link it is read through.
 
         Args:
-            dialect: The dialect that will render this object.
+            dialect: The dialect that will format this object.
             name: The object's own name, unqualified.
             catalog_name: Outermost namespace, or ``None``. Oracle has none, and
-                a value here is refused when the name is rendered.
+                a value here is refused when the name is formatted.
             schema_name: The owner.
-            catalog_need_quote: Whether the catalog is quoted when rendered.
-            schema_need_quote: Whether the owner is quoted when rendered.
-            name_need_quote: Whether the name is quoted when rendered.
+            catalog_need_quote: Whether the catalog is quoted when formatted.
+            schema_need_quote: Whether the owner is quoted when formatted.
+            name_need_quote: Whether the name is quoted when formatted.
             dblink: Database link appended as ``@"dblink"``, or ``None`` for a
                 local object.
-            dblink_need_quote: Whether the link name is quoted when rendered.
+            dblink_need_quote: Whether the link name is quoted when formatted.
 
         Raises:
             ValueError: ``name`` is empty, a namespace slot is empty, or
@@ -122,7 +122,7 @@ class OracleRemoteName:
 
         ``None`` means "this level is not carried"; anything else must be a
         non-empty string. An empty string is rejected rather than treated as
-        absent, because ``""`` and ``None`` render differently and only the
+        absent, because ``""`` and ``None`` format differently and only the
         caller knows which was meant.
         """
         if value is None:
@@ -154,7 +154,7 @@ class OracleTable(OracleRemoteName, Table):
     """A table that may live behind a database link.
 
     Oracle resolves ``schema.table@link`` as a single name, so the link is
-    part of the table's identity and this object renders as
+    part of the table's identity and this object formats as
     ``"SCHEMA"."TABLE"@"LINK"``. Everything else -- what a table *is*, how a
     ``FROM`` clause reads it -- is inherited unchanged, so an ``OracleTable``
     is usable everywhere a core ``Table`` is.
@@ -170,12 +170,12 @@ class OraclePackage(RoutineObject):
     declares no ``format_method`` of its own, being the shared kind a
     procedure and a function agree on while differing from. A package is
     neither -- it is not callable -- so it needs its own kind here, and it is
-    rendered through
+    formatted through
     :meth:`~...impl.oracle.mixins.routine.OracleRoutineMixin.format_package_object`
     like every other named object in the backend.
     """
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this package."""
+        """The dialect formatting method that formats this package."""
         return "format_package_object"

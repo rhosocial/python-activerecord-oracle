@@ -4,7 +4,7 @@ Oracle function version requirements.
 
 Defines the minimum and maximum Oracle versions for each SQL function
 supported by the backend. Used by dialect.suggest_functions() to
-build the function availability catalogue.
+create the function availability catalogue.
 
 Version format: (major, minor, patch)
 Reference:
@@ -259,7 +259,7 @@ XML_FUNCTION_VERSIONS: Dict[str, Tuple[Tuple[int, int, int], Optional[Tuple[int,
     "xmlserialize": ((9, 0, 0), None),
 }
 
-# The merged table every reader imports. It is built as a dict display at
+# The merged table every reader imports. It is created as a dict display at
 # import, in one statement, rather than as an empty dict filled by a loop
 # afterwards: a name that is empty until a later statement runs is not a
 # constant, and a reader that arrives between the two sees nothing.

@@ -9,7 +9,7 @@ rename only and has no backup.
 
 A reshape creates one staging table from the caller's full ``CREATE TABLE``
 declaration and copies the rows in ``INSERT ... SELECT`` batches the
-ActiveRecord layer builds.  When the target is a partition and the caller
+ActiveRecord layer creates.  When the target is a partition and the caller
 supplies ``target_partition``, the copy is a concrete ``EXCHANGE PARTITION``
 statement instead: the staging table was created from the declaration, so it
 carries the partition, and exchanging it with the standalone old table moves

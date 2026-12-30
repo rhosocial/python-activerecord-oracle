@@ -1,7 +1,7 @@
 # src/rhosocial/activerecord/backend/impl/oracle/mixins/constraint_state.py
 """Oracle constraint-state formatters.
 
-Three ALTER TABLE actions render here, each through its own formatter:
+Three ALTER TABLE actions format here, each through its own formatter:
 
 * ``ENABLE [VALIDATE|NOVALIDATE] CONSTRAINT``  (``format_enable_constraint_action``)
 * ``DISABLE [VALIDATE|NOVALIDATE] CONSTRAINT`` (``format_disable_constraint_action``)
@@ -12,7 +12,7 @@ is accepted, while the bare ``VALIDATE CONSTRAINT`` clause is refused with
 ``ORA-01735``. The validation switch is therefore expressed only through these
 two prefixes; no formatter emits a bare ``VALIDATE CONSTRAINT``.
 
-Each formatter is self-contained -- there is no private renderer shared between
+Each formatter is self-contained -- there is no private formatter shared between
 them, so the node/formatter pairing stays one-to-one.
 """
 
@@ -34,7 +34,7 @@ class OracleConstraintStateMixin:
     def format_enable_constraint_action(
         self, expr: "OracleEnableConstraintAction"
     ) -> Tuple[str, tuple]:
-        """Render ``ENABLE [VALIDATE|NOVALIDATE] CONSTRAINT <name>``."""
+        """Format ``ENABLE [VALIDATE|NOVALIDATE] CONSTRAINT <name>``."""
         self.check_feature_support(  # type: ignore[attr-defined]
             "supports_enable_disable_constraint",
             "ENABLE CONSTRAINT",
@@ -57,7 +57,7 @@ class OracleConstraintStateMixin:
     def format_disable_constraint_action(
         self, expr: "OracleDisableConstraintAction"
     ) -> Tuple[str, tuple]:
-        """Render ``DISABLE [VALIDATE|NOVALIDATE] CONSTRAINT <name>``."""
+        """Format ``DISABLE [VALIDATE|NOVALIDATE] CONSTRAINT <name>``."""
         self.check_feature_support(  # type: ignore[attr-defined]
             "supports_enable_disable_constraint",
             "DISABLE CONSTRAINT",
@@ -80,7 +80,7 @@ class OracleConstraintStateMixin:
     def format_modify_constraint_action(
         self, expr: "OracleModifyConstraintAction"
     ) -> Tuple[str, tuple]:
-        """Render ``MODIFY CONSTRAINT <name> {VALIDATE|NOVALIDATE}``.
+        """Format ``MODIFY CONSTRAINT <name> {VALIDATE|NOVALIDATE}``.
 
         ``MODIFY`` carries only the validation word; enabling and disabling are
         the other two actions' business.

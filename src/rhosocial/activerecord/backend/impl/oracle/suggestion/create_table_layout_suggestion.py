@@ -4,7 +4,7 @@
 One decision point: *can this dialect put indexes and comments inline in one
 CREATE TABLE statement, or must they be separate statements?* The answer is
 assembled from the dialect's own capability probes, so it cannot drift from
-what the renderer actually emits.
+what the formatter actually emits.
 """
 
 from __future__ import annotations
@@ -36,14 +36,14 @@ class OracleCreateTableLayoutSuggestionMixin:
     Oracle defines indexes in separate ``CREATE INDEX`` statements and has no
     inline table comment, so the layout is ``split``. The individual flags are
     read from the dialect's capability probes rather than hard-coded, so they
-    stay in sync with the rendering gates.
+    stay in sync with the formatting gates.
     """
 
     def suggest_create_table_layout(
         self,
         request: CreateTableLayoutRequest = _DEFAULT_CREATE_TABLE_LAYOUT_REQUEST,
     ) -> CreateTableLayoutSuggestion:
-        """Answer with the layout this dialect can render."""
+        """Answer with the layout this dialect can format."""
         inline_index = self.supports_inline_index()
         inline_comment = self.supports_table_comment()
         single = inline_index and inline_comment

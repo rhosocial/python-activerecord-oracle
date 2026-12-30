@@ -5,7 +5,7 @@ Oracle accepts ``PARTITION (...)`` / ``SUBPARTITION (...)`` after the table
 reference on SELECT, INSERT, UPDATE, DELETE and MERGE, and the key form
 ``PARTITION FOR (...)`` / ``SUBPARTITION FOR (...)`` names the partition that
 would hold the given key values. The FOR form is resolved before execution, so
-its values must render as literal constants; on a composite table it takes
+its values must format as literal constants; on a composite table it takes
 every partitioning key column in declaration order.
 """
 
@@ -50,7 +50,7 @@ class OraclePartitionSelectionMixin(PartitionSelectionMixin):
         return True
 
     def validate_partition_selection_key_values(self, expr) -> bool:
-        """One check: FOR key values render without bind parameters.
+        """One check: FOR key values format without bind parameters.
 
         Oracle resolves a partition-extended name at parse time: a value that
         only exists at execution time (a bind parameter, even inside a cast)

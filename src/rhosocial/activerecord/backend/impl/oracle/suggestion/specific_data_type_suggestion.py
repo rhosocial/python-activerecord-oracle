@@ -50,7 +50,7 @@ class OracleSpecificDataTypeSuggestionMixin:
         # `VECTOR` exists on 23ai and later only, and the adapter that carries
         # the value is registered on the same condition. An unadapted dialect,
         # or one on an older server, therefore has no adapter for it -- and a
-        # suggestion without an adapter builds a column nothing can write.
+        # suggestion without an adapter creates a column nothing can write.
         version = self.version_or_none
         if version is None or tuple(version) < (23, 0, 0):
             table.pop(OracleVector, None)

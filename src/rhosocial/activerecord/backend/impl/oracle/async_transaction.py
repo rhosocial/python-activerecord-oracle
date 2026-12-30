@@ -30,7 +30,7 @@ class AsyncOracleTransactionManager(OracleTransactionMixin, AsyncTransactionMana
         """Initialize async Oracle transaction manager.
 
         ``connection`` is the owning backend when the backend constructs this
-        manager, and may be a raw connection when a caller builds one directly
+        manager, and may be a raw connection when a caller creates one directly
         (unit tests). In the first case the current connection is read from
         the backend on every use.
         """

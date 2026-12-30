@@ -68,7 +68,7 @@ class OracleCreateDatabaseLinkStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_create_database_link_statement"
 
 
@@ -98,5 +98,5 @@ class OracleDropDatabaseLinkStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_drop_database_link_statement"

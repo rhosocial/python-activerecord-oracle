@@ -4,7 +4,7 @@ Basic SELECT and Expression Queries.
 This example demonstrates:
 1. SELECT all
 2. SELECT specific columns with WHERE
-3. Expression-based SELECT (build QueryStatement, print SQL, then execute)
+3. Expression-based SELECT (create QueryStatement, print SQL, then execute)
 4. SELECT with aggregate
 
 Oracle Version Support: 12c+

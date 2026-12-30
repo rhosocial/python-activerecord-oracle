@@ -40,7 +40,7 @@ class OracleAnalyzeMixin:
         Raises:
             TypeError: ``expr.table`` is not a
                 :class:`~rhosocial.activerecord.backend.expression.objects.Table`.
-                An index would render its own name, so the statistics would be
+                An index would format its own name, so the statistics would be
                 gathered on it while the statement named a table.
             UnsupportedFeatureError: The Oracle version is below 9i.
         """

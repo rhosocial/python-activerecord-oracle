@@ -68,13 +68,13 @@ def _read_type_reference_parts(text: str) -> Tuple[Tuple[str, ...], bool]:
     Returns the parts exactly as written and whether any of them was quoted.
     A reference has an owner and a name, so two parts is the whole of it:
     Oracle resolves a type through its owner and has no level above it, which
-    is why a third part is refused rather than rendered.
+    is why a third part is refused rather than formatted.
 
     Raises:
         ValueError: The text is not one or two identifier parts joined by single
             dots.  Anything else -- a terminator, a comment, a stray operator,
             whitespace around a dot -- is refused here, while the value is being
-            built, so that no renderer has to read the spelling to find out.
+            created, so that no formatter has to read the spelling to find out.
     """
     parts: List[str] = []
     has_quoted_part = False
@@ -106,11 +106,11 @@ class OracleTypeReference:
 
     The parts are read with the backend's own identifier scanner, which is why a
     dot inside a quoted part stays inside that part and why text that is not a
-    whole number of identifier parts is refused when the value is built instead
+    whole number of identifier parts is refused when the value is created instead
     of being written into the DDL.  Construction is the only place the spelling
-    is looked at; :meth:`render` answers from the fields.
+    is looked at; :meth:`format` answers from the fields.
 
-    Rendering follows the reference the caller wrote.  A qualified spelling that
+    Formatting follows the reference the caller wrote.  A qualified spelling that
     carries no quotes is quoted and folded part by part through
     :class:`~rhosocial.activerecord.backend.expression.objects.QualifiedIdentifier`,
     while a quoted part or an unqualified name is written exactly as given --
@@ -151,13 +151,13 @@ class OracleTypeReference:
 
 
 class OracleTypeSpelling:
-    """One data-type spelling, checked once when it is built.
+    """One data-type spelling, checked once when it is created.
 
     A data type is not an identifier -- ``NUMBER(10)``, ``TIMESTAMP(6) WITH
     TIME ZONE`` -- so it cannot be read against an identifier character policy.
     What it is read against is the closed set of markers that would end the
     statement or open a comment inside it, and that reading happens here, when
-    the value is built, so that no formatter has to inspect the text at all.
+    the value is created, so that no formatter has to inspect the text at all.
     """
 
     __slots__ = ("_spelling",)
@@ -541,7 +541,7 @@ class OracleTypeMethod:
         the ``RETURN`` clause there, and a leading ``DROP`` word is the
         statement's own, not the method's.  The reduction is applied to the
         declaration here, where the spelling is understood and where it is done
-        once, so the DDL formatter renders a value instead of trimming rendered
+        once, so the DDL formatter formats a value instead of trimming formatted
         text.
 
         Raises:
@@ -629,7 +629,7 @@ class _ResolvedFlagView:
         """Reject mutually exclusive flag spellings at construction time.
 
         The merged values are computed on demand by the properties below, so
-        validation happens here instead of being deferred to render time.
+        validation happens here instead of being deferred to format time.
         """
         self._merged_flag("final", ("final", "is_final"), "not_final")
         self._merged_flag("instantiable", ("instantiable", "is_instantiable"), "not_instantiable")
@@ -723,11 +723,11 @@ class OracleTypeDefinitionBase(_ResolvedFlagView, TypeDefinition):
 
     @property
     def resolved_under(self) -> Optional[OracleTypeReference]:
-        """The supertype ``UNDER`` names, read and validated when the definition was built.
+        """The supertype ``UNDER`` names, read and validated when the definition was created.
 
         ``under`` keeps the caller's spelling verbatim, so the generic
         ``get_params()`` round trip reproduces the same branch; the reference the
-        formatter renders is this one.
+        formatter formats is this one.
         """
         return self._resolved_under
 
@@ -865,7 +865,7 @@ class OracleSqljTypeDefinition(OracleTypeDefinitionBase):
         self.language = "JAVA"
         # `java_class` and `using_type` are aliases of `external_name` and
         # `using_clause`. They are stored verbatim so the generic get_params()
-        # round trip reproduces the same branch; the renderer reads the merged
+        # round trip reproduces the same branch; the formatter reads the merged
         # values below.
         self.using_clause = using_clause
         self.using_type = using_type
@@ -1079,7 +1079,7 @@ class OracleAlterTypeAddAttributeAction(OracleTypeAlterAction):
     """Add one or more object attributes.
 
     ``attribute``, ``attribute_name`` and ``attributes`` are mutually exclusive
-    spellings of the same list, optionally combined with ``data_type`` to build a
+    spellings of the same list, optionally combined with ``data_type`` to create a
     single ``OracleTypeAttribute``. Each is stored verbatim under the name the
     caller used; the coerced list is read through :attr:`resolved_attributes`.
     """
@@ -1433,7 +1433,7 @@ class OracleAlterTypeFinalAction(_ResolvedFlagView, OracleTypeAlterAction):
     one flag; only the spelling that was passed owns the corresponding attribute,
     and the clause is mandatory: exactly one spelling must be set, or the
     construction is refused. The merged value is what the formatter reads, so
-    it is never ``None`` by the time anything renders it.
+    it is never ``None`` by the time anything formats it.
     """
 
     action_kind = "oracle.final"

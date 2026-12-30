@@ -17,7 +17,7 @@ and adds only the fields Oracle's grammar needs, under their public names. The
 function's own name is not a parameter -- the class is the function, so the
 kind says which one it is and the constructor injects the name.
 
-The factories in ``impl.oracle.functions`` build these nodes; the renderers
+The factories in ``impl.oracle.functions`` create these nodes; the formatters
 live in ``mixins/functions.py`` under one ``format_oracle_*`` entry point per
 kind.
 """
@@ -88,7 +88,7 @@ class OracleListaggFunction(FunctionCall):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_oracle_listagg_function"
 
 
@@ -134,7 +134,7 @@ class OraclePercentileContFunction(FunctionCall):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_oracle_percentile_cont_function"
 
 
@@ -180,7 +180,7 @@ class OraclePercentileDiscFunction(FunctionCall):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_oracle_percentile_disc_function"
 
 
@@ -227,7 +227,7 @@ class OracleJsonValueFunction(FunctionCall):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_oracle_json_value_function"
 
 
@@ -274,7 +274,7 @@ class OracleJsonQueryFunction(FunctionCall):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_oracle_json_query_function"
 
 
@@ -320,7 +320,7 @@ class OracleJsonTableFunction(FunctionCall):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_oracle_json_table_function"
 
 

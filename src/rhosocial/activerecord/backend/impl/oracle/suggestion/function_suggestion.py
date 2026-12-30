@@ -31,12 +31,12 @@ _DEFAULT_FUNCTION_REQUEST = FunctionRequest()
 
 
 class OracleFunctionSuggestionMixin:
-    """Oracle's answer to "which SQL functions does this dialect render"."""
+    """Oracle's answer to "which SQL functions does this dialect format"."""
 
     def suggest_functions(
         self, request: FunctionRequest = _DEFAULT_FUNCTION_REQUEST
     ) -> FunctionSuggestion:
-        """Return the SQL function catalogue this dialect renders."""
+        """Return the SQL function catalogue this dialect formats."""
         from rhosocial.activerecord.backend.impl.oracle.function_versions import (
             ORACLE_FUNCTION_VERSIONS,
         )

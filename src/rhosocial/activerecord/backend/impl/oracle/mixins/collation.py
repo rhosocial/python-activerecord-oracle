@@ -25,7 +25,7 @@ class OracleCollationMixin:
         ``schema`` parameter, which replaced the ``**collation_options`` bag)
         is refused: Oracle's named collations live in its own namespaces and
         the dialect has no formatter for a qualified spelling, so a request
-        for one is refused by name rather than rendered wrong.
+        for one is refused by name rather than formatted wrong.
         """
         if expr.schema:
             raise UnsupportedFeatureError(

@@ -64,7 +64,7 @@ class OracleEnableConstraintAction(AlterTableAction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this ENABLE action."""
+        """The dialect formatter that formats this ENABLE action."""
         return "format_enable_constraint_action"
 
 
@@ -86,7 +86,7 @@ class OracleDisableConstraintAction(AlterTableAction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this DISABLE action."""
+        """The dialect formatter that formats this DISABLE action."""
         return "format_disable_constraint_action"
 
 
@@ -112,5 +112,5 @@ class OracleModifyConstraintAction(AlterTableAction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this MODIFY action."""
+        """The dialect formatter that formats this MODIFY action."""
         return "format_modify_constraint_action"

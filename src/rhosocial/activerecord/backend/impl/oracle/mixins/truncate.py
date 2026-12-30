@@ -44,7 +44,7 @@ class OracleTruncateMixin:
         Raises:
             TypeError: ``expr.table`` is not a
                 :class:`~rhosocial.activerecord.backend.expression.objects.Table`.
-                Another catalogue object renders its own name, so the statement
+                Another catalogue object formats its own name, so the statement
                 would empty an index and name a table.
             UnsupportedFeatureError: ``supports_truncate`` is ``False``, or a
                 modifier was requested whose probe is ``False`` on this dialect.

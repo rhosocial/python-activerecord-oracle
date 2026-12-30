@@ -33,7 +33,7 @@ class OracleDatabaseAssignedColumnMixin:
 
         Delegates to :meth:`supports_identity_column`: ``GENERATED ... AS
         IDENTITY`` exists from 12c onward, which is the mechanism the dialect
-        renders.
+        formats.
         """
         return self.supports_identity_column()
 

@@ -22,7 +22,7 @@ _RETURNING_WHITELIST = {
     "BOOLEAN": ("BooleanType", {}),
     "FLOAT": ("FloatType", {}),
     # Oracle's IEEE words get Oracle's own classes: RETURNING FLOAT(126) --
-    # what FloatType/DoubleType render -- is ORA-40449 "invalid data type for
+    # what FloatType/DoubleType format -- is ORA-40449 "invalid data type for
     # return value" on 21c, while RETURNING BINARY_FLOAT / BINARY_DOUBLE is
     # accepted on 21c and 26ai (measured on 21.3 XE and 23.26.1).  The two
     # words are also storage that must not collapse into the NUMBER family
@@ -87,7 +87,7 @@ def json_value(
 ) -> "bases.BaseExpression":
     """Oracle JSON_VALUE: extract a scalar from a JSON document.
 
-    Builds :class:`OracleJsonValueFunction`, whose ``returning_type``
+    Creates :class:`OracleJsonValueFunction`, whose ``returning_type``
     contract field carries the ``RETURNING`` clause to the formatter.
     """
     from ..expression.functions import OracleJsonValueFunction
@@ -117,7 +117,7 @@ def json_query(
 ) -> "bases.BaseExpression":
     """Oracle JSON_QUERY: extract a JSON object/array from a document.
 
-    Builds :class:`OracleJsonQueryFunction`, whose ``returning_type``
+    Creates :class:`OracleJsonQueryFunction`, whose ``returning_type``
     contract field carries the ``RETURNING`` clause to the formatter.
     """
     from ..expression.functions import OracleJsonQueryFunction
@@ -194,7 +194,7 @@ def json_table(
 ) -> "bases.BaseExpression":
     """Oracle JSON_TABLE: query JSON data as a relational table.
 
-    Builds :class:`OracleJsonTableFunction`, whose ``columns`` contract
+    Creates :class:`OracleJsonTableFunction`, whose ``columns`` contract
     field carries the ``COLUMNS (...)`` sub-clause to the formatter after
     the root path.
     """

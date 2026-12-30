@@ -19,14 +19,14 @@ class Readable(Protocol):
 
 @runtime_checkable
 class ToString(Protocol):
-    """A value that renders itself as a string."""
+    """A value that formats itself as a string."""
 
     def to_string(self) -> str: ...
 
 
 @runtime_checkable
 class ToConstructorSql(Protocol):
-    """A value that renders itself as a SQL constructor."""
+    """A value that formats itself as a SQL constructor."""
 
     def to_constructor_sql(self) -> str: ...
 

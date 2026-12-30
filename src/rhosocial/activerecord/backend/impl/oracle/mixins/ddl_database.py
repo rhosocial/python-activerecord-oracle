@@ -49,11 +49,11 @@ class OracleDatabaseMixin:
     def format_create_database_statement(
         self, expr: CreateDatabaseStatement
     ) -> Tuple[str, tuple]:
-        """Render ``CREATE DATABASE`` for Oracle.
+        """Format ``CREATE DATABASE`` for Oracle.
 
         Reads the name off ``expr.database``, the
         :class:`~rhosocial.activerecord.backend.expression.objects.Database`
-        object the expression carries, and renders it through that object's own
+        object the expression carries, and formats it through that object's own
         protocol rather than re-quoting a string here. The attribute used to be
         ``database_name`` and was renamed when statements began carrying objects
         instead of names; because this mixin sits behind
@@ -64,7 +64,7 @@ class OracleDatabaseMixin:
 
         Raises:
             TypeError: ``expr.database`` is not a ``Database``. Another object
-                carries its own ``format_method`` and would render its own name.
+                carries its own ``format_method`` and would format its own name.
         """
         from rhosocial.activerecord.backend.expression.objects import Database
 

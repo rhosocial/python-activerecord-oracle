@@ -81,7 +81,7 @@ class OraclePriorExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect method that renders this as ``PRIOR <column>``."""
+        """The dialect method that formats this as ``PRIOR <column>``."""
         return "format_prior_expression"
 
 
@@ -110,7 +110,7 @@ class OracleConnectByRootExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect method that renders ``CONNECT_BY_ROOT <column>``."""
+        """The dialect method that formats ``CONNECT_BY_ROOT <column>``."""
         return "format_connect_by_root_expression"
 
 
@@ -144,7 +144,7 @@ class OracleSysConnectByPathExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect method that renders ``SYS_CONNECT_BY_PATH(col, sep)``."""
+        """The dialect method that formats ``SYS_CONNECT_BY_PATH(col, sep)``."""
         return "format_sys_connect_by_path_expression"
 
 
@@ -163,7 +163,7 @@ class OracleConnectByIsLeafExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect method that renders the ``CONNECT_BY_ISLEAF`` pseudo-column."""
+        """The dialect method that formats the ``CONNECT_BY_ISLEAF`` pseudo-column."""
         return "format_connect_by_is_leaf_expression"
 
 
@@ -182,7 +182,7 @@ class OracleConnectByIsCycleExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect method that renders the ``CONNECT_BY_ISCYCLE`` pseudo-column."""
+        """The dialect method that formats the ``CONNECT_BY_ISCYCLE`` pseudo-column."""
         return "format_connect_by_is_cycle_expression"
 
 
@@ -205,7 +205,7 @@ class OracleLevelExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect method that renders the ``LEVEL`` pseudo-column."""
+        """The dialect method that formats the ``LEVEL`` pseudo-column."""
         return "format_level_expression"
 
 
@@ -238,5 +238,5 @@ class OracleSiblingsExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect method that renders the ``ORDER SIBLINGS BY`` clause."""
+        """The dialect method that formats the ``ORDER SIBLINGS BY`` clause."""
         return "format_siblings_expression"

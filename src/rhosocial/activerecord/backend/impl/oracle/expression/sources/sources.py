@@ -12,7 +12,7 @@ A flashback clause (``AS OF SCN 1234567``, ``VERSIONS BETWEEN ...``) belongs
 to the second group: it changes when a relation is read, not which relation it
 is. ``SELECT * FROM orders`` and ``SELECT * FROM orders AS OF SCN 42`` name
 one table, so the clause cannot live on the table. Oracle therefore adds it to
-the reference, and the dialect appends it when the reference is rendered.
+the reference, and the dialect appends it when the reference is formatted.
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ class OracleNamedRelationRef(NamedRelationRef):
 
     Identical to the core :class:`NamedRelationRef` except for one added
     clause: ``flashback`` is an :class:`~...expression.statements.flashback.OracleAsOfClause`
-    or :class:`~...expression.statements.flashback.OracleVersionsBetweenClause` rendered
+    or :class:`~...expression.statements.flashback.OracleVersionsBetweenClause` formatted
     between the relation's name and its alias::
 
         "SCOTT"."ORDERS" AS OF SCN 1234567 AS o
@@ -60,7 +60,7 @@ class OracleNamedRelationRef(NamedRelationRef):
         """Point this reference at a relation, optionally reading it in the past.
 
         Args:
-            dialect: The dialect that will render this reference.
+            dialect: The dialect that will format this reference.
             relation: The relation being read. Must be a
                 :class:`~rhosocial.activerecord.backend.expression.objects.RelationObject`
                 -- typically an
@@ -69,7 +69,7 @@ class OracleNamedRelationRef(NamedRelationRef):
             temporal_options: SQL-standard ``FOR SYSTEM_TIME`` options, which
                 Oracle does not implement; kept for interface compatibility.
             alias: Name this source is known by inside the query.
-            alias_need_quote: Whether the alias is quoted when rendered.
+            alias_need_quote: Whether the alias is quoted when formatted.
             flashback: Oracle flashback clause to append after the name, or
                 ``None`` to read the relation as it is now.
 

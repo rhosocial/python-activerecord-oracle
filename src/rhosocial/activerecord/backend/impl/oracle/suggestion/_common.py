@@ -1,13 +1,13 @@
 # src/rhosocial/activerecord/backend/impl/oracle/suggestion/_common.py
 """Shared helpers and the common base for Oracle's partition suggestion mixins.
 
-Every per-operation mixin reads the same request shape and builds its chain
+Every per-operation mixin reads the same request shape and creates its chain
 from the same Oracle expression nodes. The boundary-comparison helpers and the
 ``_suggestion_*`` request readers live here so there is one source for how
 Oracle interprets a request; each operation module keeps its own decision
 logic and value class.
 
-The three ``_valued`` / ``_no_action`` / ``_refused`` builders are this
+The three ``_valued`` / ``_no_action`` / ``_refused`` creators are this
 backend's private constructors for the core suggestion values. A refusal is an
 ``absent`` value with a non-empty tuple of alternative operations; the reason
 a property was not honoured belongs on that property's report, never on the
@@ -165,7 +165,7 @@ def _valued(
     honoured: Any = (),
     reasons: Any = None,
 ) -> Any:
-    """Build one operation's satisfied, valued answer."""
+    """Create one operation's satisfied, valued answer."""
     return suggestion_class(
         status=SuggestionAnswerStatus.SATISFIED,
         state=SuggestionValueState.VALUED,
@@ -175,7 +175,7 @@ def _valued(
 
 
 def _no_action(request: Any, suggestion_class: Any, honoured: Any = (), reasons: Any = None) -> Any:
-    """Build a satisfied answer for which no statement is necessary."""
+    """Create a satisfied answer for which no statement is necessary."""
     return suggestion_class(
         status=SuggestionAnswerStatus.SATISFIED,
         state=SuggestionValueState.ABSENT,
@@ -190,7 +190,7 @@ def _refused(
     honoured: Any = (),
     reasons: Any = None,
 ) -> Any:
-    """Build an absent refusal whose alternatives are partition operations.
+    """Create an absent refusal whose alternatives are partition operations.
 
     Omitting ``alternatives`` means "ask for this operation again with the
     missing or corrected input". Callers use an explicit tuple when Oracle
@@ -286,7 +286,7 @@ class OraclePartitionSuggestionBase:
     def _typed_subpartition_clause(self, typed: Any) -> Optional[OracleSubpartitionClause]:
         """Convert one ``PartitionSubpartition`` into an Oracle clause.
 
-        Column names become ``Column`` expressions and an already-built key
+        Column names become ``Column`` expressions and an already-created key
         node passes through. A strategy Oracle cannot spell (or an invalid
         count / definition set) declines with ``None`` rather than raising:
         the caller then reports a request it could not fully honour.

@@ -17,7 +17,7 @@ from rhosocial.activerecord.backend.dialect.mixins import (
     JSONMixin,
     # Named objects: each *NameMixin turns one catalogue object into SQL
     # through its format_<kind>_object, and each inherits NamespaceMixin, so
-    # each must precede it. RelationSourceMixin renders the FROM side.
+    # each must precede it. RelationSourceMixin formats the FROM side.
     RelationSourceMixin,
     TableObjectMixin,
     ViewObjectMixin,
@@ -312,15 +312,15 @@ class OracleDialect(
     OraclePartitionMaintenanceMixin,
     OraclePartitionSelectionMixin,
     OraclePivotMixin,
-    # Qualified-name rendering must resolve before any generic mixin that
-    # might render a name, so Oracle's @dblink suffix and its single-level
+    # Qualified-name formatting must resolve before any generic mixin that
+    # might format a name, so Oracle's @dblink suffix and its single-level
     # (owner-only) shape both outrank core's two-slot default.
     OracleNamespaceMixin,
     OracleRoutineMixin,
     OracleSchemaMixin,
     # The SHOW-style data dictionary composer: its ``compose_query_*``
     # methods are what ``expression/introspection/show.py`` delegates to, so the mixin has
-    # to be composed for those expressions to render at all. It was exported
+    # to be composed for those expressions to format at all. It was exported
     # from ``.show`` and documented as composed here, but never listed, which
     # left every ``OracleQuery*Expression`` failing on a missing attribute.
     OracleShowDialectMixin,
@@ -366,7 +366,7 @@ class OracleDialect(
     TruncateMixin,
     # Named objects. Each *NameMixin turns one catalogue object into SQL
     # through its format_<kind>_object, and each inherits NamespaceMixin, so
-    # each must precede it. RelationSourceMixin renders the FROM side. These
+    # each must precede it. RelationSourceMixin formats the FROM side. These
     # sit after the Oracle overrides above because OracleNamespaceMixin
     # subclasses TableObjectMixin to add the @dblink suffix and its own
     # format_qualified_name, and a subclass must precede its base.
@@ -503,10 +503,10 @@ class OracleDialect(
         untouched (with a warning when it is a reserved word), which is what a
         caller asking for a literal-ish name means.
 
-        Qualified names are *not* built here -- ``validate_namespace`` refuses a
+        Qualified names are *not* created here -- ``validate_namespace`` refuses a
         namespace level Oracle cannot express and ``format_qualified_name``
         spells the ones it can, which on OracleDialect is the owner alone; each
-        object renders itself through its own ``format_<kind>_object``.
+        object formats itself through its own ``format_<kind>_object``.
         """
         if not need_quote:
             if self.is_reserved_word(identifier):
@@ -540,13 +540,13 @@ class OracleDialect(
         is this parser's way of saying the alias form is not recognized). ``AS``
         is optional for columns and forbidden here, so the bare space is the one
         spelling legal in both positions. Every row source in this backend
-        renders through this method, which is why the answer lives at this level
+        formats through this method, which is why the answer lives at this level
         rather than in each formatter.
         """
         return " "
 
     def format_subquery(self, expr: "BaseExpression") -> Tuple[str, tuple]:
-        """Render a parenthesized query, aliased the way a row source is.
+        """Format a parenthesized query, aliased the way a row source is.
 
         An inline view's alias is a correlation name, so it takes the same
         separator a table alias does (see :meth:`source_alias_separator`) -- on
@@ -560,10 +560,10 @@ class OracleDialect(
         return sql, expr.query_params
 
     def format_exists_predicate(self, expr: "ExistsPredicate") -> Tuple[str, tuple]:
-        """Render a scalar ``EXISTS`` as ``CASE WHEN ... THEN 1 ELSE 0 END``.
+        """Format a scalar ``EXISTS`` as ``CASE WHEN ... THEN 1 ELSE 0 END``.
 
         Core's ``exists()`` uses ``ExistsPredicate`` as an aliased scalar select
-        expression, which renders as ``SELECT EXISTS (subquery) AS ...`` on
+        expression, which formats as ``SELECT EXISTS (subquery) AS ...`` on
         dialects with a boolean type. Oracle has no boolean scalar and rejects
         EXISTS in a SELECT list (ORA-00936: missing expression), so the aliased
         (scalar) form maps to the portable integer 1/0 form; ``_run_scalar``

@@ -22,7 +22,7 @@ if TYPE_CHECKING:  # pragma: no cover
 class OracleDisableTriggerStatement(BaseExpression):
     """Expression wrapping ``format_disable_trigger_statement``.
 
-    Renders an ``ALTER TRIGGER <name> DISABLE`` statement.
+    Formats an ``ALTER TRIGGER <name> DISABLE`` statement.
 
     Args:
         dialect: the Oracle dialect instance.
@@ -51,14 +51,14 @@ class OracleDisableTriggerStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_disable_trigger_statement"
 
 
 class OracleEnableTriggerStatement(BaseExpression):
     """Expression wrapping ``format_enable_trigger_statement``.
 
-    Renders an ``ALTER TRIGGER <name> ENABLE`` statement.
+    Formats an ``ALTER TRIGGER <name> ENABLE`` statement.
 
     Args:
         dialect: the Oracle dialect instance.
@@ -87,5 +87,5 @@ class OracleEnableTriggerStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_enable_trigger_statement"

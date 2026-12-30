@@ -18,7 +18,7 @@ class OracleDatabaseLinkMixin:
     Database links have existed since early Oracle releases; the formatters
     gate on ``(9, 0, 0)`` per the backend implementation contract. Remote
     object references use the ``@dblink`` name suffix, which is a field on the
-    object rather than a clause, and is rendered by
+    object rather than a clause, and is formatted by
     :class:`~...mixins.namespace.OracleNamespaceMixin`.
     """
 

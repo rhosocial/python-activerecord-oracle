@@ -2,7 +2,7 @@
 """Shared constructors for Oracle's per-operation ALTER TABLE suggestions.
 
 Every per-operation ALTER request carries one change and one report list; the
-mixin methods differ in the expression they build, not in how they package the
+mixin methods differ in the expression they create, not in how they package the
 answer.  These helpers keep the status/state vocabulary, the failure policy and
 the property reports in one place, so an operation module only decides which
 statement -- or refusal -- Oracle can offer.
@@ -115,7 +115,7 @@ def alter_valued(
     reasons: Optional[Mapping[Any, str]] = None,
     requires_data: bool = False,
 ) -> Any:
-    """Build one operation's satisfied, valued answer."""
+    """Create one operation's satisfied, valued answer."""
     steps = tuple(steps)
     policy, advisories = _policy(dialect, len(steps) or 1)
     return value_class(
@@ -142,7 +142,7 @@ def alter_refused(
     alternatives: Iterable[Any] = (),
     fallbacks: Iterable[Any] = (ChangePointFallback.MIGRATION,),
 ) -> Any:
-    """Build one operation's refusal: absent, with a typed route and a reason."""
+    """Create one operation's refusal: absent, with a typed route and a reason."""
     policy, advisories = _policy(dialect, 1)
     return value_class(
         status=SuggestionAnswerStatus.REFUSED,
@@ -169,7 +169,7 @@ def alter_absent(
     honoured: Optional[Iterable[Any]] = None,
     reasons: Optional[Mapping[Any, str]] = None,
 ) -> Any:
-    """Build one operation's satisfied answer for which no statement is needed."""
+    """Create one operation's satisfied answer for which no statement is needed."""
     policy, advisories = _policy(dialect, 1)
     return value_class(
         status=SuggestionAnswerStatus.SATISFIED,

@@ -92,7 +92,7 @@ from rhosocial.activerecord.backend.impl.oracle.expression.query_parts.partition
 #: The scratch tables this walkthrough owns; both are dropped at the end.
 SCRATCH_TABLE = "ar_partition_regression"
 STAGING_TABLE = "ar_partition_regression_stage"
-#: The table the CREATE TABLE plan is rendered for; it is never created.
+#: The table the CREATE TABLE plan is formatted for; it is never created.
 LIFECYCLE_TABLE = "ar_partition_lifecycle"
 PARTITION_COLUMN = "created_at"
 
@@ -497,7 +497,7 @@ def _run_table_lifecycle(backend, dialect, apply: bool) -> None:
     _print_table_answer("suggest_drop_table (dependent facts)", dropped, sequences=True)
 
     # The plans above are printed, not executed: a TABLE step has no statement
-    # (the derivation layer builds it), and the dependent objects are
+    # (the derivation layer creates it), and the dependent objects are
     # illustrative. This plain request is the executable one.
     plain = dialect.suggest_drop_table(
         DropTableRequest(table=Table(dialect, STAGING_TABLE), requested=(PartitionProperty.TABLE,))

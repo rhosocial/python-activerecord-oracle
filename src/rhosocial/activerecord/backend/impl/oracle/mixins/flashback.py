@@ -37,9 +37,9 @@ class OracleFlashbackMixin:
 
     @staticmethod
     def format_flashback_value(expr) -> Tuple[str, tuple]:
-        """Render a flashback value as a SQL fragment.
+        """Format a flashback value as a SQL fragment.
 
-        ``BaseExpression`` values are rendered through ``to_sql()``; plain
+        ``BaseExpression`` values are formatted through ``to_sql()``; plain
         values (typically strings such as ``SYSTIMESTAMP - INTERVAL '1' DAY``)
         are treated as raw SQL fragments.
         """
@@ -87,7 +87,7 @@ class OracleFlashbackMixin:
         Raises:
             TypeError: ``expr.table`` is not a
                 :class:`~rhosocial.activerecord.backend.expression.objects.Table`.
-                Another catalogue object would render its own name, so the table
+                Another catalogue object would format its own name, so the table
                 would be flashed back while a view or index was named.
             UnsupportedFeatureError: The Oracle version is below 10g.
         """
@@ -136,7 +136,7 @@ class OracleFlashbackMixin:
 
         Raises:
             TypeError: ``expr.target`` is not the kind ``object_type`` names.
-                Any other object renders its own name here, so ``PURGE TABLE`` on
+                Any other object formats its own name here, so ``PURGE TABLE`` on
                 an index would purge the index and name a table.
             UnsupportedFeatureError: The Oracle version is below 10g.
         """

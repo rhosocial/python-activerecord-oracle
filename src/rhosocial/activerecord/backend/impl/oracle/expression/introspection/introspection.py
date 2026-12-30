@@ -22,7 +22,7 @@ have no core object:
   ``ALL_OBJECTS`` and ``ALL_TYPE_ATTRS`` for the declared shape;
 * **constraints** -- ``ALL_CONSTRAINTS`` joined to ``ALL_CONS_COLUMNS``.
 
-Each question here is an expression statement rendered by the dialect, in the
+Each question here is an expression statement formatted by the dialect, in the
 house style of this package: the tree states the projection, the filter and
 the ordering, and the dialect only spells it (org rules §16.2). Nothing is
 assembled as text, so a value travels as a bind parameter and never appears
@@ -94,7 +94,7 @@ class OraclePrimaryKeyQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_primary_key_query_statement"
 
 
@@ -123,7 +123,7 @@ class OracleSequenceListQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_sequence_list_query_statement"
 
 
@@ -152,7 +152,7 @@ class OracleSequenceInfoQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_sequence_info_query_statement"
 
 
@@ -180,7 +180,7 @@ class OracleSynonymListQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_synonym_list_query_statement"
 
 
@@ -205,7 +205,7 @@ class OracleSynonymInfoQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_synonym_info_query_statement"
 
 
@@ -232,7 +232,7 @@ class OraclePackageListQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_package_list_query_statement"
 
 
@@ -264,7 +264,7 @@ class OracleTableStateQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_table_state_query_statement"
 
 
@@ -295,7 +295,7 @@ class OracleIndexStateQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_index_state_query_statement"
 
 
@@ -317,7 +317,7 @@ class OracleSchemaListQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_schema_list_query_statement"
 
 
@@ -359,7 +359,7 @@ class OraclePartitionListQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_partition_list_query_statement"
 
 
@@ -392,7 +392,7 @@ class OracleRoutineListQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_routine_list_query_statement"
 
 
@@ -421,7 +421,7 @@ class OracleTypeListQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_type_list_query_statement"
 
 
@@ -451,7 +451,7 @@ class OracleConstraintListQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_constraint_list_query_statement"
 
 
@@ -482,7 +482,7 @@ class OracleTableExistsQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_table_exists_query_statement"
 
 
@@ -512,7 +512,7 @@ class OracleIndexExistsQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_index_exists_query_statement"
 
 
@@ -542,7 +542,7 @@ class OracleTablespaceExistsQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_tablespace_exists_query_statement"
 
 
@@ -572,5 +572,5 @@ class OracleDomainExistsQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_domain_exists_query_statement"

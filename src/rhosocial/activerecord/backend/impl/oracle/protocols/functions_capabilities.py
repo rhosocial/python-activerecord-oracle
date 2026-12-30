@@ -4,7 +4,7 @@
 Functional-group principle: every public format_*/supports_* on a backend
 mixin is declared here so dialect users can program against the capability
 contract. Regenerate via scripts/p7_generate_protocols.py when mixins gain
-new public rendering methods.
+new public formatting methods.
 """
 
 from typing import TYPE_CHECKING, Tuple

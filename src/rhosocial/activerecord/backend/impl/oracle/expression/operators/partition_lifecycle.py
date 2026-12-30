@@ -18,7 +18,7 @@ declared in
 :class:`~rhosocial.activerecord.backend.impl.oracle.protocols.partition.OraclePartitionSupport`.
 
 Note on parameter binding: Oracle DDL does not accept bind variables, so
-partition boundary values referenced by SPLIT/ADD are rendered as
+partition boundary values referenced by SPLIT/ADD are formatted as
 safely-escaped inline literals through
 :meth:`OraclePartitionMixin.format_partition_boundary_value`.
 """
@@ -83,7 +83,7 @@ class OracleAddPartitionStatement(OraclePartitionMaintenanceExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_add_partition_statement"
 
 
@@ -116,7 +116,7 @@ class OracleDropPartitionStatement(OraclePartitionMaintenanceExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_drop_partition_statement"
 
 
@@ -169,7 +169,7 @@ class OracleSplitPartitionStatement(OraclePartitionMaintenanceExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_split_partition_statement"
 
 
@@ -213,7 +213,7 @@ class OracleMergePartitionsStatement(OraclePartitionMaintenanceExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_merge_partitions_statement"
 
 
@@ -259,7 +259,7 @@ class OracleExchangePartitionStatement(OraclePartitionMaintenanceExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_exchange_partition_statement"
 
 
@@ -281,7 +281,7 @@ class OracleCoalescePartitionExpression(BaseExpression):
     The constructor only collects the parameter. The table's kind and the
     capability are validated in
     :meth:`~rhosocial.activerecord.backend.impl.oracle.mixins.partition.OraclePartitionMixin.format_coalesce_partition_statement`,
-    so a node can be built before a dialect is bound.
+    so a node can be created before a dialect is bound.
     """
 
     def __init__(self, dialect: "OracleDialect", table: Table):
@@ -290,7 +290,7 @@ class OracleCoalescePartitionExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_coalesce_partition_statement"
 
 
@@ -329,7 +329,7 @@ class OracleMovePartitionStatement(OraclePartitionMaintenanceExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_move_partition_statement"
 
 
@@ -363,5 +363,5 @@ class OracleTruncatePartitionStatement(OraclePartitionMaintenanceExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_truncate_partition_statement"

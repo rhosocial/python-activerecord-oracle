@@ -18,7 +18,7 @@ back by ``get_params()`` -- the introspection-based default reads a
 parameter off ``self.<parameter name>``, so a field stored as ``_name``
 while the constructor declares ``name`` makes the class unserialisable and
 the dialect's ``params.get("name")`` read nothing. There are no fluent
-setters here either: a builder that patches a node after construction has
+setters here either: a creator that patches a node after construction has
 no parameter an artifact can name (expression-dialect §7).
 """
 

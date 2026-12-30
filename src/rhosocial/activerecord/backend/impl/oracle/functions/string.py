@@ -4,7 +4,7 @@ Oracle string and regex function factories.
 
 Every argument is an expression: a column is a ``Column``, a value is a
 ``Parameter``.  Passing a bare ``str`` used to be read as a column name, which
-made ``REGEXP_LIKE("abc-123", ...)`` -- a string value -- render as a
+made ``REGEXP_LIKE("abc-123", ...)`` -- a string value -- format as a
 reference to a column that does not exist.
 """
 

@@ -18,9 +18,9 @@ class OracleSynonymMixin:
     Synonyms have existed since early Oracle releases; the formatters gate
     on ``(9, 0, 0)`` per the backend implementation contract.
 
-    Both sides of the statement are catalogue objects, so each is rendered by
+    Both sides of the statement are catalogue objects, so each is formatted by
     its own protocol: the synonym as a :class:`Synonym`, its target as a
-    :class:`Table`. Rendering one through an object and the other through a bare
+    :class:`Table`. Formatting one through an object and the other through a bare
     identifier would make the two halves of one statement follow different
     quoting rules.
     """
@@ -48,7 +48,7 @@ class OracleSynonymMixin:
 
         Raises:
             TypeError: ``expr.synonym`` is not a ``Synonym``, or ``expr.table``
-                is not a ``Table``. Each side renders through its own object
+                is not a ``Table``. Each side formats through its own object
                 protocol, so a wrong kind on either side would produce a
                 well-formed synonym naming the wrong thing.
             UnsupportedFeatureError: The Oracle version is below 9i.
@@ -94,7 +94,7 @@ class OracleSynonymMixin:
 
         Raises:
             TypeError: ``expr.synonym`` is not a ``Synonym``. Any other object
-                renders its own name, so the statement would drop something else
+                formats its own name, so the statement would drop something else
                 and name a synonym.
             UnsupportedFeatureError: The Oracle version is below 9i.
         """

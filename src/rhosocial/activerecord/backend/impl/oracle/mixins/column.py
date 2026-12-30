@@ -99,8 +99,8 @@ class OracleModifyColumnMixin:
         """Format an ``ALTER COLUMN`` action for Oracle.
 
         Oracle has no ``SET DATA TYPE`` spelling: a type change is a column
-        redefinition rendered as ``MODIFY (col type)``. The SET DATA TYPE
-        operation is routed through the same MODIFY rendering path used by
+        redefinition formatted as ``MODIFY (col type)``. The SET DATA TYPE
+        operation is routed through the same MODIFY formatting path used by
         :meth:`format_modify_column_action`; every other column-property
         operation (SET/DROP DEFAULT, SET/DROP NOT NULL) keeps the core
         behavior.
@@ -225,7 +225,7 @@ class OracleModifyColumnMixin:
         SQL-standard ``ADD COLUMN`` production is not in its grammar (a live
         server reports ``ORA-03050: invalid identifier`` for the ``COLUMN``
         keyword in that position). ``IF NOT EXISTS`` is refused before the
-        clause is built.
+        clause is created.
         """
         if expr.if_not_exists:
             raise UnsupportedFeatureError(
@@ -244,7 +244,7 @@ class OracleModifyColumnMixin:
 
         This dialect spells the drop **by name only**: ``ALTER TABLE ... DROP
         CONSTRAINT <name>``. A ``DropTableConstraintAction`` can also carry the
-        constraint's *declaration* so a dialect that spells kinds can render
+        constraint's *declaration* so a dialect that spells kinds can format
         ``DROP PRIMARY KEY`` / ``DROP UNIQUE (<cols>)``, but Oracle composes no
         such formatter and its constraint probe does not advertise one --
         ``supports_drop_constraint_by_kind()`` stays at the core default
@@ -293,9 +293,9 @@ class OracleModifyColumnMixin:
     def format_alter_table_statement(self, expr: "AlterTableStatement") -> Tuple[str, tuple]:
         """Format an ALTER TABLE statement with clean clause joining.
 
-        Mirrors the generic core implementation but joins the rendered action
+        Mirrors the generic core implementation but joins the formatted action
         clauses without the core's leading-space hack, so a single table-level
-        clause renders as ``ALTER TABLE T MOVE`` rather than ``ALTER TABLE T
+        clause formats as ``ALTER TABLE T MOVE`` rather than ``ALTER TABLE T
         MOVE`` with a double space.
         """
         all_params: List = []
@@ -306,7 +306,7 @@ class OracleModifyColumnMixin:
 
     # ----------------------------------------------------------------
     # Table-level clauses (SET UNUSED / MOVE / SHRINK / READ ONLY /
-    # ROW MOVEMENT). Rendered as ALTER TABLE actions through the core
+    # ROW MOVEMENT). Formatted as ALTER TABLE actions through the core
     # action-dispatch mechanism: each Oracle-specific action overrides
     # ``to_sql()`` and delegates here.
     # ----------------------------------------------------------------

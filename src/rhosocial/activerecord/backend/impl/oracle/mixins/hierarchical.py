@@ -40,9 +40,9 @@ class OracleHierarchicalMixin:
     def format_connect_by_expression(
         self, expr: "OracleConnectByExpression"
     ) -> Tuple[str, tuple]:
-        """Render ``[START WITH cond] CONNECT BY [NOCYCLE] cond``.
+        """Format ``[START WITH cond] CONNECT BY [NOCYCLE] cond``.
 
-        The two conditions are rendered by their own nodes, so their bind
+        The two conditions are formatted by their own nodes, so their bind
         parameters are collected in the order the clauses appear.
         """
         parts = []
@@ -62,19 +62,19 @@ class OracleHierarchicalMixin:
         return (" ".join(parts), tuple(params))
 
     def format_prior_expression(self, expr: "OraclePriorExpression") -> Tuple[str, tuple]:
-        """Render the ``PRIOR`` operator applied to a column."""
+        """Format the ``PRIOR`` operator applied to a column."""
         return (f"PRIOR {self.format_identifier(expr.column)}", ())
 
     def format_connect_by_root_expression(
         self, expr: "OracleConnectByRootExpression"
     ) -> Tuple[str, tuple]:
-        """Render the ``CONNECT_BY_ROOT`` operator applied to a column."""
+        """Format the ``CONNECT_BY_ROOT`` operator applied to a column."""
         return (f"CONNECT_BY_ROOT {self.format_identifier(expr.column)}", ())
 
     def format_sys_connect_by_path_expression(
         self, expr: "OracleSysConnectByPathExpression"
     ) -> Tuple[str, tuple]:
-        """Render ``SYS_CONNECT_BY_PATH(column, separator)``.
+        """Format ``SYS_CONNECT_BY_PATH(column, separator)``.
 
         The separator is text inside the single-quoted argument, exactly as
         Oracle's grammar spells it; it is not a bind parameter.
@@ -87,25 +87,25 @@ class OracleHierarchicalMixin:
     def format_connect_by_is_leaf_expression(
         self, expr: "OracleConnectByIsLeafExpression"
     ) -> Tuple[str, tuple]:
-        """Render the ``CONNECT_BY_ISLEAF`` pseudo-column."""
+        """Format the ``CONNECT_BY_ISLEAF`` pseudo-column."""
         return ("CONNECT_BY_ISLEAF", ())
 
     def format_connect_by_is_cycle_expression(
         self, expr: "OracleConnectByIsCycleExpression"
     ) -> Tuple[str, tuple]:
-        """Render the ``CONNECT_BY_ISCYCLE`` pseudo-column."""
+        """Format the ``CONNECT_BY_ISCYCLE`` pseudo-column."""
         return ("CONNECT_BY_ISCYCLE", ())
 
     def format_level_expression(self, expr: "OracleLevelExpression") -> Tuple[str, tuple]:
-        """Render the ``LEVEL`` pseudo-column."""
+        """Format the ``LEVEL`` pseudo-column."""
         return ("LEVEL", ())
 
     def format_siblings_expression(
         self, expr: "OracleSiblingsExpression"
     ) -> Tuple[str, tuple]:
-        """Render ``ORDER SIBLINGS BY col [ASC|DESC], ...``.
+        """Format ``ORDER SIBLINGS BY col [ASC|DESC], ...``.
 
-        An expression that names no columns renders nothing, and the caller
+        An expression that names no columns formats nothing, and the caller
         is what keeps that empty string out of the statement.
         """
         if not expr.columns:

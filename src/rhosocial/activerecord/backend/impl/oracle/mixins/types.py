@@ -3,7 +3,7 @@
 
 Two halves of one contract, both keyed on ``DataType.name``:
 
-* **rendering** — ``format_data_type_<name>`` for every concept this dialect
+* **formatting** — ``format_data_type_<name>`` for every concept this dialect
   writes, whether the name is a core one (``varchar``, ``text``,
   ``interval``, ``xml``, ``custom``) or an Oracle-namespaced one
   (``oracle_nvarchar2``, ``oracle_raw``, …). The second group is short on
@@ -129,7 +129,7 @@ _ORACLE_INTERVAL_SECOND_PRECISION = 6
 
 
 class OracleTypeSupportMixin(OracleSubstituteTypeSuggestionMixin, DataTypeMixin):
-    """Oracle data-type rendering and parsing.
+    """Oracle data-type formatting and parsing.
 
     Two families of formatter live here, and they are the same family:
     ``format_data_type_<name>`` for a **core** concept (``varchar``,
@@ -143,15 +143,15 @@ class OracleTypeSupportMixin(OracleSubstituteTypeSuggestionMixin, DataTypeMixin)
     -------------------------------
     A prefixed dispatch key is a claim that this backend has a type the core
     hierarchy has no name for, and it only earns that claim when **its SQL is
-    not the SQL the core concept already renders here**. Eight classes hold up
+    not the SQL the core concept already formats here**. Eight classes hold up
     on that test — ``NVARCHAR2``, ``NCLOB``, ``LONG``, ``RAW(n)``,
     ``LONG RAW``, ``BINARY_FLOAT``, ``BINARY_DOUBLE`` and ``TIMESTAMP WITH
-    LOCAL TIME ZONE`` (the last three: the core siblings render ``FLOAT(p)``
+    LOCAL TIME ZONE`` (the last three: the core siblings format ``FLOAT(p)``
     and ``WITH TIME ZONE``, different Oracle columns) — and they are exactly
     the eight left in ``expression/types.py``.
 
-    Six classes used to be here and are gone, each of which rendered byte for
-    byte what its core parent renders: ``OracleIntegerType`` /
+    Six classes used to be here and are gone, each of which formatted byte for
+    byte what its core parent formats: ``OracleIntegerType`` /
     ``OracleSmallIntType`` / ``OracleBigIntType`` (Oracle has one integer type
     and this dialect already writes ``NUMBER(p)`` for the three core concepts),
     ``OracleVarChar2Type`` / ``OracleCharType`` (``format_data_type_varchar``
@@ -160,7 +160,7 @@ class OracleTypeSupportMixin(OracleSubstituteTypeSuggestionMixin, DataTypeMixin)
     name for a concept that already has one is not a type, and because
     ``DataType.__eq__`` is ``type(self) is type(other)`` it was worse than
     useless: a declaration and the catalog row it produced compared **unequal**
-    while rendering identical SQL, so the schema differ reported six kinds of
+    while formatting identical SQL, so the schema differ reported six kinds of
     change that do not exist. See ``expression/types.py``'s module docstring
     for the measurement and the list.
 
@@ -209,7 +209,7 @@ class OracleTypeSupportMixin(OracleSubstituteTypeSuggestionMixin, DataTypeMixin)
 
     Three reasons this is the honest answer and ``NUMBER(38)`` is not:
 
-    * Following the table would render ``SmallIntType``, ``IntegerType`` and
+    * Following the table would format ``SmallIntType``, ``IntegerType`` and
       ``BigIntType`` as the *same* 38-digit column. A 2-byte smallint
       reported as a 38-digit number is a far larger false claim than a 2-byte
       smallint reported as the 5-digit number that holds its range.
@@ -227,7 +227,7 @@ class OracleTypeSupportMixin(OracleSubstituteTypeSuggestionMixin, DataTypeMixin)
     ``BIGINT`` deserves a note of its own: it is **not** an ANSI type at all,
     so it is in neither the table nor Oracle's grammar, and the server
     rejects it outright (``CREATE TABLE t (a BIGINT)`` → ``ORA-00902: invalid
-    datatype`` on 21c and 23c). The ``bigint`` *concept* is still rendered
+    datatype`` on 21c and 23c). The ``bigint`` *concept* is still formatted
     here — as ``NUMBER(19)``, the smallest precision holding its whole signed
     range — because refusing it would refuse the concept rather than inform the
     caller, but it is a core concept and it keeps the core ``bigint`` dispatch
@@ -236,7 +236,7 @@ class OracleTypeSupportMixin(OracleSubstituteTypeSuggestionMixin, DataTypeMixin)
 
     __capability_kind__ = "container"
 
-    # --- Core type formatters (render standard types to Oracle SQL) ---
+    # --- Core type formatters (format standard types to Oracle SQL) ---
 
     def format_data_type_integer(self, expr: IntegerType) -> Tuple[str, tuple]:
         """``INTEGER`` and ``INT`` are one 4-byte signed integer, written as
@@ -356,7 +356,7 @@ class OracleTypeSupportMixin(OracleSubstituteTypeSuggestionMixin, DataTypeMixin)
         either, which is the same conclusion this class's docstring reaches
         about widths for the other half of the same table.
 
-        The shape guard comes first, and it lives here at the rendering end
+        The shape guard comes first, and it lives here at the formatting end
         rather than in the expression's constructor: an expression collects
         ``unsigned`` without judging it, because only the formatter knows which
         backend will have to honour it.  A non-boolean therefore reaches this
@@ -533,8 +533,8 @@ class OracleTypeSupportMixin(OracleSubstituteTypeSuggestionMixin, DataTypeMixin)
         "roughly equivalent to 38 digits of decimal precision". That is a
         reason to reach for the dedicated IEEE classes
         (:class:`OracleBinaryFloatType` / :class:`OracleBinaryDoubleType`,
-        which render the two words the catalog reports for them) when IEEE
-        storage is what is wanted — not a reason for this method to render
+        which format the two words the catalog reports for them) when IEEE
+        storage is what is wanted — not a reason for this method to format
         something other than ``FLOAT``: ``float`` is the concept the caller
         asked for, and Oracle's word for it is ``FLOAT``.
         """
@@ -559,12 +559,12 @@ class OracleTypeSupportMixin(OracleSubstituteTypeSuggestionMixin, DataTypeMixin)
         declared ``REAL``: ``DATA_TYPE='FLOAT'``, ``DATA_PRECISION = 63``
         (measured on 21c and on 26ai Free, which agree).
 
-        **63 is this concept's rendering, not a declared default.** ``RealType``
+        **63 is this concept's formatting, not a declared default.** ``RealType``
         carries exactly one field — ``unsigned``, and it is
         :meth:`_refuse_unsigned_numeric`'s to answer — so 24 bits of mantissa is
         the whole of the concept and there is no field for a server default to
         resolve into. It is named in :attr:`_REAL_PRECISION` rather than written
-        as a literal so the two ``FLOAT`` renderers cannot drift apart on the two
+        as a literal so the two ``FLOAT`` formatters cannot drift apart on the two
         numbers they must differ by.
 
         ``unsigned`` is refused rather than ignored; see
@@ -578,7 +578,7 @@ class OracleTypeSupportMixin(OracleSubstituteTypeSuggestionMixin, DataTypeMixin)
     def format_data_type_double(self, expr: DoubleType) -> Tuple[str, tuple]:
         """``double`` and ``double precision`` are one 64-bit float, and Oracle's
         own name for it is ``FLOAT`` carrying a binary precision. Both
-        spellings render ``FLOAT(126)``, stated in full rather than as a bare
+        spellings format ``FLOAT(126)``, stated in full rather than as a bare
         ``FLOAT``: that is exactly what the server reports for
         ``DOUBLE PRECISION`` *and* for a bare ``FLOAT`` — ``DATA_PRECISION =
         126`` for both, measured on 21c and 26ai Free — so writing it in full is
@@ -603,7 +603,7 @@ class OracleTypeSupportMixin(OracleSubstituteTypeSuggestionMixin, DataTypeMixin)
     def format_data_type_decimal(self, expr: DecimalType) -> Tuple[str, tuple]:
         """``DECIMAL``, ``NUMERIC`` and ``DEC`` are one exact-numeric concept
         and Oracle calls it ``NUMBER``; all three are accepted and all three
-        render as ``NUMBER``.
+        format as ``NUMBER``.
 
         ``unsigned`` is refused rather than ignored, **before** ``_check_spelling``
         and before both ``ValueError`` range checks below; see
@@ -678,13 +678,13 @@ class OracleTypeSupportMixin(OracleSubstituteTypeSuggestionMixin, DataTypeMixin)
         ``boolean``.
 
         Neither spelling is refused: core's invariant is that a concept's default
-        spelling always renders, and here *both* forms of it render — one of
-        them per release. A caller who needs the other one says so by building
+        spelling always formats, and here *both* forms of it format — one of
+        them per release. A caller who needs the other one says so by constructing
         the type it wants to store, which on a release that cannot store it is a
         statement about the column rather than a silent substitution.
 
         An **unadapted** dialect (``OracleDialect()`` with no version, whose
-        ``.version`` raises ``DialectNotAdaptedException``) also renders
+        ``.version`` raises ``DialectNotAdaptedException``) also formats
         ``NUMBER(1)``, and that is not a guess of the same kind the un-sized
         ``RAW`` used to be: ``NUMBER(1)`` is legal on *every* release including
         every one that has a native ``BOOLEAN``, so nothing reading the emitted
@@ -713,7 +713,7 @@ class OracleTypeSupportMixin(OracleSubstituteTypeSuggestionMixin, DataTypeMixin)
     def supports_data_type_boolean(self) -> bool:
         """``True`` on every release.
 
-        Not a gate: the ``boolean`` concept renders on all of them, as ``BOOLEAN``
+        Not a gate: the ``boolean`` concept formats on all of them, as ``BOOLEAN``
         from 23ai and ``NUMBER(1)`` below it. A version-dependent answer would
         have to mean "the server can store it natively", which is
         :meth:`~...features.OracleFeaturesMixin.supports_boolean_type`'s
@@ -724,7 +724,7 @@ class OracleTypeSupportMixin(OracleSubstituteTypeSuggestionMixin, DataTypeMixin)
         """``varchar`` and ``character varying`` are the same variable-length
         string, and Oracle's word for it is ``VARCHAR2``. Both are accepted —
         Oracle's own grammar admits ``CHARACTER VARYING`` as a synonym for
-        ``VARCHAR2`` — and both render ``VARCHAR2``, because writing
+        ``VARCHAR2`` — and both format ``VARCHAR2``, because writing
         ``VARCHAR2`` back is what Oracle reports from the catalog.
 
         A caller who states **no** length gets ``VARCHAR2(4000)``, Oracle's
@@ -736,7 +736,7 @@ class OracleTypeSupportMixin(OracleSubstituteTypeSuggestionMixin, DataTypeMixin)
         (the introspection parser's ``_require_declared_length``). The
         consequence is recorded rather than hidden: ``VarCharType(d)`` and a
         parsed ``VARCHAR2(4000)``
-        render identical SQL and are **not** ``==``, because ``length`` is in
+        format identical SQL and are **not** ``==``, because ``length`` is in
         :attr:`~VarCharType.PARAMETERS` and ``None`` is not ``4000``. That
         asymmetry is a property of "no width stated" being unrepresentable in a
         type's identity, and it is a core question rather than an Oracle one —
@@ -754,7 +754,7 @@ class OracleTypeSupportMixin(OracleSubstituteTypeSuggestionMixin, DataTypeMixin)
         """``char`` and ``character`` are the same fixed-length,
         blank-padded string, and Oracle's word for it is ``CHAR``. Both are
         accepted (``CHARACTER`` is a documented Oracle synonym) and both
-        render ``CHAR(n)``.
+        format ``CHAR(n)``.
 
         A caller who states no length gets the bare word ``CHAR``, which Oracle
         resolves to ``CHAR(1)`` — its own documented default, so this is a
@@ -768,14 +768,14 @@ class OracleTypeSupportMixin(OracleSubstituteTypeSuggestionMixin, DataTypeMixin)
         accepted on both wired servers and reports ``DATA_LENGTH = 1`` and
         ``CHAR_LENGTH = 1``, byte-for-byte what ``CHAR(1)`` reports. So the
         declaration would be true and it would close a real asymmetry —
-        ``CharType(d)`` currently renders ``CHAR`` while
+        ``CharType(d)`` currently formats ``CHAR`` while
         parsing ``CHAR`` yields ``CharType(length=1)``, and those two are
-        not ``==`` even though they render the same SQL.
+        not ``==`` even though they format the same SQL.
 
         Declaring it would change that SQL, because resolving ``length`` to 1
         makes this formatter write ``CHAR(1)``. Same column, different bytes,
-        and the cross-repo contract's rule 6 — rendered SQL does not change for
-        an existing rendering — is not worth spending on it. So the entry is
+        and the cross-repo contract's rule 6 — formatted SQL does not change for
+        an existing formatting — is not worth spending on it. So the entry is
         absent on purpose; the introspection parser's
         ``_CHAR_DEFAULT_LENGTH`` holds the number for the two places that
         genuinely need it, and the asymmetry is written
@@ -791,7 +791,7 @@ class OracleTypeSupportMixin(OracleSubstituteTypeSuggestionMixin, DataTypeMixin)
 
     def format_data_type_text(self, expr: TextType) -> Tuple[str, tuple]:
         """``text`` and ``clob`` are one unbounded string, and Oracle's word
-        for it is ``CLOB`` — so both render ``CLOB`` and neither is refused.
+        for it is ``CLOB`` — so both format ``CLOB`` and neither is refused.
         Refusing ``text`` here would refuse the concept's *default* spelling,
         which is what every plain ``TextType(d)`` carries; and refusing
         ``clob`` would refuse the one word Oracle does write. The two arms
@@ -886,7 +886,7 @@ class OracleTypeSupportMixin(OracleSubstituteTypeSuggestionMixin, DataTypeMixin)
 
         ``fields`` is Oracle's own qualifier — ``YEAR TO MONTH`` or
         ``DAY TO SECOND``, each with an optional leading precision — and an
-        unqualified ``IntervalType()`` renders one stated in full, so that what is
+        unqualified ``IntervalType()`` formats one stated in full, so that what is
         written is what Oracle reports back.
 
         **Which qualifier, and why it is not a
@@ -931,10 +931,10 @@ class OracleTypeSupportMixin(OracleSubstituteTypeSuggestionMixin, DataTypeMixin)
           wider of the two and so is the one a caller who said nothing gets —
           a choice made here, not a value read back from a server.
 
-        The rendering is therefore unchanged and is right to stay so: writing the
+        The formatting is therefore unchanged and is right to stay so: writing the
         full qualifier means the column Oracle creates is exactly the column this
         declared, and the introspection parser reads that same string back, so the
-        rendered round trip is already byte-identical. What is *not* closed —
+        formatted round trip is already byte-identical. What is *not* closed —
         and cannot be closed by any number — is the object identity:
         ``IntervalType(d)`` carries ``fields=None`` and the introspected
         ``IntervalType(d, fields="DAY(2) TO SECOND(6)")`` does not compare equal
@@ -943,9 +943,9 @@ class OracleTypeSupportMixin(OracleSubstituteTypeSuggestionMixin, DataTypeMixin)
         of the road: there is no single parameter whose absence could be
         resolved to close it, because what is absent is a whole qualifier.
 
-        A caller who wants the other interval, or a different resolution, builds
+        A caller who wants the other interval, or a different resolution, creates
         the type that asks for it — ``IntervalType(d, fields="YEAR TO MONTH")`` —
-        and this method renders it verbatim.
+        and this method formats it verbatim.
         https://docs.oracle.com/en/database/oracle/oracle-database/26/nlspg/datetime-data-types-and-time-zone-support.html
         """
         if expr.fields:
@@ -964,7 +964,7 @@ class OracleTypeSupportMixin(OracleSubstituteTypeSuggestionMixin, DataTypeMixin)
     def format_data_type_xml(self, expr: XmlType) -> Tuple[str, tuple]:
         """``XMLTYPE`` — Oracle's native XML type, available on every release
         this backend targets (``XMLType`` is the 21c spelling of the same
-        type and renders identically).
+        type and formats identically).
 
         The value is an XML **infoset**, not a document written as text: the
         server parses and can validate it, and querying it goes through
@@ -1004,10 +1004,10 @@ class OracleTypeSupportMixin(OracleSubstituteTypeSuggestionMixin, DataTypeMixin)
         return True
 
     # --- Oracle-namespaced type formatters ---
-    # Each of these renders a word that the core formatters above do not, which
+    # Each of these formats a word that the core formatters above do not, which
     # is the only reason a prefixed dispatch key exists on this backend: a
     # concept the core hierarchy already names under a *different* Oracle word,
-    # or no core rendering at all. There is deliberately no `oracle_integer`,
+    # or no core formatting at all. There is deliberately no `oracle_integer`,
     # `oracle_smallint`, `oracle_bigint`, `oracle_varchar2`, `oracle_char` or
     # `oracle_blob` — see this class's docstring for the measurement that
     # removed them.
@@ -1066,13 +1066,13 @@ class OracleTypeSupportMixin(OracleSubstituteTypeSuggestionMixin, DataTypeMixin)
         """``BINARY_FLOAT`` — 32-bit IEEE, written as the catalog writes it.
 
         The word is the whole declaration and takes no parameters, so nothing
-        from the instance is rendered. That is what lets the catalog word
+        from the instance is formatted. That is what lets the catalog word
         round-trip: measured on 18.4 XE, 21.3 XE and 26ai Free 23.26.1,
         ``CREATE TABLE t (c BINARY_FLOAT)`` reports
         ``DATA_TYPE='BINARY_FLOAT'`` with ``DATA_LENGTH=4``, while a ``FLOAT``
         column reports ``'FLOAT'`` with ``DATA_PRECISION`` — two different
         storages that used to share ``FloatType`` and its ``FLOAT(63)``
-        rendering (finding F.4-4).
+        formatting (finding F.4-4).
         https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/Data-Types.html
         """
         return "BINARY_FLOAT", ()
@@ -1097,7 +1097,7 @@ class OracleTypeSupportMixin(OracleSubstituteTypeSuggestionMixin, DataTypeMixin)
     # --- Oracle core-comparable type handlers ---
     # These mirror MySQL/Postgres equivalents so that callers passing a core
     # DataType (e.g. TinyIntType, TimeTzType, JsonBType, TimestampTzType)
-    # get an Oracle-specific rendering instead of falling back to the base
+    # get an Oracle-specific formatting instead of falling back to the base
     # class' default SQL (which is often MySQL-flavored or undefined).
 
     def format_data_type_tinyint(self, expr: TinyIntType) -> Tuple[str, tuple]:
@@ -1144,7 +1144,7 @@ class OracleTypeSupportMixin(OracleSubstituteTypeSuggestionMixin, DataTypeMixin)
         ZONE`` stores none and normalises to the database time zone. The
         catalog says which one a column is — measured on 18.4 XE, 21.3 XE and
         26ai Free 23.26.1, a ``WITH LOCAL TIME ZONE`` column reports
-        ``DATA_TYPE='TIMESTAMP(6) WITH LOCAL TIME ZONE'`` — so re-rendering
+        ``DATA_TYPE='TIMESTAMP(6) WITH LOCAL TIME ZONE'`` — so re-formatting
         the word as the core ``WITH TIME ZONE`` would write back a column that
         is not the one introspected (finding F.4-3 of the plan appendix).
         ``precision`` is written when declared, exactly as the sibling
@@ -1212,12 +1212,12 @@ class OracleTypeSupportMixin(OracleSubstituteTypeSuggestionMixin, DataTypeMixin)
     #:                                 -> DATA_TYPE='FLOAT'  DATA_PRECISION=126
     #:
     #: So the number the catalog reports for a bare ``FLOAT`` **is** 126, the
-    #: same figure this dialect renders. That was worth measuring instead of
-    #: assuming: the renderer had been writing a literal that the vendor
+    #: same figure this dialect formats. That was worth measuring instead of
+    #: assuming: the formatter had been writing a literal that the vendor
     #: documents, and a literal that is documented is still not the same thing
     #: as a literal the server stores. The two agree here, so
-    #: ``format_data_type_float`` keeps rendering ``FLOAT(126)`` and no existing
-    #: rendering changes.
+    #: ``format_data_type_float`` keeps formatting ``FLOAT(126)`` and no existing
+    #: formatting changes.
     #: https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/Data-Types.html
     _FLOAT_DEFAULT_PRECISION = 126
 

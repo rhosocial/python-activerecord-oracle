@@ -10,7 +10,7 @@ This example demonstrates:
 1. Basic START WITH ... CONNECT BY
 2. LEVEL pseudo-column — depth in the tree
 3. ORDER SIBLINGS BY — sort at each level
-4. SYS_CONNECT_BY_PATH — build a "path" string from root to leaf
+4. SYS_CONNECT_BY_PATH — create a "path" string from root to leaf
 5. CONNECT_BY_ROOT — reference a column value from the root of a branch
 6. CONNECT_BY_ISLEAF — flag leaf nodes
 

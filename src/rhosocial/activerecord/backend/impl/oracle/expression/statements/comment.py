@@ -117,7 +117,7 @@ class OracleCommentOnStatement(BaseExpression):
             namespace of its own.
         object: the object being annotated, carrying its owner when it is not
             the caller's own.
-        comment: the comment text. ``None`` renders ``IS NULL``, which
+        comment: the comment text. ``None`` formats ``IS NULL``, which
             removes any existing comment from the object.
         column: the column, when ``object_type`` is ``COLUMN``.
 
@@ -162,5 +162,5 @@ class OracleCommentOnStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_comment_on_statement"

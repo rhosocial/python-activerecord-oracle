@@ -1,7 +1,7 @@
 """
 Schema diff: detect index changes (drop one index, add another).
 
-Builds a ``SchemaSnapshot`` before and after dropping an existing index and
+Creates a ``SchemaSnapshot`` before and after dropping an existing index and
 creating a new one (via standalone ``DropIndexStatement`` /
 ``CreateIndexStatement``), then uses ``OracleSchemaDiffer`` to report the
 added/removed indexes.

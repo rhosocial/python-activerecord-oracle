@@ -4,7 +4,7 @@
 Oracle has no conflict clause on the INSERT statement. The intent is expressed
 by a separate MERGE statement, so every table request is refused and pointed at
 that other statement form; the reason says which one. Answering satisfied here
-would let the caller render a clause the grammar does not have.
+would let the caller format a clause the grammar does not have.
 
 A view is refused for its own reason: a view is not assumed writable. The
 refusal is a value, never an exception -- the model layer raises from the

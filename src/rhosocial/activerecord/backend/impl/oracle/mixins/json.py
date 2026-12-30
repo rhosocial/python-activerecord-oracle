@@ -34,7 +34,7 @@ class OracleJSONFunctionMixin(object):
         return self.supports_json_type()
 
     def format_json_function_expression(self, expr) -> Tuple[str, tuple]:
-        """Render a JSON path with JSON_QUERY / JSON_VALUE.
+        """Format a JSON path with JSON_QUERY / JSON_VALUE.
 
         The core default emits JSON_EXTRACT wrapped in JSON_UNQUOTE, and Oracle
         has no JSON_UNQUOTE — so `->>` produced SQL the server rejects. Oracle's

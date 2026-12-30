@@ -4,7 +4,7 @@
 Functional-group principle: every public format_*/supports_* on a
 backend mixin is declared here so dialect users can program against
 the capability contract.  Regenerate via scripts/p7_generate_protocols.py
-when mixins gain new public rendering methods.
+when mixins gain new public formatting methods.
 
 This protocol pairs with ``OracleDDLColumnMixin`` in :mod:`.mixins.ddl_column`
 (the column-definition domain); the drop-table half it used to share a module

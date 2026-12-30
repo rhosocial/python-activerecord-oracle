@@ -192,8 +192,8 @@ def _as_bool(value: Any) -> bool:
 def _as_date_text(value: Any) -> Optional[str]:
     """A dictionary timestamp as text, or ``None`` when the view has none.
 
-    The objects in this module render their timestamps as strings so the
-    value survives JSON/CSV rendering unchanged; the driver's ``datetime``
+    The objects in this module format their timestamps as strings so the
+    value survives JSON/CSV formatting unchanged; the driver's ``datetime``
     would otherwise be re-encoded by each output format.
     """
     return str(value) if value is not None else None
@@ -224,7 +224,7 @@ def _bool_or_none(value: Any) -> Optional[bool]:
 #: ``TABLE``, ``ALL_VIEWS`` ``VIEW`` and ``ALL_MVIEWS`` ``MATERIALIZED VIEW``
 #: -- and each maps to the member that says the same. ``BASE TABLE`` is kept
 #: for a caller replaying rows recorded before the listing named the kind;
-#: every statement this backend builds now answers ``TABLE``.
+#: every statement this backend creates now answers ``TABLE``.
 _TABLE_TYPE_BY_KIND = {
     "TABLE": TableType.BASE_TABLE,
     "BASE TABLE": TableType.BASE_TABLE,
@@ -393,8 +393,8 @@ class OracleIntrospectorMixin(IntrospectorMixin):
     # ------------------------------------------------------------------ #
     # Statement factories — the questions, as trees the dialect spells
     #
-    # Nothing here renders: each factory returns a statement object, and the
-    # dialect's ``format_*_query_statement`` writes the SQL. A caller renders
+    # Nothing here formats: each factory returns a statement object, and the
+    # dialect's ``format_*_query_statement`` writes the SQL. A caller formats
     # with ``.to_sql()``. The primary key is a constraint (not the index
     # listing core reads), so it has a question of its own; sequences,
     # synonyms and packages are Oracle's own families. All four live in
@@ -631,7 +631,7 @@ class OracleIntrospectorMixin(IntrospectorMixin):
             )
             data_type = row.get("DATA_TYPE", "VARCHAR2")
             declared_type = str(data_type).upper()
-            # Build full data type string
+            # Create full data type string
             if data_type in ("NUMBER", "FLOAT"):
                 precision = row.get("DATA_PRECISION")
                 scale = row.get("DATA_SCALE")

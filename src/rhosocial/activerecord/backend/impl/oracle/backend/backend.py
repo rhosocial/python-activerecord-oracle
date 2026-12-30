@@ -308,7 +308,7 @@ class OracleBackend(
                     except Exception as e:
                         self.log(logging.WARNING, f"Error closing previous connection: {e}")
 
-                # Build DSN
+                # Create DSN
                 config = self.config
                 dsn = config.get_dsn() if isinstance(config, OracleConnectionConfig) else None
                 if not dsn:

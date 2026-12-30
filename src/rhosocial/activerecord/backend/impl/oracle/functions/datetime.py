@@ -221,7 +221,7 @@ def numtoyminterval(
     """NUMTOYMINTERVAL(count, unit) as a typed FunctionCall.
 
     Both arguments are inline Parameters: Oracle DDL accepts no bind variables,
-    so the call must render as literal SQL text with an empty params tuple.
+    so the call must format as literal SQL text with an empty params tuple.
     """
     if not isinstance(count, int) or isinstance(count, bool):
         raise TypeError(f"count must be an int, got {type(count).__name__}")

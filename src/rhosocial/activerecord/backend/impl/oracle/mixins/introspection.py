@@ -16,7 +16,7 @@ Two spellings are deliberate. Dictionary views are named with
 ``name_need_quote=False``: Oracle's dictionary names are already upper case, and
 a quoted ``"V$PARAMETER"`` would ask for a table literally called that, which
 does not exist. And a table qualifier travels in ``Column``'s ``table`` field
-rather than inside the column name, so a joined read renders
+rather than inside the column name, so a joined read formats
 ``"T"."TABLE_NAME"`` instead of one dotted identifier.
 """
 from typing import List, Optional, Tuple, TYPE_CHECKING
@@ -208,7 +208,7 @@ class OracleIntrospectionMixin:
         The engine can measure the overlap -- group both columns, intersect
         the domains -- so this is a missing statement rather than a missing
         capability. Answering ``True`` would promise a formatter that does
-        not exist, which is exactly the "declared but not rendered" shape the
+        not exist, which is exactly the "declared but not formatted" shape the
         roundtrip walk rejects; the probe stays ``False`` until the statement
         is written. The measurement is a double scan of two tables, so it
         belongs behind an explicit call and not in any automatic pass.
@@ -227,9 +227,9 @@ class OracleIntrospectionMixin:
     # name -- or it lives behind ``DBMS_METADATA``, a PL/SQL call whose result
     # no SELECT can return. No statement for either shape exists in this
     # dialect, so each probe answers ``False``: a caller that gates on it
-    # refuses the family before building a statement the dispatch could not
-    # render. The roundtrip suite pins every one of those statement classes as
-    # a non-render, so a probe answering ``True`` here would trade one clear
+    # refuses the family before constructing a statement the dispatch could not
+    # format. The roundtrip suite pins every one of those statement classes as
+    # a non-format, so a probe answering ``True`` here would trade one clear
     # refusal for a run that fails mid-query -- the defect the capability
     # question exists to prevent. The day a statement is written, its probe
     # flips with it; the two moves are one decision.
@@ -316,7 +316,7 @@ class OracleIntrospectionMixin:
             IntrospectionScope.TRIGGER,
         ]
 
-    # ========== Shared building blocks ==========
+    # ========== Shared constructing blocks ==========
 
     def _relation(self, name: str, alias: Optional[str] = None):
         """A data-dictionary view as a ``FROM`` source.

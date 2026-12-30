@@ -47,13 +47,13 @@ class OracleCommentMixin:
         :class:`~rhosocial.activerecord.backend.expression.statements.CommentOnStatement`,
         which carry the same fields.
 
-        The annotated object is rendered by its own protocol, and a column --
+        The annotated object is formatted by its own protocol, and a column --
         which has no namespace of its own -- is appended to it, because Oracle's
         ``COMMENT ON COLUMN`` names a column of the object named before it.
 
         Raises:
             TypeError: ``expr.object`` is not a ``SchemaObject``. The annotated
-                object renders itself, so a value of another kind would be named
+                object formats itself, so a value of another kind would be named
                 by whatever protocol that value carries.
             UnsupportedFeatureError: The Oracle version is below 9i.
         """
@@ -80,7 +80,7 @@ class OracleCommentMixin:
         if expr.column is not None:
             object_sql = f"{object_sql}.{self.format_identifier(expr.column)}"
         # ``object_type`` accepts the enum or its raw spelling; the value is
-        # the enum's, so the rendering asks the declared type rather than
+        # the enum's, so the formatting asks the declared type rather than
         # probing for a ``value`` field (expression-dialect rules §11.2).
         object_type = (
             expr.object_type.value if isinstance(expr.object_type, Enum) else expr.object_type

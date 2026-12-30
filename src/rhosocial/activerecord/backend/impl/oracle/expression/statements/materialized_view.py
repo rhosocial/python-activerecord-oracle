@@ -5,7 +5,7 @@ This module defines backend-specific expressions for Oracle materialized
 views and materialized view logs:
 
 * ``OracleCreateMaterializedViewStatement`` — ``CREATE MATERIALIZED VIEW``
-  with the Oracle-specific ``REFRESH`` / ``QUERY REWRITE`` / ``BUILD``
+  with the Oracle-specific ``REFRESH`` / ``QUERY REWRITE`` / creation-mode
   option set.
 * ``OracleCreateMaterializedViewLogStatement`` — ``CREATE MATERIALIZED VIEW
   LOG ON t WITH { ROWID | PRIMARY KEY }``.
@@ -16,7 +16,7 @@ views and materialized view logs:
   statement, so refreshing is a stored-procedure call.
 
 Clause order follows the Oracle SQL Language Reference grammar:
-``name [column_aliases] [TABLESPACE] [BUILD ...] [REFRESH ...]
+``name [column_aliases] [TABLESPACE] [creation_mode] [REFRESH ...]
 [ENABLE|DISABLE QUERY REWRITE] AS subquery``.
 
 All expressions delegate SQL generation to the dialect through the public
@@ -55,7 +55,7 @@ class MaterializedViewRefreshTrigger(str, Enum):
 
 
 class MaterializedViewBuildMode(str, Enum):
-    """Oracle materialized view build (initial population) modes."""
+    """Oracle materialized view create (initial population) modes."""
 
     __str__ = str.__str__
     IMMEDIATE = "IMMEDIATE"
@@ -68,15 +68,16 @@ class OracleCreateMaterializedViewStatement(BaseExpression):
     Args:
         dialect: the Oracle dialect instance.
         view: the materialized view to create. The object carries its owner,
-            so the name is rendered by the dialect rather than concatenated
+            so the name is formatted by the dialect rather than concatenated
             here.
         query: a ``BaseExpression`` (typically a ``QueryStatement``) whose
             SQL becomes the ``AS subquery`` clause.
         if_not_exists: if True, emit ``IF NOT EXISTS`` (19c RU 19.28 / 23ai+).
-        column_aliases: optional column alias list rendered in parentheses
+        column_aliases: optional column alias list formatted in parentheses
             after the view name.
         tablespace: optional ``TABLESPACE`` clause.
-        creation_mode: ``BUILD IMMEDIATE`` / ``BUILD DEFERRED`` clause.
+        creation_mode: the immediate / deferred creation clause (``IMMEDIATE``
+            / ``DEFERRED`` after the engine's creation keyword).
         refresh_method: ``REFRESH FAST | COMPLETE | FORCE`` clause.
         refresh_trigger: ``ON COMMIT`` / ``ON DEMAND`` clause (requires the
             ``REFRESH`` clause).
@@ -132,7 +133,7 @@ class OracleCreateMaterializedViewStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_create_materialized_view_statement"
 
 
@@ -142,7 +143,7 @@ class OracleCreateMaterializedViewLogStatement(BaseExpression):
     Args:
         dialect: the Oracle dialect instance.
         table: the master (base) table to log. The object carries its owner,
-            so the name is rendered by the dialect rather than concatenated
+            so the name is formatted by the dialect rather than concatenated
             here.
         with_rowid: emit ``WITH ROWID``.
         with_primary_key: emit ``WITH PRIMARY KEY``.
@@ -175,7 +176,7 @@ class OracleCreateMaterializedViewLogStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_create_materialized_view_log_statement"
 
 
@@ -185,7 +186,7 @@ class OracleDropMaterializedViewStatement(BaseExpression):
     Args:
         dialect: the Oracle dialect instance.
         view: the materialized view to drop. The object carries its owner, so
-            the name is rendered by the dialect rather than concatenated here.
+            the name is formatted by the dialect rather than concatenated here.
         if_exists: if True, emit ``IF EXISTS`` (19c RU 19.28 / 23ai+).
         preserve_table: if True, append ``PRESERVE TABLE`` to keep the
             underlying container table.
@@ -213,7 +214,7 @@ class OracleDropMaterializedViewStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_drop_materialized_view_statement"
 
 
@@ -236,7 +237,7 @@ class OracleRefreshMaterializedViewStatement(BaseExpression):
     """Oracle ``DBMS_MVIEW.REFRESH('mv', ...)`` expression.
 
     Oracle exposes materialized view refresh only through the
-    ``DBMS_MVIEW.REFRESH`` PL/SQL procedure, so the rendered statement is a
+    ``DBMS_MVIEW.REFRESH`` PL/SQL procedure, so the formatted statement is a
     ``BEGIN ... END;`` anonymous block.
 
     Args:
@@ -295,5 +296,5 @@ class OracleRefreshMaterializedViewStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_refresh_materialized_view_statement"

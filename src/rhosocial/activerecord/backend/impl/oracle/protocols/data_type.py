@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/backend/impl/oracle/protocols/data_type.py
-"""Oracle data-type rendering and parsing protocol.
+"""Oracle data-type formatting and parsing protocol.
 
 Named ``OracleDataTypeSupport`` rather than the plan's ``OracleTypeSupport``:
 that name is already a public alias of :class:`OracleTypeDDLSupport` (the
@@ -19,9 +19,9 @@ if TYPE_CHECKING:  # pragma: no cover
 
 @runtime_checkable
 class OracleDataTypeSupport(Protocol):
-    """Protocol for the Oracle column data-type rendering family.
+    """Protocol for the Oracle column data-type formatting family.
 
-    **Rendering** — ``format_data_type_<name>`` / ``supports_data_type_<name>``
+    **Formatting** — ``format_data_type_<name>`` / ``supports_data_type_<name>``
     for the concept's ``name``. For the core concepts that is the core
     ``name`` (``varchar``, ``text``, ``interval``, ``xml``, ``custom``, …);
     for Oracle's own spelling of a concept it is the ``oracle_``-prefixed
@@ -44,7 +44,7 @@ class OracleDataTypeSupport(Protocol):
     The ``oracle_*`` half is exactly the set of types **no core formatter here
     writes**, and that is the whole of the test it has to pass: a prefixed key is
     a claim that Oracle has a type the core hierarchy has no name for, and a
-    class whose rendering duplicates a core concept's only adds a name. So there
+    class whose formatting duplicates a core concept's only adds a name. So there
     is deliberately no ``oracle_integer`` / ``oracle_smallint`` /
     ``oracle_bigint`` (Oracle has one integer type and this dialect already
     writes ``NUMBER(p)`` for the three core concepts), no
@@ -58,13 +58,13 @@ class OracleDataTypeSupport(Protocol):
     What remains is the set for which Oracle's own word names a type the
     framework models under a *different* Oracle word too — so a round trip
     preserves the catalog spelling instead of collapsing to the generic core
-    rendering.
+    formatting.
     """
 
     # --- dispatch entry points ---
 
     def format_data_type(self, expr: "DataType") -> Tuple[str, tuple]:
-        """Render any ``DataType`` through the ``format_data_type_<name>`` family."""
+        """Format any ``DataType`` through the ``format_data_type_<name>`` family."""
         ...
 
     # --- core concepts with a distinct Oracle spelling ---

@@ -38,14 +38,14 @@ class OracleDateTimeMixin:
     expressions, and datetime arithmetic that differ from the generic
     ``DateTimeMixin`` defaults.
 
-    Each ends with ``self.apply_alias(...)``, the core's post-render hook. It was
+    Each ends with ``self.apply_alias(...)``, the core's post-format hook. It was
     once ``self._apply_value_expression_modifiers(...)``, a method the core
     expression mixin defined; core replaced it when it split cast application
     from aliasing, and this file kept calling the old name. Nothing in the
-    backend's own tests rendered a date/time expression, so the five formatters
-    here raised ``AttributeError`` on first use rather than failing a build --
+    backend's own tests formatted a date/time expression, so the five formatters
+    here raised ``AttributeError`` on first use rather than failing a create --
     the shape of defect the expression matrix exists to catch, found the first
-    time the matrix classified a render failure instead of swallowing it.
+    time the matrix classified a format failure instead of swallowing it.
     """
 
     __capability_kind__ = "container"
@@ -148,7 +148,7 @@ class OracleDateTimeMixin:
         ``CAST`` truncates a TIMESTAMP WITH TIME ZONE to its wall-clock
         reading rather than its instant, so a value carrying a zone is
         compared after that truncation. This is a documented limitation of
-        the rendering, not a silent guess.
+        the formatting, not a silent guess.
         """
         start_sql, start_params = expr.start.to_sql()
         end_sql, end_params = expr.end.to_sql()

@@ -28,9 +28,9 @@ class OraclePivotMixin:
         return self.version_at_least((11, 0, 0))
 
     def format_oracle_pivot(self, expr: "OraclePivot") -> Tuple[str, tuple]:
-        """Render an ``OraclePivot`` clause.
+        """Format an ``OraclePivot`` clause.
 
-        The clause's values are rendered in place rather than bound, because
+        The clause's values are formatted in place rather than bound, because
         a PIVOT's ``IN`` list names *columns* -- each value becomes a column
         name, and a column name cannot be a bind parameter. The ``DEFAULT``
         is a value and is the one part that goes through ``format_literal``,
@@ -63,7 +63,7 @@ class OraclePivotMixin:
         return (sql, ())
 
     def format_pivot_xml_expression(self, expr: "OraclePivotXMLExpression") -> Tuple[str, tuple]:
-        """Render a ``PIVOT XML`` clause with its dynamic ``IN`` subquery."""
+        """Format a ``PIVOT XML`` clause with its dynamic ``IN`` subquery."""
         sql = (
             f"PIVOT XML ("
             f"{expr.aggregate_function}({self.format_identifier(expr.value_column)}) "
@@ -74,7 +74,7 @@ class OraclePivotMixin:
         return (sql, ())
 
     def format_oracle_unpivot(self, expr: "OracleUnpivot") -> Tuple[str, tuple]:
-        """Render an ``OracleUnpivot`` clause with its NULL handling."""
+        """Format an ``OracleUnpivot`` clause with its NULL handling."""
         include = "INCLUDE NULLS " if expr.include_nulls else "EXCLUDE NULLS "
         columns_str = ", ".join(self.format_identifier(c) for c in expr.columns)
 
@@ -93,9 +93,9 @@ class OraclePivotMixin:
     def format_unpivot_columns_expression(
         self, expr: "OracleUnpivotColumnsExpression"
     ) -> Tuple[str, tuple]:
-        """Render an UNPIVOT clause whose columns carry output aliases.
+        """Format an UNPIVOT clause whose columns carry output aliases.
 
-        The aliases are rendered as Oracle's quoted output labels, so they sit
+        The aliases are formatted as Oracle's quoted output labels, so they sit
         inside the ``IN`` list beside the columns they rename.
         """
         include = "INCLUDE NULLS " if expr.include_nulls else "EXCLUDE NULLS "

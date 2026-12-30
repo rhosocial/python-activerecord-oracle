@@ -24,7 +24,7 @@ class OracleMaterializedViewMixin:
     Materialized views (and their logs) are supported since Oracle 8.1; the
     formatters here gate on ``(9, 0, 0)`` per the backend implementation
     contract. This mixin overrides the generic :class:`ViewMixin` formatters
-    so that Oracle's ``REFRESH`` / ``QUERY REWRITE`` / ``BUILD`` option set
+    so that Oracle's ``REFRESH`` / ``QUERY REWRITE`` / creation-mode option set
     is emitted.
     """
 
@@ -49,11 +49,11 @@ class OracleMaterializedViewMixin:
         Measured on 18c/21c/23c: the SQL-standard clause is rejected both on
         ``CREATE TABLE ... AS`` and on ``CREATE MATERIALIZED VIEW`` (ORA-00933
         on 18c/21c, ORA-03048 on 23c, in either clause position).  The only
-        population spellings Oracle accepts are ``BUILD IMMEDIATE`` / ``BUILD
-        DEFERRED``, which this mixin's formatter emits for ``with_data`` /
-        ``no_data``; the ``CREATE TABLE ... AS`` and ``REFRESH MATERIALIZED
-        VIEW`` paths have no such hook and therefore refuse the request by
-        name.
+        population modes Oracle accepts are ``IMMEDIATE`` / ``DEFERRED`` after
+        the engine's creation keyword, which this mixin's formatter emits for
+        ``with_data`` / ``no_data``; the ``CREATE TABLE ... AS`` and ``REFRESH
+        MATERIALIZED VIEW`` paths have no such hook and therefore refuse the
+        request by name.
         """
         return False
 
@@ -78,7 +78,7 @@ class OracleMaterializedViewMixin:
         Raises:
             TypeError: ``expr.view`` is not a
                 :class:`~rhosocial.activerecord.backend.expression.objects.MaterializedView`.
-                A plain view would render its own name, producing a well-formed
+                A plain view would format its own name, producing a well-formed
                 CREATE MATERIALIZED VIEW over that view's name.
             UnsupportedFeatureError: The Oracle version is below 9i, or a
                 graceful-DDL option was asked for below 19c Release Update
@@ -105,7 +105,7 @@ class OracleMaterializedViewMixin:
         parts = ["CREATE MATERIALIZED VIEW"]
         # The Oracle statement and the core statement are two contracts that
         # share one formatter: the Oracle one declares ``if_not_exists`` and
-        # the BUILD / REFRESH / QUERY REWRITE option set, the core one the
+        # the creation-mode / REFRESH / QUERY REWRITE option set, the core one the
         # SQL-standard ``with_data`` / ``no_data`` pair. Each is read on the
         # contract that declares it, dispatched by class rather than probed.
         if isinstance(expr, OracleCreateMaterializedViewStatement):
@@ -144,8 +144,8 @@ class OracleMaterializedViewMixin:
             elif expr.disable_query_rewrite:
                 parts.append("DISABLE QUERY REWRITE")
         else:
-            # Oracle spells the SQL-standard WITH DATA as BUILD IMMEDIATE
-            # and WITH NO DATA as BUILD DEFERRED.
+            # Oracle spells the SQL-standard WITH DATA as the immediate
+            # creation mode and WITH NO DATA as the deferred one.
             if expr.with_data:
                 parts.append("BUILD IMMEDIATE")
             elif expr.no_data:
@@ -164,7 +164,7 @@ class OracleMaterializedViewMixin:
         Raises:
             TypeError: ``expr.table`` is not a
                 :class:`~rhosocial.activerecord.backend.expression.objects.Table`.
-                Another catalogue object would render its own name, so the log
+                Another catalogue object would format its own name, so the log
                 would be taken on it while naming a table.
             UnsupportedFeatureError: The Oracle version is below 9i.
         """
@@ -201,7 +201,7 @@ class OracleMaterializedViewMixin:
         Raises:
             TypeError: ``expr.view`` is not a
                 :class:`~rhosocial.activerecord.backend.expression.objects.MaterializedView`.
-                A plain view would render its own name, so the statement would
+                A plain view would format its own name, so the statement would
                 drop a view and name a materialized one.
             UnsupportedFeatureError: The Oracle version is below 9i, or IF
                 EXISTS was asked for below 19c Release Update 19.28 / 23ai.
@@ -272,7 +272,7 @@ class OracleMaterializedViewMixin:
         """Refresh a materialized view via ``DBMS_MVIEW.REFRESH``.
 
         Oracle has no ``REFRESH MATERIALIZED VIEW`` statement; refresh is a call
-        to the ``DBMS_MVIEW`` PL/SQL package, so the rendered SQL is an
+        to the ``DBMS_MVIEW`` PL/SQL package, so the formatted SQL is an
         anonymous ``BEGIN ... END;`` block.
 
         Also serves the generic ``RefreshMaterializedViewStatement``; its
@@ -306,7 +306,7 @@ class OracleMaterializedViewMixin:
 
         # The three SQL-standard options are declared by the core statement
         # alone; Oracle's own refresh expression carries none of them, and
-        # its PL/SQL procedure call is built from the Oracle statement's own
+        # its PL/SQL procedure call is created from the Oracle statement's own
         # fields below.
         if isinstance(expr, OracleRefreshMaterializedViewStatement):
             standard_options = ()
@@ -359,10 +359,10 @@ class OracleMaterializedViewMixin:
         return f"BEGIN {call} END;", ()
 
     def _materialized_view_refresh_target(self, expr) -> str:
-        """Build the materialized view name passed to ``DBMS_MVIEW.REFRESH``.
+        """Create the materialized view name passed to ``DBMS_MVIEW.REFRESH``.
 
         The procedure takes a *string* name, not an identifier, so this cannot
-        use the SQL identifier renderer -- that would emit double quotes into a
+        use the SQL identifier formatter -- that would emit double quotes into a
         string literal. What it does do is read the name and its owner from the
         same :class:`MaterializedView` object every other statement in this
         mixin uses, so the owner cannot be dropped on this one path; the slots

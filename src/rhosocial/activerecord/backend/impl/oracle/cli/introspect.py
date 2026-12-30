@@ -25,7 +25,7 @@ statistics the last gathering left) while its value listing is an *aggregate*
 ``source`` the parser labels them with -- ``estimate``, or ``unknown`` for a
 table never analysed -- and the listing's rows get ``source='aggregate'``
 added here: a reader comparing the two tables of one run must be able to
-tell a sampled estimate from a counted scan, and the two must not render as
+tell a sampled estimate from a counted scan, and the two must not format as
 one homogeneous answer.
 
 NAME means different things per type, and two of those meanings point in
@@ -145,7 +145,7 @@ class _OptionalFlags:
     """The flags a type may carry; absent from the namespace means not given.
 
     ``argparse.Namespace`` is a dynamic bag, and the handler is also driven with
-    hand-built namespaces that carry only the flags under test. Reading the bag
+    hand-assembled namespaces that carry only the flags under test. Reading the bag
     once into this dataclass keeps every later decision on declared fields.
     """
 
@@ -272,7 +272,7 @@ def _refuse_unused_arguments(args: argparse.Namespace) -> None:
     if the column had been part of the question. Only the families whose
     probe takes a column read the flag, so only they may be given it.
 
-    The handler is also driven with hand-built namespaces (the offline
+    The handler is also driven with hand-assembled namespaces (the offline
     tests), which carry no flags at all -- an absent attribute is "not
     given", not an error -- so the namespace is read once into
     :class:`_OptionalFlags`, whose fields declare the three flags.

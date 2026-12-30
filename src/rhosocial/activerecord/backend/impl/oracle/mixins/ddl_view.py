@@ -55,7 +55,7 @@ class OracleViewMixin:
     ) -> Tuple[str, tuple]:
         """Format ``CREATE [OR REPLACE] VIEW [IF NOT EXISTS]`` for Oracle.
 
-        ``IF NOT EXISTS`` is rendered from 19c Release Update 19.28 and from
+        ``IF NOT EXISTS`` is formatted from 19c Release Update 19.28 and from
         23ai; below that capability, and when combined with ``OR REPLACE``
         (ORA-11541 forbids the pair on every release), the request is refused
         by name rather than dropped.
@@ -63,7 +63,7 @@ class OracleViewMixin:
         Raises:
             TypeError: ``expr.view`` is not a
                 :class:`~rhosocial.activerecord.backend.expression.objects.View`.
-                A materialized view or a table would each render its own name,
+                A materialized view or a table would each format its own name,
                 producing a well-formed CREATE VIEW over that object's name.
             UnsupportedFeatureError: ``IF NOT EXISTS`` was requested below the
                 documented capability, or together with ``OR REPLACE``.
@@ -130,7 +130,7 @@ class OracleViewMixin:
         Raises:
             TypeError: ``expr.view`` is not a
                 :class:`~rhosocial.activerecord.backend.expression.objects.View`.
-                Another catalogue object would render its own name, so the
+                Another catalogue object would format its own name, so the
                 statement would drop something else and name a view.
             UnsupportedFeatureError: ``IF EXISTS`` was requested below the
                 documented capability, or CASCADE / RESTRICT was requested;

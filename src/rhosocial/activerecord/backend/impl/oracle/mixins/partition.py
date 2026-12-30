@@ -26,7 +26,7 @@ Oracle-specific subclasses. Passing a generic ``PartitionClause`` raises
 
 Note on parameter binding: Oracle does not accept bind variables in DDL
 statements (CREATE TABLE ... PARTITION BY ...). Partition boundary
-values are therefore rendered as safely-escaped inline literals by
+values are therefore formatted as safely-escaped inline literals by
 ``format_partition_value`` (mirroring the MySQL approach) rather than
 returned as parameters. The values are still supplied through
 ``OraclePartitionValue`` / ``Parameter`` expressions so they flow through
@@ -452,10 +452,10 @@ class OraclePartitionMixin:
     def format_partition_definition_options(
         self, expr: PartitionOptionsExpression
     ) -> Tuple[str, tuple]:
-        """Render a definition's options node as its Oracle option fragment.
+        """Format a definition's options node as its Oracle option fragment.
 
         Oracle's only partition-definition option is the per-partition hash
-        subpartition count. When the node carries none, it renders nothing.
+        subpartition count. When the node carries none, it formats nothing.
         """
         if not isinstance(expr, PartitionOptionsExpression):
             raise TypeError(
@@ -469,7 +469,7 @@ class OraclePartitionMixin:
     def format_partition_value(self, expr: OraclePartitionValue) -> Tuple[str, tuple]:
         """Format a partition boundary value expression.
 
-        Renders ``MAXVALUE`` for :class:`OraclePartitionMaxValue`, and an
+        Formats ``MAXVALUE`` for :class:`OraclePartitionMaxValue`, and an
         escaped inline literal for :class:`OraclePartitionValue`. Oracle
         DDL does not accept bind variables, so the parameters tuple is
         always empty.
@@ -488,7 +488,7 @@ class OraclePartitionMixin:
 
         ``MAXVALUE`` is the unbounded end of the range, not a literal the
         server stores: it is a keyword, which is why it has its own node and its
-        own formatter rather than a branch inside the value renderer.
+        own formatter rather than a branch inside the value formatter.
         """
         return "MAXVALUE", ()
 
@@ -499,7 +499,7 @@ class OraclePartitionMixin:
         """Format the partition key column list.
 
         Partition keys are column references (``Column`` expressions), not
-        user-supplied values, so they render as identifiers without
+        user-supplied values, so they format as identifiers without
         parameters.
         """
         key_sql_parts: List[str] = []
@@ -513,14 +513,14 @@ class OraclePartitionMixin:
         return ", ".join(key_sql_parts), ()
 
     def format_partition_boundary_value(self, expr: Any) -> Tuple[str, tuple]:
-        """Render a partition boundary value as a safe inline SQL literal.
+        """Format a partition boundary value as a safe inline SQL literal.
 
         Oracle DDL does not accept bind variables, so boundary values are
-        rendered as escaped literals directly in the SQL string. Values are
+        formatted as escaped literals directly in the SQL string. Values are
         supplied through ``OraclePartitionValue`` / ``Parameter`` expressions
         (or :class:`OraclePartitionMaxValue`) so they still flow through the
         Expression/Dialect layer; the special string ``"MAXVALUE"``
-        renders as the Oracle ``MAXVALUE`` keyword (upper bound for RANGE
+        formats as the Oracle ``MAXVALUE`` keyword (upper bound for RANGE
         partitions).
 
         Args:
@@ -548,7 +548,7 @@ class OraclePartitionMixin:
     def format_partition_literal(self, expr: Any) -> str:
         """Format a Python scalar as a safe inline SQL literal.
 
-        Named for what it does rather than for how: it builds SQL text, and
+        Named for what it does rather than for how: it formats SQL text, and
         ``format_*`` is this tree's name for that. It was the one method left
         called ``render_*`` anywhere in the series, and the reason it survived
         is that ``render_namespace`` used to sit beside it -- core's namespace

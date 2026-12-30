@@ -21,7 +21,7 @@ if TYPE_CHECKING:  # pragma: no cover
 class OracleTableCompressionClauseExpression(BaseExpression):
     """Expression wrapping ``format_table_compression_clause_expression``.
 
-    Renders an Oracle table-compression clause such as ``NOCOMPRESS``
+    Formats an Oracle table-compression clause such as ``NOCOMPRESS``
     or ``COMPRESS FOR OLTP``.
 
     Args:
@@ -41,14 +41,14 @@ class OracleTableCompressionClauseExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_table_compression_clause_expression"
 
 
 class OracleTablespaceClauseExpression(BaseExpression):
     """Expression wrapping ``format_tablespace_clause_expression``.
 
-    Renders an Oracle ``TABLESPACE <name>`` clause.
+    Formats an Oracle ``TABLESPACE <name>`` clause.
 
     Args:
         dialect: the Oracle dialect instance.
@@ -65,5 +65,5 @@ class OracleTablespaceClauseExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_tablespace_clause_expression"

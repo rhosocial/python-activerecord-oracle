@@ -2,21 +2,21 @@
 """Oracle's override of the one place a qualified name becomes SQL.
 
 The core :class:`~rhosocial.activerecord.backend.dialect.mixins.object_table_name.TableObjectMixin`
-already does everything Oracle needs for a table: render the namespace slots the
+already does everything Oracle needs for a table: format the namespace slots the
 object carries, then append its own name. Oracle's whole difference is one extra
 token on the end of the name, the ``@"DBLINK"`` suffix, so the override is
 deliberately that small.
 
 What this mixin does **not** do is invent a second path. The suffix belongs
 after the name rather than beside it, which is why it is overridden on the table
-formatter instead of on the namespace renderer: a database link qualifies *which
+formatter instead of on the namespace formatter: a database link qualifies *which
 server resolves the name*, and Oracle resolves ``"SCOTT"."ORDERS"@"WORLD"`` as
-one name, so it cannot be rendered as a prefix ahead of the table's own name.
+one name, so it cannot be formatted as a prefix ahead of the table's own name.
 
 Oracle is also the one engine in the tree whose namespace shape is the *reverse*
 of the core default: it has a schema and no catalog, so the level that sits
 outside a schema is always empty. That used to work by accident -- the core's
-two-slot renderer simply did not emit the empty one -- and an accident is not a
+two-slot formatter simply did not emit the empty one -- and an accident is not a
 statement of intent. :meth:`format_qualified_name` therefore states the shape
 outright: one level, the owner, then the name, joined by
 :attr:`~rhosocial.activerecord.backend.dialect.mixins.schema_namespace.NamespaceMixin.separator`.
@@ -45,7 +45,7 @@ __all__ = ["OracleNamespaceMixin"]
 
 
 class OracleNamespaceMixin(TableObjectMixin):
-    """Renders schema objects, including the Oracle ``@dblink`` name suffix."""
+    """Formats schema objects, including the Oracle ``@dblink`` name suffix."""
 
     #: No group-level master gate: each member probe answers its own question.
     __capability_gate__ = False
@@ -73,7 +73,7 @@ class OracleNamespaceMixin(TableObjectMixin):
         Args:
             expr: The object being named. Its ``schema_name`` is the owner; its
                 ``catalog_name`` is ``None`` for every object this dialect
-                renders, and one that carries a value never arrives.
+                formats, and one that carries a value never arrives.
 
         Returns:
             A ``(sql, params)`` tuple; ``params`` is empty, because an
@@ -88,12 +88,12 @@ class OracleNamespaceMixin(TableObjectMixin):
         return self.separator.join(parts), ()
 
     def format_table_object(self, expr: Table) -> Tuple[str, tuple]:
-        """Render a table name, adding ``@"DBLINK"`` when the table is remote.
+        """Format a table name, adding ``@"DBLINK"`` when the table is remote.
 
         Args:
             obj: A table. When it carries a ``dblink``
                 (:class:`~...impl.oracle.expression.objects.OracleRemoteName`),
-                the rendered name gains the ``@"DBLINK"`` suffix, because in
+                the formatted name gains the ``@"DBLINK"`` suffix, because in
                 Oracle that suffix is part of the name being resolved.
 
         Returns:
@@ -102,7 +102,7 @@ class OracleNamespaceMixin(TableObjectMixin):
 
         Raises:
             TypeError: ``obj`` is not a :class:`Table`. Another catalogue object
-                carries its own ``format_method``, so it would render its own
+                carries its own ``format_method``, so it would format its own
                 name and the statement would silently name the wrong object.
             UnsupportedFeatureError: ``obj`` carries a ``catalog_name``.
                 Oracle has no namespace above the owner, so this is reported

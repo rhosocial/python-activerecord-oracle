@@ -148,7 +148,7 @@ class OracleSequenceMixin:
     def format_oracle_sequence_value_expression(
         self, expr: "OracleSequenceValueExpression"
     ) -> Tuple[str, tuple]:
-        """Render ``seq.NEXTVAL`` or ``seq.CURRVAL`` for the node's mode.
+        """Format ``seq.NEXTVAL`` or ``seq.CURRVAL`` for the node's mode.
 
         The two pseudo-columns are distinct spellings with their own version
         gates, so the mode the node carries selects the formatter that answers
@@ -200,14 +200,14 @@ class OracleSequenceMixin:
         before the clause is emitted, exactly as
         :meth:`format_alter_sequence_statement` gates them. A probe answering
         ``False`` refuses the option rather than dropping it, so the
-        declaration governs the rendering instead of decorating it. ``START
+        declaration governs the formatting instead of decorating it. ``START
         WITH`` is gated on :meth:`supports_sequence_start`, the CREATE-side
         probe, not the ALTER-side :meth:`supports_alter_sequence_start`.
 
         Raises:
             TypeError: ``expr.sequence`` is not a
                 :class:`~rhosocial.activerecord.backend.expression.objects.Sequence`.
-                A table would render its own name, producing a well-formed
+                A table would format its own name, producing a well-formed
                 CREATE SEQUENCE over that table's name.
             UnsupportedFeatureError: The Oracle version is below 9i, IF NOT
                 EXISTS was asked for below 23ai, OWNED BY was requested --
@@ -336,7 +336,7 @@ class OracleSequenceMixin:
         Raises:
             TypeError: ``expr.sequence`` is not a
                 :class:`~rhosocial.activerecord.backend.expression.objects.Sequence`.
-                A table would render its own name, so the statement would drop a
+                A table would format its own name, so the statement would drop a
                 table and name a sequence.
             UnsupportedFeatureError: The Oracle version is below 9i, or IF
                 EXISTS was asked for below 23ai.
@@ -374,7 +374,7 @@ class OracleSequenceMixin:
     def format_alter_sequence_statement(self, expr: "AlterSequenceStatement") -> Tuple[str, tuple]:
         """Format ``ALTER SEQUENCE`` for Oracle.
 
-        Oracle's ALTER grammar differs from the SQL standard core renders in
+        Oracle's ALTER grammar differs from the SQL standard core formats in
         two ways, so this formatter is Oracle's own:
 
         * The clause that resets the current value is
@@ -386,7 +386,7 @@ class OracleSequenceMixin:
         * ``START WITH`` is a ``CREATE SEQUENCE`` option only. Oracle refuses it
           on ALTER with ``ORA-02283: cannot alter starting sequence number``, so
           a request for the expression's ``start`` field is refused through
-          :meth:`supports_alter_sequence_start` rather than rendered.
+          :meth:`supports_alter_sequence_start` rather than formatted.
 
         The remaining clauses -- ``INCREMENT BY``, ``MINVALUE``, ``MAXVALUE``,
         ``CACHE`` / ``NOCACHE``, ``CYCLE`` / ``NOCYCLE``, ``ORDER`` /
@@ -398,7 +398,7 @@ class OracleSequenceMixin:
         Raises:
             TypeError: ``expr.sequence`` is not a
                 :class:`~rhosocial.activerecord.backend.expression.objects.Sequence`.
-                A table would render its own name, producing a well-formed
+                A table would format its own name, producing a well-formed
                 ALTER SEQUENCE over that table's name.
             UnsupportedFeatureError: The Oracle version is below 9i, ``start``
                 was requested (Oracle has no ALTER form of it), or an option
@@ -506,7 +506,9 @@ class OracleSequenceMixin:
             AlterSequenceStatement,
         )
 
-        if isinstance(expr, AlterSequenceStatement) and expr.owned_by is not None:
+        if isinstance(expr, AlterSequenceStatement) and (
+            expr.owned_by is not None or expr.owned_by_none
+        ):
             if not self.supports_sequence_owned_by():
                 raise UnsupportedFeatureError(
                     self.name,

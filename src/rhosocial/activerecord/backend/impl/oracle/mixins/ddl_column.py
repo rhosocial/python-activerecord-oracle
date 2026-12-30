@@ -2,10 +2,10 @@
 """Oracle column-definition and table-constraint formatting.
 
 This is the column-definition domain, the same one core names
-``mixins/ddl_column``: the CREATE TABLE column renderer and the out-of-line
-table-constraint renderer. The table statement that calls them lives in
+``mixins/ddl_column``: the CREATE TABLE column formatter and the out-of-line
+table-constraint formatter. The table statement that calls them lives in
 :mod:`.ddl_table` and the constraint capability switches they consult live in
-:mod:`.constraint`, so neither statement rendering nor capability answers sit
+:mod:`.constraint`, so neither statement formatting nor capability answers sit
 in a module named after the whole DDL category.
 """
 
@@ -33,9 +33,9 @@ class OracleDDLColumnMixin:
 
         Accepts both the generic ``ColumnDefinition`` and the Oracle
         ``OracleColumnDefinition``; the latter's ``invisible`` attribute is
-        rendered here.
+        formatted here.
 
-        Each inline constraint is rendered by its own branch formatter, reached
+        Each inline constraint is formatted by its own branch formatter, reached
         through :meth:`format_column_constraint`, so a kind Oracle spells
         differently (or refuses by name) is decided in one place rather than
         re-derived from a tag. The one Oracle-specific piece that stays here is
@@ -68,7 +68,7 @@ class OracleDDLColumnMixin:
         # so INVISIBLE comes immediately after the type, the attribute channel
         # (identity, collation) before the inline constraints, and the
         # constraints last. This matches core's default attribute-first order;
-        # the previous constraints-first order rendered ``PRIMARY KEY
+        # the previous constraints-first order formatted ``PRIMARY KEY
         # GENERATED ...`` and ``... AS IDENTITY INVISIBLE``, both of which the
         # measured servers refuse.
         if isinstance(expr, OracleColumnDefinition) and expr.invisible:
@@ -109,7 +109,7 @@ class OracleDDLColumnMixin:
         NOVALIDATE -- not ENFORCED (see the constraint probes in
         :mod:`.constraint` and on :class:`OracleFeaturesMixin`).
 
-        The production-level rendering -- the ``CONSTRAINT <name>`` prefix, the
+        The production-level formatting -- the ``CONSTRAINT <name>`` prefix, the
         branch's own body, the ``DEFERRABLE`` / ``INITIALLY`` trait and the
         referential actions -- is core's and is delegated to unchanged.
         The branch says which kind this is, so nothing here switches on a tag.
@@ -124,7 +124,7 @@ class OracleDDLColumnMixin:
         the name first (a defect introduced by core's S3 commit
         ``8448dfb5``), so a delegated refusal raises ``UnboundLocalError``
         instead. A dialect whose probe answers ``True`` -- Oracle's does --
-        is not refused here and reaches core's rendering.
+        is not refused here and reaches core's formatting.
 
         Keep the emitted clause sequence short.  Measured on 21c XE 21.3.0.0.0:
         a combination can be refused even when every clause in it is accepted
@@ -140,12 +140,12 @@ class OracleDDLColumnMixin:
         phrased as ``ORA-00905: missing keyword`` at ``RELY`` when the clauses
         were issued after ``ENABLE``; either way the failure lands at ``RELY``,
         and the rule is the same.  **Do not concatenate state clauses here.**
-        Render the deferral and the validation state, then let the caller
+        Format the deferral and the validation state, then let the caller
         issue any further state change as its own ``ALTER TABLE``.  This is
         the one trap that belongs in a code comment rather than a docstring:
         nothing about the individual clauses hints at it, so a future edit
-        that "helpfully" renders every requested state together would pass
-        review and fail only against a live server.  Delegating the rendering
+        that "helpfully" formats every requested state together would pass
+        review and fail only against a live server.  Delegating the formatting
         keeps that promise: core emits the deferral trait and the enforcement
         trait only.
         """

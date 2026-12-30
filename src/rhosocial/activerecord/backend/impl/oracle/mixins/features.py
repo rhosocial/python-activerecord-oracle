@@ -42,7 +42,7 @@ class OracleFeaturesMixin(OracleFunctionSuggestionMixin):
         (``XMLPARSE``, ``XMLSERIALIZE``, ``XMLQUERY``, ``XMLTABLE``). So the
         floor is 10.2 rather than the 9.0 the older construction probes use.
 
-        Measured live: the core rendering ``XMLPARSE(DOCUMENT ?)`` and
+        Measured live: the core formatting ``XMLPARSE(DOCUMENT ?)`` and
         ``XMLPARSE(CONTENT ?)`` executes on 18c, 21c and 23c — an
         ``XMLSERIALIZE`` around the parse returns the document text. The
         standard's ``PRESERVE WHITESPACE`` clause is *not* Oracle grammar: it
@@ -106,7 +106,7 @@ class OracleFeaturesMixin(OracleFunctionSuggestionMixin):
         The SQL-standard ``AS MATERIALIZED`` / ``AS NOT MATERIALIZED`` spelling
         this parameter pair names is rejected by the server (ORA-00906 on
         18c/21c/23c), and the hint has no expression-level parameter, so the
-        request is refused by name instead of being rendered.
+        request is refused by name instead of being formatted.
         """
         return False
 
@@ -355,7 +355,7 @@ class OracleFeaturesMixin(OracleFunctionSuggestionMixin):
         ``GENERATED ... AS IDENTITY`` clause -- it is parameterless, and its
         seed is a table-level option -- and Oracle spells neither. The answer
         is ``False``; this replaces the old ``supports_auto_increment``, whose
-        version check answered a question no renderer asked.
+        version check answered a question no formatter asked.
         """
         return False
 
@@ -472,7 +472,7 @@ class OracleFeaturesMixin(OracleFunctionSuggestionMixin):
     # from the shared mixin.  Oracle's answer happens to agree with the shared
     # default for all five, so nothing breaks today -- but these are the
     # switches that decide whether a ``ColumnConstraint`` / ``TableConstraint``
-    # of that kind is rendered or refused, and a moved core default must not be
+    # of that kind is formatted or refused, and a moved core default must not be
     # able to move Oracle's contract silently.
 
     def supports_primary_key_constraint(self) -> bool:
@@ -525,7 +525,7 @@ class OracleFeaturesMixin(OracleFunctionSuggestionMixin):
         the action name -- 18c and 21c report ``ORA-00905: missing keyword``,
         23c reports ``ORA-02000: missing DELETE keyword``.  The answer is
         ``False`` on every version, so an on-update action is refused by name
-        rather than rendered.
+        rather than formatted.
         """
         return False
 
@@ -624,7 +624,7 @@ class OracleFeaturesMixin(OracleFunctionSuggestionMixin):
         different question (whether the constraint is active) than SQL:2016's
         ``ENFORCED`` (whether it is mandatory).  The standard spelling does
         not exist here, so a request for it is refused by name rather than
-        rendered.
+        formatted.
         """
         return False
 
@@ -890,7 +890,7 @@ class OracleFeaturesMixin(OracleFunctionSuggestionMixin):
         return True
 
     def supports_constraint_novalidate(self) -> bool:
-        """False for the spelling core renders -- although Oracle *has* the capability.
+        """False for the spelling core formats -- although Oracle *has* the capability.
 
         Oracle can add a constraint without validating existing rows, and
         live testing proves it is genuinely honoured rather than parsed away.
@@ -909,7 +909,7 @@ class OracleFeaturesMixin(OracleFunctionSuggestionMixin):
         accepted as well.
 
         So the *capability* is present.  This switch answers the other
-        question -- whether the ``NOT VALID`` clause the shared renderer
+        question -- whether the ``NOT VALID`` clause the shared formatter
         emits is one Oracle accepts -- and it is not.  Measured on the same
         server::
 
@@ -918,12 +918,12 @@ class OracleFeaturesMixin(OracleFunctionSuggestionMixin):
 
         Oracle's word is ``NOVALIDATE``, one token, with no ``NOT``.  Core's
         ``NOT VALID`` is PostgreSQL's spelling, and this is the second place
-        (after ``ENFORCED``) where adopting it verbatim would render SQL the
+        (after ``ENFORCED``) where adopting it verbatim would format SQL the
         server refuses.  Hence ``False``.
 
         The two statements differ, and the asymmetry matters to callers:
         writing ``NOVALIDATE`` works, writing ``NOT VALID`` does not, so the
-        renderer must substitute the keyword rather than suppress the
+        formatter must substitute the keyword rather than suppress the
         feature.  The ``ENABLE VALIDATE`` / ``ENABLE NOVALIDATE`` /
         ``MODIFY CONSTRAINT ... NOVALIDATE`` paths are recorded on
         :meth:`supports_enable_disable_constraint`.
@@ -948,7 +948,7 @@ class OracleFeaturesMixin(OracleFunctionSuggestionMixin):
         spellings are ``ALTER TABLE t ENABLE VALIDATE CONSTRAINT c`` and
         ``ALTER TABLE t MODIFY CONSTRAINT c VALIDATE``, both measured
         accepted.  Note that ``ENABLE VALIDATE`` is the *default* behaviour
-        of ``ENABLE``, so a validation request that renders as bare
+        of ``ENABLE``, so a validation request that formats as bare
         ``VALIDATE CONSTRAINT`` would be rejected by the server.
         """
         return False
@@ -968,7 +968,7 @@ class OracleFeaturesMixin(OracleFunctionSuggestionMixin):
         The value is ``True`` precisely because the kinds that can carry the
         clause accept it; a caller must still refuse ``USING INDEX`` *by
         kind* on CHECK rather than consult this probe, because a bare
-        ``True`` would render SQL the server rejects.  Core's S3 may split
+        ``True`` would format SQL the server rejects.  Core's S3 may split
         this into per-kind probes; the measurement above is the part that
         has to survive that rename.
         """
@@ -1005,7 +1005,7 @@ class OracleFeaturesMixin(OracleFunctionSuggestionMixin):
         ``DROP CONSTRAINT by kind``; a declaration beside a name is accepted
         only when it carries that same name, and refused as an ambiguous
         ``DROP CONSTRAINT address`` otherwise.  The probe answers for a path
-        this dialect renders, not for a server spelling nobody wired in.
+        this dialect formats, not for a server spelling nobody wired in.
         """
         return True
 

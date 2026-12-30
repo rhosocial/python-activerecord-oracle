@@ -14,7 +14,7 @@ query takes one ``ORDER BY`` (over the whole result, naming columns of the
 first select list), and the set operators cannot be grouped with parentheses.
 Accordingly ``supports_set_operation_parenthesized_arms`` keeps its
 conservative default of ``False``, so an arm carrying its own ORDER BY /
-LIMIT/OFFSET is refused with the arm named instead of being rendered as
+LIMIT/OFFSET is refused with the arm named instead of being formatted as
 ``(SELECT ...) MINUS (SELECT ...)``, which Oracle rejects.
 
 This module therefore declares capabilities and the word mapping only; the

@@ -82,7 +82,7 @@ class OracleRoutineParameter:
     Args:
         name: the parameter name.
         data_type: the SQL data type, e.g. ``NUMBER`` or ``VARCHAR2(10)``.
-        mode: ``IN``, ``OUT`` or ``IN OUT``; ``None`` renders no mode
+        mode: ``IN``, ``OUT`` or ``IN OUT``; ``None`` formats no mode
             clause (Oracle defaults to ``IN``).
 
     Raises:
@@ -151,7 +151,7 @@ class OracleCreateProcedureStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_create_procedure_statement"
 
 
@@ -210,7 +210,7 @@ class OracleCreateFunctionStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_create_function_statement"
 
 
@@ -257,7 +257,7 @@ class OracleCreatePackageStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_create_package_statement"
 
 
@@ -301,7 +301,7 @@ class OracleCreatePackageBodyStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_create_package_body_statement"
 
 
@@ -343,7 +343,7 @@ class OracleDropRoutineStatement(BaseExpression):
         object_type: the PL/SQL object kind to drop.
         routine: the object to drop. Its kind must agree with
             ``object_type`` -- a ``Procedure`` dropped as a ``FUNCTION`` would
-            render a statement naming an object of the wrong kind.
+            format a statement naming an object of the wrong kind.
 
     Raises:
         TypeError: if ``object_type`` is not an
@@ -380,5 +380,5 @@ class OracleDropRoutineStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_drop_routine_statement"

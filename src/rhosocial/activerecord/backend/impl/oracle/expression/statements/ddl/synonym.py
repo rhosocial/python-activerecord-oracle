@@ -67,7 +67,7 @@ class OracleCreateSynonymStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_create_synonym_statement"
 
 
@@ -104,5 +104,5 @@ class OracleDropSynonymStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_drop_synonym_statement"

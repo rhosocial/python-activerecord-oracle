@@ -88,7 +88,7 @@ class OracleTransactionMixin:
     def format_begin_transaction_statement(self, expr: "BeginTransactionStatement") -> Tuple[str, tuple]:
         """Format BEGIN for Oracle, which begins transactions implicitly.
 
-        The statement itself renders as the empty string; a requested
+        The statement itself formats as the empty string; a requested
         ``deferrable`` / ``not_deferrable`` mode or ``wait`` / ``no_wait`` pair
         has no Oracle spelling and is refused by name instead of being dropped.
 
@@ -146,7 +146,7 @@ class OracleTransactionMixin:
     def format_set_transaction_statement(self, expr: "SetTransactionStatement") -> Tuple[str, tuple]:
         """Format SET TRANSACTION for Oracle.
 
-        ``deferrable`` renders the declared ``DEFERRABLE`` spelling; the
+        ``deferrable`` formats the declared ``DEFERRABLE`` spelling; the
         explicit negative and the ``wait`` / ``no_wait`` pair have no Oracle
         form and are refused by name rather than dropped.
 

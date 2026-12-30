@@ -63,12 +63,12 @@ class OracleAnalyzeStatement(BaseExpression):
     Args:
         dialect: the Oracle dialect instance.
         table: the table (or table-partition) to analyze. The object carries
-            its owner, so the name is rendered by the dialect rather than
+            its owner, so the name is formatted by the dialect rather than
             concatenated here.
         mode: the operation mode; one of the :class:`OracleAnalyzeMode`
             values.
         sample_percent: with ``ESTIMATE STATISTICS``, the sampling ratio
-            rendered as ``SAMPLE n PERCENT``.
+            formatted as ``SAMPLE n PERCENT``.
         cascade: with ``VALIDATE STRUCTURE``, recurse into dependent
             structures (``CASCADE``).
         into: with ``LIST CHAINED ROWS``, the table to receive the chained
@@ -127,5 +127,5 @@ class OracleAnalyzeStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_analyze_statement"

@@ -139,7 +139,7 @@ class OraclePackageInfo:
         owner: Schema the package belongs to.
         status: ``VALID`` or ``INVALID``, as compiled.
         created_time: Creation timestamp, stringified by the parser so the
-            value survives JSON/CSV rendering unchanged.
+            value survives JSON/CSV formatting unchanged.
         last_ddl_time: Last DDL timestamp, same treatment. This is when
             the specification was last (re)compiled or altered.
     """
@@ -153,7 +153,7 @@ class OraclePackageInfo:
 
 # Deliberately *not* frozen, unlike the three types above: it inherits core's
 # ``ColumnDataProfile``, which is a mutable dataclass, and Python refuses to
-# build a frozen dataclass on top of a non-frozen one. Consistency with the
+# create a frozen dataclass on top of a non-frozen one. Consistency with the
 # backend's other value objects is worth less than the family fitting the
 # slot core reserved for it -- a caller holding ``ColumnDataProfile`` must be
 # able to treat this as one, and subclassing is how that is spelled.
@@ -195,7 +195,7 @@ class OracleColumnDataProfile(ColumnDataProfile):
     #: profile describes are this plus ``num_nulls``, which core's
     #: ``row_count`` carries.
     sample_size: Optional[int] = None
-    #: The histogram kind Oracle built for this column (``HISTOGRAM``).
+    #: The histogram kind Oracle created for this column (``HISTOGRAM``).
     histogram: Optional[str] = None
     #: The declared type, in the dictionary's own spelling (``DATA_TYPE``).
     data_type: Optional[str] = None

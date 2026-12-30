@@ -148,7 +148,7 @@ class OracleConnectionConfig(
 
         python-oracledb has no ``ssl_ca``/``ssl_cert``/``ssl_key`` connection
         keywords: thin mode accepts TLS material either through a wallet or
-        through a pre-built ``ssl_context``. This adapts the generic
+        through a pre-created ``ssl_context``. This adapts the generic
         :class:`~rhosocial.activerecord.backend.config.SSLMixin` fields onto the
         latter so a PEM based setup actually reaches the driver.
 

@@ -1,7 +1,7 @@
 """
 Schema diff: detect added tables.
 
-Builds a ``SchemaSnapshot`` before and after creating a table, then uses
+Creates a ``SchemaSnapshot`` before and after creating a table, then uses
 ``OracleSchemaDiffer`` to report the change.
 
 Oracle notes:

@@ -41,7 +41,7 @@ class OracleSubstituteTypeSuggestionMixin:
     ) -> SubstituteTypeSuggestion:
         """Core concepts Oracle stores some other way.
 
-        Oracle renders most core concepts natively — ``NUMBER`` for the
+        Oracle formats most core concepts natively — ``NUMBER`` for the
         numerics, ``CLOB`` for unbounded text, ``XMLTYPE`` for an XML
         document, ``INTERVAL DAY TO SECOND`` for a span. These are the ones
         whose *storage* Oracle genuinely does not have, so each names what
@@ -88,7 +88,7 @@ class OracleSubstituteTypeSuggestionMixin:
             stored outside the row behind a locator and read in pieces
             through the LOB API. That is the concept ``varbinary`` is: a byte
             string with no declared maximum. ``RAW(n)`` is *not* it, because
-            ``n`` is a ceiling: rendering ``varbinary`` as ``RAW(16)`` claims a
+            ``n`` is a ceiling: formatting ``varbinary`` as ``RAW(16)`` claims a
             column that stops growing at sixteen bytes, which is precisely the
             kind of false identity claim this mapping exists to remove.
 
@@ -97,7 +97,7 @@ class OracleSubstituteTypeSuggestionMixin:
             unbounded ``BLOB`` — and neither of them lands on a width it did
             not choose. ``BLOB`` needs no Oracle-namespaced class of its own:
             it is the word :meth:`format_data_type_blob` already writes for core
-            ``BlobType``, and a substitute that rendered the same SQL under a
+            ``BlobType``, and a substitute that formatted the same SQL under a
             second class name would make a declared ``blob`` and an introspected
             ``BLOB`` compare unequal for no reason.
 
@@ -133,10 +133,10 @@ class OracleSubstituteTypeSuggestionMixin:
             backends' χ (surrogate) enum columns follow.
 
         ``json`` / ``jsonb``
-            **Not here, and that is the point.** Both concepts are *rendered*,
+            **Not here, and that is the point.** Both concepts are *formatted*,
             by ``format_data_type_json`` and ``format_data_type_jsonb``, each
             version-gated at 21c — the release that introduced the native
-            ``JSON`` column type. A concept that renders needs no substitute,
+            ``JSON`` column type. A concept that formats needs no substitute,
             and listing one here as well would put the name in both sets with
             one of the two lying. The version gate lives in the formatter,
             where the SQL is actually chosen, rather than in a second table a

@@ -7,7 +7,7 @@ lives here is only what Oracle answers for:
 
 * the connection flags (this repo's ``cli.connection`` helpers),
 * a :class:`Table` resolved from ``--table`` / ``--schema``,
-* ``NAME=VALUE`` definitions built from Oracle's own boundary value nodes
+* ``NAME=VALUE`` definitions created from Oracle's own boundary value nodes
   (:class:`OraclePartitionValue` / :class:`OraclePartitionMaxValue`),
 * ``STRATEGY:KEYS[:COUNT]`` subpartition declarations,
 * two Oracle-only verbs under the same group, ``interval`` and ``reference``,
@@ -98,7 +98,7 @@ def _bound_value(dialect: OracleDialect, text: str) -> Any:
 
     ``MAXVALUE`` becomes :class:`OraclePartitionMaxValue`; ``NULL`` becomes a
     ``None`` value; an optionally quoted ``DATE '...'`` / ``TIMESTAMP '...'``
-    becomes a Python date/datetime (so the dialect renders the typed literal);
+    becomes a Python date/datetime (so the dialect formats the typed literal);
     an integer or finite float becomes that number; anything else stays text.
     """
     word = text.strip()
@@ -124,7 +124,7 @@ def _bound_value(dialect: OracleDialect, text: str) -> Any:
 
 
 def _definition(dialect: OracleDialect, text: str) -> PartitionDefinitionExpression:
-    """Build ``NAME=VALUE`` / ``NAME=(VALUE, ...)`` as an Oracle definition.
+    """Create ``NAME=VALUE`` / ``NAME=(VALUE, ...)`` as an Oracle definition.
 
     ``NAME=VALUE`` is a RANGE upper bound (``VALUES LESS THAN``);
     ``NAME=(A, B)`` is a LIST value set (``VALUES (A, B)``).
@@ -151,7 +151,7 @@ def _subpartition(dialect: OracleDialect, text: str) -> PartitionSubpartition:
 
     ``KEYS`` is a comma-separated column list. The count is optional and only
     meaningful for HASH; Oracle's ``SUBPARTITION BY`` decides that when the
-    clause is built.
+    clause is created.
     """
     parts = text.split(":", 2)
     if len(parts) < 2:
@@ -187,7 +187,7 @@ class OraclePartitionCliAdapter:
     """Oracle's answer to :class:`PartitionCliAdapter`.
 
     Connection flags come from :mod:`.connection`; the backend is the ordinary
-    synchronous :class:`OracleBackend` built by ``create_backend``. The shared
+    synchronous :class:`OracleBackend` created by ``create_backend``. The shared
     command is synchronous, so ``--async`` (which every connection parser in
     this CLI carries) is refused instead of silently ignored.
     """
@@ -225,7 +225,7 @@ class OraclePartitionCliAdapter:
         )
 
     def make_definition(self, dialect: OracleDialect, text: str) -> Any:
-        """Build a definition, or a Table when *text* is a bare table name.
+        """Create a definition, or a Table when *text* is a bare table name.
 
         The shared request uses ``make_definition`` for both ``--definition``
         and ``--target``; Oracle's EXCHANGE target is a standalone Table while
@@ -266,8 +266,8 @@ def _register_oracle_verbs(verbs: Any, adapter: PartitionCliAdapter) -> None:
 
     ``interval`` exists because the shared ``--interval`` flag is a plain
     string while :class:`OracleIntervalPartitionClause` requires a typed
-    expression: the verb accepts ``N YEAR`` / ``N MONTH`` and builds it with
-    the real ``numtoyminterval`` helper. ``reference`` renders
+    expression: the verb accepts ``N YEAR`` / ``N MONTH`` and creates it with
+    the real ``numtoyminterval`` helper. ``reference`` formats
     :class:`OracleReferencePartitionClause`; neither clause has a shared
     spelling (``SUBPARTITION TEMPLATE`` is likewise not expressible through
     ``--subpartition``, but it is left out here rather than inventing a
@@ -337,10 +337,10 @@ def create_parser(subparsers: Any) -> None:
 
 
 def _parse_interval(text: str) -> Any:
-    """Parse ``N YEAR`` / ``N MONTH`` and build Oracle's interval expression.
+    """Parse ``N YEAR`` / ``N MONTH`` and create Oracle's interval expression.
 
     Kept separate from the verb so the argument error is about the text the
-    caller typed, not about a half-built clause.
+    caller typed, not about a half-constructed clause.
     """
     words = text.split()
     if len(words) != 2:
@@ -373,7 +373,7 @@ def _format_clause(verb: str, expression: Any, fmt: str, out: TextIO) -> int:
 
 
 def _run_interval(args: argparse.Namespace, out: TextIO) -> int:
-    """Render ``OracleIntervalPartitionClause`` from the parsed arguments."""
+    """Format ``OracleIntervalPartitionClause`` from the parsed arguments."""
     backend = _ADAPTER.open_backend(args)
     try:
         dialect = backend.dialect
@@ -392,7 +392,7 @@ def _run_interval(args: argparse.Namespace, out: TextIO) -> int:
 
 
 def _run_reference(args: argparse.Namespace, out: TextIO) -> int:
-    """Render ``OracleReferencePartitionClause`` from the parsed arguments."""
+    """Format ``OracleReferencePartitionClause`` from the parsed arguments."""
     backend = _ADAPTER.open_backend(args)
     try:
         clause = OracleReferencePartitionClause(backend.dialect, args.constraint)

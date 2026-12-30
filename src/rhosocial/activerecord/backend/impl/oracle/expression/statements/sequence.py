@@ -84,14 +84,14 @@ class OracleSequenceValueExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect method that renders the sequence pseudo-column."""
+        """The dialect method that formats the sequence pseudo-column."""
         return "format_oracle_sequence_value_expression"
 
 
 class OracleCreateSequenceStatement(BaseExpression):
     """Oracle ``CREATE SEQUENCE ...`` DDL expression.
 
-    Oracle renders sequences with the ``START WITH``/``INCREMENT BY`` option
+    Oracle formats sequences with the ``START WITH``/``INCREMENT BY`` option
     set.  Each spellable alternative has its own parameter, matching core's
     ``CreateSequenceStatement``: ``cycle`` / ``no_cycle``, ``cache`` /
     ``no_cache``, ``order`` / ``no_order``.  Setting both of a pair raises
@@ -174,7 +174,7 @@ class OracleCreateSequenceStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_create_sequence_statement"
 
 
@@ -207,5 +207,5 @@ class OracleDropSequenceStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_drop_sequence_statement"

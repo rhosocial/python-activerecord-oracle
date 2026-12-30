@@ -89,9 +89,9 @@ class OracleBackendMixin(
         defense-in-depth quoting is warranted. Dot-separated qualified paths are
         quoted segment-by-segment.
 
-        This is deliberately *not* how a qualified name is built for a
-        statement -- that goes through the object's own rendering protocol (see
-        :meth:`_qualified_name`), so a name has one rendering path and
+        This is deliberately *not* how a qualified name is created for a
+        statement -- that goes through the object's own formatting protocol (see
+        :meth:`_qualified_name`), so a name has one formatting path and
         namespace slots cannot be lost.
         """
         if "." in identifier:
@@ -102,14 +102,14 @@ class OracleBackendMixin(
         return f'"{identifier.replace(chr(34), chr(34) * 2).upper()}"'
 
     def _qualified_name(self, name: str, schema_name: Optional[str] = None) -> str:
-        """Render a qualified relation name for a hand-built DML statement.
+        """Format a qualified relation name for a hand-assembled DML statement.
 
         Some DML statements are assembled directly rather than through an
-        expression tree (``bulk_insert`` builds one statement per row so that
+        expression tree (``bulk_insert`` formats one statement per row so that
         Oracle can bind each row separately). Those paths must still emit the
-        *same* text the expression path emits, so both build the same
+        *same* text the expression path emits, so both create the same
         :class:`~rhosocial.activerecord.backend.expression.objects.Table` and
-        render it through the same protocol instead of formatting the name here.
+        format it through the same protocol instead of formatting the name here.
         Anything else is how the synchronous and asynchronous backends came to
         disagree: one produced ``"SCOTT"."ORDERS"`` and the other
         ``SCOTT.ORDERS`` for the same options object.
@@ -133,11 +133,11 @@ class OracleBackendMixin(
         ).to_sql()[0]
 
     def _identifier_list(self, identifiers) -> str:
-        """Render a comma-separated list of plain identifiers (columns).
+        """Format a comma-separated list of plain identifiers (columns).
 
         Same rationale as :meth:`_qualified_name`: the column list of a
-        hand-built statement is part of that statement's text, so the
-        synchronous and asynchronous backends must build it the same way, and
+        hand-assembled statement is part of that statement's text, so the
+        synchronous and asynchronous backends must create it the same way, and
         through the dialect rather than by hand.
         """
         return ", ".join(self.dialect.format_identifier(name) for name in identifiers)

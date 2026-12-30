@@ -33,13 +33,13 @@ class OracleTriggerMixin(object):
         return supports_statement_if_exists(self)
 
     def _trigger_name_sql(self, expr) -> str:
-        """Render a trigger name through its own object protocol."""
+        """Format a trigger name through its own object protocol."""
         return expr.trigger.to_sql()[0]
 
     def _trigger_target_sql(self, expr) -> str:
-        """Render the relation a trigger fires on through its own object protocol.
+        """Format the relation a trigger fires on through its own object protocol.
 
-        A trigger's target is a table, so it is rendered as a ``Table`` -- which
+        A trigger's target is a table, so it is formatted as a ``Table`` -- which
         means the owner, when the expression carries one, is quoted by the same
         rules as the trigger's own name.
         """

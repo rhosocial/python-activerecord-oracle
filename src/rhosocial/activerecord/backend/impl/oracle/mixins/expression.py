@@ -7,7 +7,7 @@ unpivot, hint, for_update) back through the expression's own
 the core ``ExpressionMixin``.
 
 ``format_named_relation`` is the one override here that is not a pure
-delegation. The core implementation renders the relation through the
+delegation. The core implementation formats the relation through the
 relation's own ``format_<kind>_object``, appends the engine-specific
 time-travel clause and then the alias; Oracle adds one thing between the
 name and the alias -- the flashback clause.
@@ -15,7 +15,7 @@ name and the alias -- the flashback clause.
 ``format_query_statement`` is the second. Oracle requires a select-list
 ``*`` that shares the list with other items to be qualified (``t.*``);
 this backend binds the qualifier to the ``AllColumnsWildcard`` node and
-lets the ordinary wildcard formatter render it, rather than rewriting the
+lets the ordinary wildcard formatter format it, rather than rewriting the
 finished SQL text.
 """
 
@@ -49,16 +49,16 @@ class OracleExpressionMixin:
         past moment. That clause belongs to the *statement*, so it travels on
         the reference and is inserted between the name and the alias.
 
-        Alias rendering keeps the core's ``AS`` separator. Oracle accepts
+        Alias formatting keeps the core's ``AS`` separator. Oracle accepts
         ``FROM t AS x``, so there is no reason for this backend to be the one
         engine whose ``FROM`` clauses read differently from every other
         backend's for the same input.
 
         Args:
-            ref: The row source to render. An
+            ref: The row source to format. An
                 :class:`~...impl.oracle.expression.sources.OracleNamedRelationRef`
                 may carry a flashback clause; any other named-relation source is
-                rendered entirely by the core implementation.
+                formatted entirely by the core implementation.
 
         Returns:
             Tuple of (SQL string, parameters tuple).
@@ -78,7 +78,7 @@ class OracleExpressionMixin:
         return name_sql, tuple(params) + tuple(flashback_params)
 
     def format_query_statement(self, expr: "BaseExpression") -> Tuple[str, tuple]:
-        """Oracle SELECT builder that qualifies the select-list wildcard.
+        """Oracle SELECT creator that qualifies the select-list wildcard.
 
         Oracle (unlike PostgreSQL/MySQL/SQLite) rejects ``SELECT *, expr AS x``
         with ``ORA-00923: FROM keyword not found where expected``: a ``*`` that
@@ -88,9 +88,9 @@ class OracleExpressionMixin:
         derived expressions are appended to it.
 
         The qualification happens **on the node**, before the statement is
-        rendered: each bare wildcard is replaced by the same node bound to the
+        formatted: each bare wildcard is replaced by the same node bound to the
         FROM source, and the ordinary ``format_all_columns_wildcard`` path
-        renders it. The rendered SQL is never parsed or sliced afterwards, so
+        formats it. The formatted SQL is never parsed or sliced afterwards, so
         a select item whose text contains a comma or an asterisk
         (``CONCAT('x, y')``, a quoted identifier, an inline ``*`` inside a
         function call) cannot be mistaken for a separator or for the wildcard.
@@ -100,7 +100,7 @@ class OracleExpressionMixin:
         ``SELECT *`` over a join.
 
         Args:
-            expr: The ``QueryStatement`` being rendered.
+            expr: The ``QueryStatement`` being formatted.
 
         Returns:
             Tuple of (SQL string, parameters tuple).
@@ -119,7 +119,7 @@ class OracleExpressionMixin:
 
         # Bind the qualifier to the node and leave the caller's statement
         # untouched: the select list is shared with the query object that
-        # built it, and rendering must not rewrite it.
+        # created it, and formatting must not rewrite it.
         bound_select = [
             (
                 AllColumnsWildcard(expr.dialect, relation=wildcard_relation)
@@ -149,11 +149,11 @@ class OracleExpressionMixin:
         return self._row_source_qualifier(expr.from_, expr.dialect)
 
     def _row_source_qualifier(self, from_, dialect) -> NamedRelationRef:
-        """Build the reference that names *from_* in a select list.
+        """Create the reference that names *from_* in a select list.
 
         The qualifier is the spelling the query itself uses for the source --
         the alias when there is one, the relation's own name otherwise -- so it
-        is read off the source node rather than from the rendered FROM text.
+        is read off the source node rather than from the formatted FROM text.
         A source is qualified by identity, never by position: when identity is
         not available the caller is told to write the wildcard out, because
         guessing which of several sources a ``*`` spans is exactly what Oracle
@@ -161,7 +161,7 @@ class OracleExpressionMixin:
 
         Args:
             from_: The statement's FROM clause.
-            dialect: The dialect the qualifier is rendered with.
+            dialect: The dialect the qualifier is formatted with.
 
         Returns:
             A ``NamedRelationRef`` naming the single source.
@@ -187,7 +187,7 @@ class OracleExpressionMixin:
 
         # Any other single source is still nameable through its alias: a
         # derived table, a VALUES list, a table function or an aliased join
-        # renders as ``... <alias>`` and is referred to by that alias alone.
+        # formats as ``... <alias>`` and is referred to by that alias alone.
         # A table source declares both fields; a bare subquery declares only
         # ``alias`` and takes the default quoting. Branch on those shapes
         # instead of probing for a name.

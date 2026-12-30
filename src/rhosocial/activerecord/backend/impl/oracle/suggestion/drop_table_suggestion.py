@@ -28,7 +28,7 @@ __all__ = ["OracleDropTableSuggestionMixin"]
 
 
 class OracleDropTableSuggestionMixin:
-    """Render the supplied table reference as one inline DROP TABLE statement.
+    """Format the supplied table reference as one inline DROP TABLE statement.
 
     With dependent facts the answer becomes the reverse of the create order:
     inbound foreign keys first, then the table, then the sequences that

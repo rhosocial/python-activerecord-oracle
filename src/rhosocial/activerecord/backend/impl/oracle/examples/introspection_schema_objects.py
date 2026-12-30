@@ -82,7 +82,7 @@ def _from_scenarios() -> Optional[Tuple[str, OracleConnectionConfig]]:
 
 
 def _from_environment() -> Tuple[str, OracleConnectionConfig]:
-    """Build a config from the ``ORACLE_*`` environment variables."""
+    """Create a config from the ``ORACLE_*`` environment variables."""
     return (
         "environment",
         OracleConnectionConfig(

@@ -121,7 +121,7 @@ ORACLE_DATA_TYPE_SUGGESTIONS: Dict[Any, Optional[Any]] = {
     # ZONE stores it. Six digits match the naked datetime's resolution above.
     AwareDatetime: TimestampTzType(precision=6),
     datetime.datetime: TimestampType(precision=6),
-    # ``INTERVAL DAY TO SECOND`` is native and renders here; the adapter writes
+    # ``INTERVAL DAY TO SECOND`` is native and formats here; the adapter writes
     # its text form, and this is the declaration a bare duration gets. (MySQL
     # and MariaDB have no interval type and name a text carrier instead.)
     datetime.timedelta: IntervalType(),

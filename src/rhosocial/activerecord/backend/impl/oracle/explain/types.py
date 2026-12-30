@@ -101,7 +101,7 @@ class OraclePlanOperationCatalogue:
 
     #: ``INDEX`` scan options.  A plain ``INDEX`` row whose option is not one of
     #: these is not classified, because the option is what says rows came out
-    #: of it rather than, say, a build step.
+    #: of it rather than, say, a create step.
     INDEX_SCAN_OPTIONS = frozenset(
         {
             "RANGE SCAN",
@@ -191,7 +191,7 @@ class OracleExplainRow(BaseModel):
 
     # --- PLAN_TABLE facts retained for callers that already read them ---
     # These were modelled before the projection was narrowed; keeping them
-    # lets a caller that builds a row from a wider read (or from the CLI) keep
+    # lets a caller that creates a row from a wider read (or from the CLI) keep
     # working, and ``from_raw_rows`` fills the ones the query returns.
     object_owner: Optional[str] = None
     optimizer: Optional[str] = None
@@ -250,7 +250,7 @@ class OracleExplainRow(BaseModel):
 
     @classmethod
     def from_plan_table_row(cls, row: Dict[str, Any]) -> "OracleExplainRow":
-        """Build one row model from a PLAN_TABLE-shaped mapping."""
+        """Create one row model from a PLAN_TABLE-shaped mapping."""
         values = {
             field: cls.plan_table_value(row, column)
             for field, column in cls.PLAN_TABLE_COLUMNS.items()

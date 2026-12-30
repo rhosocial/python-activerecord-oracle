@@ -257,7 +257,7 @@ class OracleDMLOperationMixin(object):
         is provided.
 
         Values may be plain SQL fragment strings or ``BaseExpression``
-        objects (rendered with parameter binding).
+        objects (formatted with parameter binding).
         """
         if self.version < (9, 0, 0):
             raise UnsupportedFeatureError(

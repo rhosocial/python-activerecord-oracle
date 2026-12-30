@@ -1,7 +1,7 @@
 # src/rhosocial/activerecord/backend/impl/oracle/suggestion/dml_returning_suggestion.py
 """Oracle's answer to the core DML-return suggestion protocol.
 
-The answer is one policy value, not rendered SQL: the caller picks the read
+The answer is one policy value, not formatted SQL: the caller picks the read
 mechanism, the backend keeps the ``RETURNING ... INTO`` output bind. Oracle has
 no ``last_insert_id``, so a table without a usable returning path falls back to
 a follow-up read keyed by a natural, caller-supplied or predicate key.

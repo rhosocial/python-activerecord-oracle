@@ -29,7 +29,7 @@ from rhosocial.activerecord.backend.expression.statements import QueryStatement
 def _parameter_query(dialect) -> QueryStatement:
     """The ``V$PARAMETER`` read this introspector performs, as a node.
 
-    A data-dictionary query is built from the same expression nodes any
+    A data-dictionary query is created from the same expression nodes any
     other query is, and this is the one the configuration reader wants:
     three columns out of ``V$PARAMETER``, narrowed to the parameter names
     the caller asked about. The names are *bind parameters*, not text
@@ -41,7 +41,7 @@ def _parameter_query(dialect) -> QueryStatement:
     its SQL text, which is the shape the org rules put under §16.2.
 
     Returns:
-        A :class:`QueryStatement`, whose ``to_sql()`` the caller renders
+        A :class:`QueryStatement`, whose ``to_sql()`` the caller formats
         through the dialect the way every other statement here is.
     """
     return QueryStatement(
@@ -69,7 +69,7 @@ def _parameter_query(dialect) -> QueryStatement:
 
 
 def _dialect_of(introspector):
-    """The dialect an introspector renders through.
+    """The dialect an introspector formats through.
 
     The introspectors reach the connection through ``self._backend``, and
     the backend is the thing that owns a dialect, so the node's ``to_sql()``
@@ -81,9 +81,9 @@ def _dialect_of(introspector):
 
 
 def _oracle_statement(introspector, sql, params):
-    """Render a *dialect*-rendered statement for the driver, and bind to it.
+    """Format a *dialect*-formatted statement for the driver, and bind to it.
 
-    A dialect renders ``?`` for every bind -- that is the placeholder the
+    A dialect formats ``?`` for every bind -- that is the placeholder the
     org rules make the single source of truth for the marker -- and Oracle
     numbers its binds, so the marker has to become ``:1``, ``:2`` and so on
     before the statement reaches the driver. The conversion lives on the
@@ -95,7 +95,7 @@ def _oracle_statement(introspector, sql, params):
     statement fails -- and the introspector's own error handling turns that
     into an empty result, which reads as "the server has no configuration"
     rather than "the marker was never converted". That is the failure this
-    closes: a correct node rendered correctly and then handed over
+    closes: a correct node formatted correctly and then handed over
     unconverted.
     """
     return introspector._backend._convert_placeholders_to_oracle(sql, params)

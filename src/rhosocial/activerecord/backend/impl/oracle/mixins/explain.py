@@ -57,7 +57,7 @@ class OracleExplainMixin:
 
     Oracle's ``EXPLAIN PLAN FOR <statement>`` writes plan rows to
     ``PLAN_TABLE`` and returns no client result set. The dialect therefore
-    renders the real statement; a backend or CLI that wants rows reads them
+    formats the real statement; a backend or CLI that wants rows reads them
     from ``PLAN_TABLE`` afterwards.
 
     ``EXPLAIN`` requests that name an option clause Oracle's grammar does not

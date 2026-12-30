@@ -8,7 +8,7 @@ backend can execute. Oracle carries value families the framework has no core
 class for -- ``ROWID`` / ``UROWID`` -- and richer spellings for the ones it
 does (``SDO_GEOMETRY``, ``VECTOR``, the interval types).
 
-These are expressions: they render SQL through the dialect, so they live in the
+These are expressions: they format SQL through the dialect, so they live in the
 backend's ``expression`` package. :mod:`..column_types` re-exports them for the
 model-facing import path.
 
@@ -134,7 +134,7 @@ class OracleRowIdColumn(ColumnBase):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this column."""
+        """The dialect formatting method that formats this column."""
         return "format_column"
 
 

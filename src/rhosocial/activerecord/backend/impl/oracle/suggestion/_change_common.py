@@ -6,7 +6,7 @@ Core freezes a change point's declaration projections with ``_freeze``
 ``("params", ((name, value), ...))`` and everything else is either a primitive
 or a ``("repr", text)`` fallback. These readers decode that shape so a
 suggestion can decide, from the request alone, whether a real node can be
-built. The projections deliberately carry no expression class, so a frozen-only
+created. The projections deliberately carry no expression class, so a frozen-only
 point cannot reconstruct a concrete branch/type (e.g. an ADD CONSTRAINT) and
 must be declined rather than guessed. The enriched points instead carry the
 model's live declaration alongside the projection; when a suggestion needs the
@@ -76,7 +76,7 @@ def _reports(
     honoured: Optional[Iterable[Any]],
     reasons: Optional[Mapping[Any, str]],
 ) -> Any:
-    """Build property reports, treating an omitted honoured set as "all".
+    """Create property reports, treating an omitted honoured set as "all".
 
     A requested property the answer did not honour without an explicit reason
     would leave a report with an empty explanation; the shared contract asks
@@ -100,7 +100,7 @@ def answer(
     honoured: Optional[Iterable[Any]] = None,
     reasons: Optional[Mapping[Any, str]] = None,
 ) -> Any:
-    """Build a satisfied answer carrying ``operations`` (possibly none)."""
+    """Create a satisfied answer carrying ``operations`` (possibly none)."""
     chain = tuple(operations or ())
     return answer_cls(
         SuggestionAnswerStatus.SATISFIED,
@@ -119,7 +119,7 @@ def refuse(
     honoured: Optional[Iterable[Any]] = None,
     reasons: Optional[Mapping[Any, str]] = None,
 ) -> Any:
-    """Build an explicit refusal with its alternatives and explanation.
+    """Create an explicit refusal with its alternatives and explanation.
 
     A refusal honours nothing by default: every requested fact gets an
     unhonoured report, with the generic reason when the caller names none.

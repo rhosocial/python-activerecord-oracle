@@ -3,7 +3,7 @@
 
 Oracle has no inline comment clause on ``ALTER TABLE``; a comment is its own
 ``COMMENT ON TABLE|COLUMN`` statement.  A request that carries neither new text
-nor an explicit clear has nothing to render and is refused with the
+nor an explicit clear has nothing to format and is refused with the
 declaration route named.
 """
 

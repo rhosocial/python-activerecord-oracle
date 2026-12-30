@@ -75,11 +75,11 @@ class OraclePivot(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect method that renders this clause.
+        """The dialect method that formats this clause.
 
         A node collects its parameters and a dialect formatter produces the
         SQL; this clause used to assemble its own text inside ``to_sql()``,
-        which is the shape the org rules put under §16.2. The rendering
+        which is the shape the org rules put under §16.2. The formatting
         moved to :meth:`OraclePivotMixin.format_oracle_pivot`, and the node
         names it the way every other expression here does.
         """
@@ -121,7 +121,7 @@ class OraclePivotXMLExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect method that renders the PIVOT XML clause."""
+        """The dialect method that formats the PIVOT XML clause."""
         return "format_pivot_xml_expression"
 
 
@@ -170,7 +170,7 @@ class OracleUnpivot(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect method that renders an UNPIVOT clause."""
+        """The dialect method that formats an UNPIVOT clause."""
         return "format_oracle_unpivot"
 
 
@@ -203,5 +203,5 @@ class OracleUnpivotColumnsExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect method that renders UNPIVOT with column aliases."""
+        """The dialect method that formats UNPIVOT with column aliases."""
         return "format_unpivot_columns_expression"

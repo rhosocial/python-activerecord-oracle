@@ -100,7 +100,7 @@ def _format_label(pattern: str, start: Any, end: Any) -> str:
 class OracleRangePolicy:
     """Generate RANGE partitions with half-open ``[start, end)`` bounds.
 
-    Oracle renders the upper bound as ``VALUES LESS THAN (end)``. Either
+    Oracle formats the upper bound as ``VALUES LESS THAN (end)``. Either
     *bounds* supplies every boundary explicitly, or *start* plus *interval*
     generates them. A generated policy needs a horizon: *count*, or a
     ``through`` argument on the maintenance call.
@@ -204,7 +204,7 @@ class OracleListPolicy:
     """Generate LIST partitions from explicit value groups.
 
     Attributes:
-        columns: Partition key columns; Oracle renders a multi-column group as
+        columns: Partition key columns; Oracle formats a multi-column group as
             a row tuple.
         groups: One tuple of values per generated partition.
         labels: Optional name suffix per group, same length as *groups*.
@@ -350,7 +350,7 @@ class OracleSubpartitionPolicy:
     Attributes:
         method: ``RANGE``, ``LIST`` or ``HASH``.
         columns: Subpartition key columns.
-        count: Default number of HASH subpartitions, rendered as
+        count: Default number of HASH subpartitions, formatted as
             ``SUBPARTITIONS n``. Only valid for ``HASH``.
         templates: Optional ``SUBPARTITION TEMPLATE (...)`` definitions.
     """
@@ -383,7 +383,7 @@ def _normalise_list_groups(values: Tuple[Any, ...]) -> Tuple[Tuple[Any, ...], ..
 
     A single-column caller may write ``("EAST", "WEST")``; a multi-column
     caller writes ``((1, "A"), (2, "B"))``. Both become groups, so the executor
-    and the renderer never have to guess which column count was meant.
+    and the formatter never have to guess which column count was meant.
     """
     nested = [isinstance(value, (list, tuple)) for value in values]
     if any(nested) and not all(nested):
@@ -473,7 +473,7 @@ class OraclePartitionSpec:
     A spec is derived data: the executor turns it into
     ``ALTER TABLE ... ADD PARTITION`` (or a CREATE TABLE definition) and
     compares it with ``ALL_TAB_PARTITIONS``. ``less_than`` and ``in_values``
-    carry Python values or the string ``"MAXVALUE"``; rendering is the
+    carry Python values or the string ``"MAXVALUE"``; formatting is the
     expression layer's job. ``range_end`` is the exclusive upper bound of a
     RANGE partition, which is what ``drop_before`` compares against a cutoff.
     """

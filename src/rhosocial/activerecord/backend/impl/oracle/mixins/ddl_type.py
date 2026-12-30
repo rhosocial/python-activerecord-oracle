@@ -231,22 +231,22 @@ class OracleTypeDDLMixin(UserDefinedTypeMixin):
         return self._has_type_support()
 
     def _format_type_name(self, type: Type) -> str:
-        """Render a user-defined type name through its own object protocol.
+        """Format a user-defined type name through its own object protocol.
 
         A ``CREATE``/``ALTER``/``DROP TYPE`` statement names the same object
         every time, so the expression holds a
         :class:`~rhosocial.activerecord.backend.expression.objects.Type` and
-        the dialect renders it rather than this formatter concatenating a name
+        the dialect formats it rather than this formatter concatenating a name
         and an owner.
         """
         return type.to_sql()[0]
 
     def _format_type_value(self, value: Any) -> str:
-        """Render one data-type spelling.
+        """Format one data-type spelling.
 
-        A node renders itself; a string is wrapped in an
+        A node formats itself; a string is wrapped in an
         :class:`OracleTypeSpelling`, which refuses a statement-breaking marker
-        when the value is built.  Nothing here reads the text to decide
+        when the value is created.  Nothing here reads the text to decide
         anything about it.
         """
         if isinstance(value, BaseExpression):
@@ -257,11 +257,11 @@ class OracleTypeDDLMixin(UserDefinedTypeMixin):
         return OracleTypeSpelling(value).spelling
 
     def _format_type_reference(self, value: Any) -> str:
-        """Render the named type a supertype clause refers to.
+        """Format the named type a supertype clause refers to.
 
         A reference is a value: its owner and name were read and validated when
-        it was built, so there is no spelling left to interpret here -- it is
-        rendered through the dialect's own qualified-name formatter, or exactly
+        it was created, so there is no spelling left to interpret here -- it is
+        formatted through the dialect's own qualified-name formatter, or exactly
         as it was written when the caller already decided the quoting.
         """
         if isinstance(value, BaseExpression):
@@ -290,10 +290,10 @@ class OracleTypeDDLMixin(UserDefinedTypeMixin):
         return " ".join(parts)
 
     def _format_method_parameter(self, parameter: Any) -> str:
-        """Render one method parameter.
+        """Format one method parameter.
 
-        The parameter was validated when the method was built, so there is
-        nothing to inspect here -- only a node to render and a spelling to
+        The parameter was validated when the method was created, so there is
+        nothing to inspect here -- only a node to format and a spelling to
         write.
         """
         if isinstance(parameter, BaseExpression):
@@ -342,12 +342,12 @@ class OracleTypeDDLMixin(UserDefinedTypeMixin):
         return declaration
 
     def _format_drop_method(self, method: OracleTypeMethod) -> str:
-        """Render the specification being dropped.
+        """Format the specification being dropped.
 
         A structured method spells its own kind, name and parameters; a
         declaration is reduced to a specification by
         :attr:`OracleTypeMethod.drop_specification`, where the free text is
-        understood -- nothing here trims a word out of rendered SQL.
+        understood -- nothing here trims a word out of formatted SQL.
         """
         if method.name is None:
             return method.drop_specification
@@ -638,7 +638,7 @@ class OracleTypeDDLMixin(UserDefinedTypeMixin):
 
         A group carries one trailing handling clause for all of its members, so
         each member is asked for the statement alone.  The statement is composed
-        from the method, not recovered by trimming a suffix off rendered text.
+        from the method, not recovered by trimming a suffix off formatted text.
         """
         if isinstance(action, OracleAlterTypeAddMethodAction):
             return f"ADD {self._format_method(action.resolved_method)}"

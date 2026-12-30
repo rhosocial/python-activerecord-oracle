@@ -59,7 +59,7 @@ class OracleCreateTableSuggestionMixin:
             (PartitionProperty.TABLE,) if isinstance(table, Table) else ()
         ) + supplied_properties(request)
         if partition is not None and partition.state is not SuggestionValueState.VALUED:
-            # A refused/absent build answer is not an honoured partition declaration.
+            # A refused/absent create answer is not an honoured partition declaration.
             honoured = tuple(name for name in honoured if str(name) != "partition")
         reports = partition_property_reports(
             request.requested,
@@ -140,7 +140,7 @@ class OracleCreateTableSuggestionMixin:
     # -- partition -------------------------------------------------------
 
     def _partition_answer(self, partition):
-        """The build answer for a carried partition declaration, when one exists.
+        """The create answer for a carried partition declaration, when one exists.
 
         Oracle spells the clause inline in ``CREATE TABLE``; the answer is
         attached for the caller, never turned into a step.

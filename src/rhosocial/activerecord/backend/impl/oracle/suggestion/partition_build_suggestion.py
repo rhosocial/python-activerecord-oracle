@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/backend/impl/oracle/suggestion/partition_build_suggestion.py
-"""Oracle's partition build suggestion."""
+"""Oracle's partition create suggestion."""
 
 from __future__ import annotations
 

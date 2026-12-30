@@ -54,7 +54,7 @@ class OracleSetUnusedColumnsAction(AlterTableAction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_set_unused_action"
 
 
@@ -76,7 +76,7 @@ class OracleDropUnusedColumnsAction(AlterTableAction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_drop_unused_columns_action"
 
 
@@ -108,7 +108,7 @@ class OracleMoveTableAction(AlterTableAction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_move_table_statement"
 
 
@@ -133,7 +133,7 @@ class OracleShrinkSpaceAction(AlterTableAction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_shrink_space_statement"
 
 
@@ -173,7 +173,7 @@ class OracleReadOnlyAction(AlterTableAction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_read_only_statement"
 
 
@@ -214,7 +214,7 @@ class OracleRowMovementAction(AlterTableAction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_row_movement_statement"
 
 
@@ -245,7 +245,7 @@ class OracleModifyColumnVisibilityAction(AlterTableAction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_modify_column_visibility_action"
 
 
@@ -284,7 +284,7 @@ class OracleModifyDefaultAttributesAction(AlterTableAction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_modify_default_attributes_action"
 
 
@@ -302,8 +302,8 @@ class OracleModifyColumnDefaultOnNullAction(AlterTableAction):
     Args:
         dialect: the Oracle dialect instance.
         column_name: name of the column to change.
-        default: default value (rendered as a SQL literal by the formatter).
-            ``None`` renders as SQL ``NULL``.
+        default: default value (formatted as a SQL literal by the formatter).
+            ``None`` formats as SQL ``NULL``.
         on_null: when True emit ``DEFAULT ON NULL``; when False emit
             ``DEFAULT``.
     """
@@ -327,5 +327,5 @@ class OracleModifyColumnDefaultOnNullAction(AlterTableAction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_modify_column_default_on_null_action"

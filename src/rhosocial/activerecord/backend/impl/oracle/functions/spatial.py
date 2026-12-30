@@ -1,7 +1,7 @@
 # src/rhosocial/activerecord/backend/impl/oracle/functions/spatial.py
 """Oracle Spatial function factories.
 
-Every argument is an expression.  A geometry held as data is built by
+Every argument is an expression.  A geometry held as data is created by
 ``sdo_geom_from_wkt`` below, which is the named constructor for this module:
 a bare string used to be handed to the spatial functions, and whether that
 string was the name of a column or the WKT of a value had to be guessed from
@@ -52,7 +52,7 @@ def sdo_within_distance(
 ) -> "bases.BaseExpression":
     """Oracle SDO_WITHIN_DISTANCE: True if two geometries are within distance.
 
-    Returns a typed predicate built as ``FunctionCall == Parameter('TRUE')``;
+    Returns a typed predicate created as ``FunctionCall == Parameter('TRUE')``;
     the comparison is expressed by nodes, not by embedded SQL text.
 
     Args:

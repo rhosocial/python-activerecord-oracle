@@ -5,7 +5,7 @@ This is the constraint domain, the one core names ``mixins/constraint``: the
 probes that say whether a constraint *feature* exists on this engine. The
 constraint-state actions (``ENABLE``/``DISABLE``/``MODIFY CONSTRAINT ...``) are
 a separate domain in :mod:`.constraint_state`, and the out-of-line constraint
-renderer that consults these probes is ``format_table_constraint`` in
+formatter that consults these probes is ``format_table_constraint`` in
 :mod:`.ddl_column`. Keeping the probes here stops the constraint capability
 from taking a neighbouring domain's group name.
 """

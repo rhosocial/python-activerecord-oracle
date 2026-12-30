@@ -126,7 +126,7 @@ from ..type_values import (
 #:
 #: ``datetime.timedelta``
 #:     :class:`~...expression.column_types.IntervalColumn`. Oracle has had
-#:     ``INTERVAL DAY TO SECOND`` natively since 8i and this backend renders
+#:     ``INTERVAL DAY TO SECOND`` natively since 8i and this backend formats
 #:     it at the DDL layer
 #:     (:meth:`~...types.OracleTypeSupportMixin.format_data_type_interval`);
 #:     the class names the value and promises no arithmetic, so the column
