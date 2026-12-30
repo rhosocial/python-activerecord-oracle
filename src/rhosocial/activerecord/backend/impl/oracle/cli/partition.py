@@ -357,7 +357,7 @@ def _parse_interval(text: str) -> Any:
     return count, unit
 
 
-def _render_clause(verb: str, expression: Any, fmt: str, out: TextIO) -> int:
+def _format_clause(verb: str, expression: Any, fmt: str, out: TextIO) -> int:
     """Print one Oracle clause preview and return the shared success code."""
     sql, params = expression.to_sql()
     if fmt == "json":
@@ -386,7 +386,7 @@ def _run_interval(args: argparse.Namespace, out: TextIO) -> int:
             interval=numtoyminterval(dialect, count, unit),
             partitions=partitions,
         )
-        return _render_clause("interval", clause, args.format, out)
+        return _format_clause("interval", clause, args.format, out)
     finally:
         backend.disconnect()
 
@@ -396,7 +396,7 @@ def _run_reference(args: argparse.Namespace, out: TextIO) -> int:
     backend = _ADAPTER.open_backend(args)
     try:
         clause = OracleReferencePartitionClause(backend.dialect, args.constraint)
-        return _render_clause("reference", clause, args.format, out)
+        return _format_clause("reference", clause, args.format, out)
     finally:
         backend.disconnect()
 

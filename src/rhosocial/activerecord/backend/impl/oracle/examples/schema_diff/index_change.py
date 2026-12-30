@@ -71,8 +71,8 @@ if __name__ == "__main__":
         CreateIndexStatement, DropIndexStatement,
     )
 
-    builder = SyncSchemaSnapshotBuilder(backend.introspector, dialect)
-    snapshot_before = builder.build()
+    creator = SyncSchemaSnapshotBuilder(backend.introspector, dialect)
+    snapshot_before = creator.build()
 
     # Drop the non-unique IDX_EMAIL and add a unique IDX_EMAIL_UNIQUE
     # via standalone DROP INDEX / CREATE INDEX statements.
@@ -84,7 +84,7 @@ if __name__ == "__main__":
         columns=["EMAIL"], unique=True,
     ).to_sql())
 
-    snapshot_after = builder.build()
+    snapshot_after = creator.build()
 
     differ = OracleSchemaDiffer()
     diff = differ.compare(snapshot_before, snapshot_after)

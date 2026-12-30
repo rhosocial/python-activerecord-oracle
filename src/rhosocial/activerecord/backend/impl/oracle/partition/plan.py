@@ -85,7 +85,7 @@ def _label_from_values(values: Sequence[Any]) -> str:
     return label or "value"
 
 
-def _render_label(pattern: str, start: Any, end: Any) -> str:
+def _format_label(pattern: str, start: Any, end: Any) -> str:
     return pattern.format(
         start=start,
         end=end,
@@ -193,7 +193,7 @@ class OracleRangePolicy:
     def label_for(self, start: Any, end: Any) -> str:
         """Return the partition-name suffix for one generated boundary."""
         if self.label_pattern:
-            return _render_label(self.label_pattern, start, end)
+            return _format_label(self.label_pattern, start, end)
         if self.bounds is not None:
             return start.strftime("%Y_%m_%d")
         return default_label(start, self.interval)

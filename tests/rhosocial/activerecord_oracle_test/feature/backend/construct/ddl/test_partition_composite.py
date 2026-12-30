@@ -304,7 +304,7 @@ class TestSubpartitionDefinitionExpressionValidation:
             ],
         )
         with pytest.raises(ValueError, match="mutually exclusive"):
-            d.build_partition_definition(definition, strategy="RANGE")
+            d.format_partition_definition_expression(definition, strategy="RANGE")
 
     def test_count_must_be_positive(self):
         d = _dialect()

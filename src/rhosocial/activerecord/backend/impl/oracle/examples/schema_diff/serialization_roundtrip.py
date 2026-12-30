@@ -68,8 +68,8 @@ if __name__ == "__main__":
         OracleSchemaDiffer,
     )
 
-    builder = SyncSchemaSnapshotBuilder(backend.introspector, dialect)
-    snapshot = builder.build()
+    creator = SyncSchemaSnapshotBuilder(backend.introspector, dialect)
+    snapshot = creator.build()
 
     # Serialize -> JSON string -> deserialize
     payload = snapshot.to_dict()

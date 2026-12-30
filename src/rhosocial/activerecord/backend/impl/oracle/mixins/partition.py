@@ -212,7 +212,7 @@ class OraclePartitionMixin:
             sql = f"{sql} {sub_sql.strip()}"
         if expr.partitions:
             part_sqls = [
-                self.build_partition_definition(p, strategy="RANGE")[0] for p in expr.partitions
+                self.format_partition_definition_expression(p, strategy="RANGE")[0] for p in expr.partitions
             ]
             sql = f"{sql} ({', '.join(part_sqls)})"
         return f" {sql}", ()
@@ -232,7 +232,7 @@ class OraclePartitionMixin:
             sql = f"{sql} {sub_sql.strip()}"
         if expr.partitions:
             part_sqls = [
-                self.build_partition_definition(p, strategy="LIST")[0] for p in expr.partitions
+                self.format_partition_definition_expression(p, strategy="LIST")[0] for p in expr.partitions
             ]
             sql = f"{sql} ({', '.join(part_sqls)})"
         return f" {sql}", ()
@@ -254,7 +254,7 @@ class OraclePartitionMixin:
             sql = f"{sql} PARTITIONS {expr.partitions_count}"
         elif expr.partitions:
             part_sqls = [
-                self.build_partition_definition(p, strategy="HASH")[0] for p in expr.partitions
+                self.format_partition_definition_expression(p, strategy="HASH")[0] for p in expr.partitions
             ]
             sql = f"{sql} ({', '.join(part_sqls)})"
         return f" {sql}", ()
@@ -285,7 +285,7 @@ class OraclePartitionMixin:
             )
         sql = f"PARTITION BY RANGE ({key_sql}) INTERVAL ({interval_sql})"
         part_sqls = [
-            self.build_partition_definition(p, strategy="RANGE")[0] for p in expr.partitions
+            self.format_partition_definition_expression(p, strategy="RANGE")[0] for p in expr.partitions
         ]
         if part_sqls:
             sql = f"{sql} ({', '.join(part_sqls)})"
@@ -325,7 +325,7 @@ class OraclePartitionMixin:
         # RANGE / LIST subpartition template: the BY clause names the
         # table-level strategy; a template may fix the subpartition names and
         # boundaries for every partition. Per-partition definitions still
-        # override the template in build_partition_definition.
+        # override the template in format_partition_definition_expression.
         key_sql, _ = self.format_partition_keys(expr.keys) if expr.keys else ("", ())
         sql = f"SUBPARTITION BY {strategy} ({key_sql})"
         if expr.templates:
@@ -338,7 +338,7 @@ class OraclePartitionMixin:
     # ------------------------------------------------------------------
     # Partition / subpartition definition formatters
     # ------------------------------------------------------------------
-    def build_partition_definition(
+    def format_partition_definition_expression(
         self,
         definition: PartitionDefinitionExpression,
         *,
@@ -590,17 +590,8 @@ class OraclePartitionMixin:
         )
 
     # -- protocol-named entries -------------------------------------------------
-    # Core's PartitionDefinitionExpression / SubpartitionDefinitionExpression /
-    # PartitionOptionsExpression dispatch by ``format_method`` to the names
-    # below. This backend renders them through its own ``build_*`` /
-    # ``format_*`` methods (whose signatures carry extra strategy context), so
-    # the node's own ``to_sql()`` reaches the implementation via these entries.
-
-    def format_partition_definition_expression(
-        self, expr: "PartitionDefinitionExpression"
-    ) -> Tuple[str, tuple]:
-        """Node entry for a single ``PARTITION ... VALUES ...`` definition."""
-        return self.build_partition_definition(expr)
+    # Core's SubpartitionDefinitionExpression / PartitionOptionsExpression
+    # dispatch by ``format_method`` to the names below.
 
     def format_subpartition_definition_expression(
         self, expr: "SubpartitionDefinitionExpression"

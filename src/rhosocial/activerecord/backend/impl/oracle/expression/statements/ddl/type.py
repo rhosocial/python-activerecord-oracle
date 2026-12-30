@@ -9,7 +9,7 @@ from enum import Enum
 from typing import Any, List, Optional, Sequence, Tuple, TYPE_CHECKING, cast
 
 from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression
-from rhosocial.activerecord.backend.expression.objects import QualifiedIdentifier, Type
+from rhosocial.activerecord.backend.expression.objects import Type
 from rhosocial.activerecord.backend.expression.statements.ddl_type import (
     DropTypeStatement,
     TypeAlterAction,
@@ -141,18 +141,13 @@ class OracleTypeReference:
 
     @property
     def name(self) -> str:
-        """The type's own name as written."""
+        """The name part as written."""
         return self._name
 
-    def render(self, dialect: "OracleDialect") -> str:
-        """Render the reference through the dialect's own quoting."""
-        if self._owner is None or self._has_quoted_part:
-            return self._spelling
-        identifier = QualifiedIdentifier(dialect, schema=self._owner, name=self._name)
-        sql, params = identifier.to_sql()
-        if params:
-            raise ValueError("Oracle type references render without bind parameters")
-        return cast(str, sql)
+    @property
+    def has_quoted_part(self) -> bool:
+        """Whether the caller already decided the quoting of a part."""
+        return self._has_quoted_part
 
 
 class OracleTypeSpelling:

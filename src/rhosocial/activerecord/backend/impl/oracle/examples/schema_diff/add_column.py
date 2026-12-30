@@ -70,8 +70,8 @@ if __name__ == "__main__":
         AlterTableStatement, AddColumn,
     )
 
-    builder = SyncSchemaSnapshotBuilder(backend.introspector, dialect)
-    snapshot_before = builder.build()
+    creator = SyncSchemaSnapshotBuilder(backend.introspector, dialect)
+    snapshot_before = creator.build()
 
     # Add `AGE` column. Oracle appends at the end (no AFTER support).
     add_col = AddColumn(dialect, ColumnDefinition(dialect, "AGE", IntegerType(dialect)))
@@ -79,7 +79,7 @@ if __name__ == "__main__":
     sql, params = alter_expr.to_sql()
     backend.execute(sql, params)
 
-    snapshot_after = builder.build()
+    snapshot_after = creator.build()
 
     differ = OracleSchemaDiffer()
     diff = differ.compare(snapshot_before, snapshot_after)

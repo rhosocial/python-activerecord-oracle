@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/backend/impl/oracle/mixins/vector.py
-from typing import Any, Dict, Tuple, List, Union, TYPE_CHECKING
+from typing import Any, Tuple, List, TYPE_CHECKING
 
 from ..protocols.driver_values import ToString
 
@@ -57,13 +57,6 @@ class OracleVectorMixin(object):
     def supports_vector_distance_metric_hamming(self) -> bool:
         return 'HAMMING' in self.SUPPORTED_DISTANCE_METRICS
 
-    def _supports_distance_metric(self, metric: Any) -> bool:
-        """Ask the per-metric switch; an unknown name has no switch and is unsupported."""
-        if not isinstance(metric, str):
-            return False
-        probe = self._DISTANCE_METRIC_SWITCHES.get(metric.upper())
-        return bool(probe) and bool(probe(self))
-
     def _format_vector_literal_value(self, vec: Any) -> str:
         """Format a raw vector value as Oracle VECTOR string literal."""
         if vec is None:
@@ -85,48 +78,6 @@ class OracleVectorMixin(object):
     def format_vector_literal_expression(self, expr: "OracleVectorLiteralExpression") -> Tuple[str, tuple]:
         """Format a OracleVectorLiteralExpression as Oracle VECTOR string literal."""
         return self._format_vector_literal_value(expr.vec), ()
-
-    def build_vector_distance(
-        self, expr: Union[Dict[str, Any], Any]
-    ) -> Tuple[str, tuple]:
-        """Format a vector distance expression.
-
-        Args:
-            expr: An object (or dict) describing the distance expression,
-                declaring ``vector1``, ``vector2`` and ``metric`` attributes
-                (or keys). ``metric`` defaults to ``'COSINE'``. An object
-                that does not declare the fields fails with AttributeError
-                rather than rendering a silent default.
-
-        Returns:
-            Tuple of (sql, params) where params supplies the operand
-            placeholders and the metric literal.
-        """
-        metric = 'COSINE'
-        if isinstance(expr, dict):
-            vector1 = expr.get('vector1')
-            vector2 = expr.get('vector2')
-            metric = str(expr.get('metric', metric)).upper()
-        else:
-            vector1 = expr.vector1
-            vector2 = expr.vector2
-            metric = str(expr.metric).upper() or metric
-
-        if not self._supports_distance_metric(metric):
-            from rhosocial.activerecord.backend.dialect.exceptions import (
-                UnsupportedFeatureError,
-            )
-            raise UnsupportedFeatureError(
-                self.name,
-                f"VECTOR distance metric '{metric}' "
-                f"(supported: {', '.join(self.SUPPORTED_DISTANCE_METRICS)})"
-            )
-
-        params: List[Any] = []
-        sql_left = self._format_vector_operand_raw(vector1, params)
-        sql_right = self._format_vector_operand_raw(vector2, params)
-        sql = f"VECTOR_DISTANCE({sql_left}, {sql_right}, '{metric}')"
-        return sql, tuple(params)
 
     def _format_vector_operand_raw(self, operand: Any, params: List[Any]) -> str:
         """Format a single raw vector operand for embedding in SQL."""

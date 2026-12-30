@@ -73,7 +73,7 @@ class TestCreateMaterializedViewExpression:
             query=build_query(dialect),
             column_aliases=["id", "name"],
             tablespace="ts_data",
-            build_mode=MaterializedViewBuildMode.IMMEDIATE,
+            creation_mode=MaterializedViewBuildMode.IMMEDIATE,
             refresh_method=MaterializedViewRefreshMethod.FAST,
             refresh_trigger=MaterializedViewRefreshTrigger.ON_COMMIT,
             enable_query_rewrite=True,
@@ -108,7 +108,7 @@ class TestCreateMaterializedViewExpression:
             view=MaterializedView(dialect, "mv"),
             query=build_query(dialect),
             refresh_method=MaterializedViewRefreshMethod.FORCE,
-            build_mode=MaterializedViewBuildMode.DEFERRED,
+            creation_mode=MaterializedViewBuildMode.DEFERRED,
         )
         sql, params = expr.to_sql()
         assert sql == (

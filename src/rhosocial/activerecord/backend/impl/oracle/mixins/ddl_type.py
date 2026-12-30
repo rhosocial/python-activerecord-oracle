@@ -8,7 +8,7 @@ from typing import Any, Iterable, List, Optional, Tuple, cast
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.dialect.mixins.user_defined_type import UserDefinedTypeMixin
 from rhosocial.activerecord.backend.expression.bases import BaseExpression
-from rhosocial.activerecord.backend.expression.objects import Type
+from rhosocial.activerecord.backend.expression.objects import QualifiedIdentifier, Type
 from rhosocial.activerecord.backend.expression.statements import (
     AlterTypeStatement,
     CreateTypeStatement,
@@ -267,7 +267,13 @@ class OracleTypeDDLMixin(UserDefinedTypeMixin):
         if isinstance(value, BaseExpression):
             return self._format_type_value(value)
         reference = value if isinstance(value, OracleTypeReference) else OracleTypeReference(value)
-        return reference.render(self)
+        if reference.owner is None or reference.has_quoted_part:
+            return reference.spelling
+        identifier = QualifiedIdentifier(self, schema=reference.owner, name=reference.name)
+        sql, params = identifier.to_sql()
+        if params:
+            raise ValueError("Oracle type references format without bind parameters")
+        return cast(str, sql)
 
     def _format_external_name(self, value: str) -> str:
         escaped = value.replace("'", "''")
@@ -310,10 +316,10 @@ class OracleTypeDDLMixin(UserDefinedTypeMixin):
                 parameter_values = [parameters]
             else:
                 parameter_values = list(parameters)
-            rendered_parameters = [
+            formatted_parameters = [
                 self._format_method_parameter(parameter) for parameter in parameter_values
             ]
-            parameter_sql = f"({', '.join(rendered_parameters)})"
+            parameter_sql = f"({', '.join(formatted_parameters)})"
             if kind in {
                 "MEMBER FUNCTION",
                 "STATIC FUNCTION",
@@ -353,10 +359,10 @@ class OracleTypeDDLMixin(UserDefinedTypeMixin):
             parameter_values = list(parameters)
         else:
             parameter_values = []
-        rendered_parameters = [
+        formatted_parameters = [
             self._format_method_parameter(parameter) for parameter in parameter_values
         ]
-        parameter_sql = f"({', '.join(rendered_parameters)})"
+        parameter_sql = f"({', '.join(formatted_parameters)})"
         return f"{kind} {method.name}{parameter_sql}"
 
     def _format_attributes(self, attributes: Iterable[OracleTypeAttribute]) -> str:

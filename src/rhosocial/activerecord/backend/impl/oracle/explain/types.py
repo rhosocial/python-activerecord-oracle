@@ -166,7 +166,7 @@ class OracleExplainRow(BaseModel):
     not request (``OTHER_XML``, ``OBJECT_OWNER``, ...) stay in ``raw_rows``
     on the result rather than in this model.
 
-    ``children`` is filled by :meth:`OracleExplainResult.build_tree`; it is
+    ``children`` is filled by :meth:`OracleExplainResult.create_tree`; it is
     never read from ``PLAN_TABLE`` (the parent/child relation is ``ID`` /
     ``PARENT_ID``).
     """
@@ -464,12 +464,12 @@ class OracleExplainResult(BaseExplainResult):
     def from_rows(
         cls, rows: List[Dict[str, Any]], statement_id: str = "DEFAULT"
     ) -> "OracleExplainResult":
-        """Build a result from raw PLAN_TABLE rows, then build the tree."""
+        """Create a result from raw PLAN_TABLE rows, then create the tree."""
         result = cls(
             statement_id=statement_id,
             rows=[OracleExplainRow.from_plan_table_row(row) for row in rows],
         )
-        return result.build_tree()
+        return result.create_tree()
 
     @classmethod
     def from_raw_rows(
@@ -479,7 +479,7 @@ class OracleExplainResult(BaseExplainResult):
         duration: float,
         statement_id: str = "DEFAULT",
     ) -> "OracleExplainResult":
-        """Build a result from the rows the backend's PLAN_TABLE read returned."""
+        """Create a result from the rows the backend's PLAN_TABLE read returned."""
         result = cls(
             raw_rows=list(raw_rows),
             sql=sql,
@@ -487,9 +487,9 @@ class OracleExplainResult(BaseExplainResult):
             statement_id=statement_id,
             rows=[OracleExplainRow.from_plan_table_row(row) for row in raw_rows],
         )
-        return result.build_tree()
+        return result.create_tree()
 
-    def build_tree(self) -> "OracleExplainResult":
+    def create_tree(self) -> "OracleExplainResult":
         """Fill ``children`` from ``PARENT_ID`` and pick the root row."""
         if not self.rows:
             self.root = None

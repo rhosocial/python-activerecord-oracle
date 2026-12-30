@@ -48,7 +48,7 @@ class TestExplainModule:
         assert result.statement_id == "test"
         assert result.get_operation_count() == 2
     
-    def test_explain_result_build_tree(self):
+    def test_explain_result_create_tree(self):
         """Test tree building."""
         from rhosocial.activerecord.backend.impl.oracle.explain import (
             OracleExplainResult, OracleExplainRow
@@ -56,7 +56,7 @@ class TestExplainModule:
         row1 = OracleExplainRow(id=1, operation="SELECT")
         row2 = OracleExplainRow(id=2, operation="TABLE ACCESS", parent_id=1)
         result = OracleExplainResult(statement_id="test", rows=[row1, row2])
-        result.build_tree()
+        result.create_tree()
         assert result.root == row1
         assert row2 in row1.children
 

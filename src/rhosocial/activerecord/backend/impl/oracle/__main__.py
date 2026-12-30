@@ -29,8 +29,8 @@ from .cli.introspect import INTROSPECT_TYPES, _serialize_for_output  # noqa: F40
 from .cli.status import STATUS_TYPES, _format_size  # noqa: F401
 
 
-def _build_parser():
-    """Build and return the argument parser with all subcommands registered."""
+def _create_parser():
+    """Create and return the argument parser with all subcommands registered."""
     parser = argparse.ArgumentParser(
         description="Execute SQL queries against an Oracle backend.",
         formatter_class=argparse.RawTextHelpFormatter,
@@ -47,12 +47,12 @@ def parse_args(argv=None):
 
     Provided for test compatibility. In production, main() is used instead.
     """
-    parser = _build_parser()
+    parser = _create_parser()
     return parser.parse_args(argv)
 
 
 def main(argv=None):
-    parser = _build_parser()
+    parser = _create_parser()
     args = parser.parse_args(argv)
 
     if args.command is None:

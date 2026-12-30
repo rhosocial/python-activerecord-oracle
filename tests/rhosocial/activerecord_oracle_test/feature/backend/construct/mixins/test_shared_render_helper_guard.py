@@ -49,9 +49,8 @@ ALLOW_LIST: Dict[str, str] = {
         "same way instead of each concatenating a name and an owner."
     ),
 }
-# ``_format_vector_operand_raw`` is deliberately not listed: since the vector
-# distance value renderer became ``build_vector_distance`` (it is not a dispatch
-# target), only ``format_vector_operand_expression`` remains a public caller.
+# ``_format_vector_operand_raw`` is deliberately not listed: only
+# ``format_vector_operand_expression`` remains a public caller.
 
 
 def _self_calls(node: ast.AST) -> Set[str]:

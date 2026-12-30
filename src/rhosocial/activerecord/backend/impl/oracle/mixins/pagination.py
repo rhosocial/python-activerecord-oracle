@@ -1,7 +1,7 @@
 # src/rhosocial/activerecord/backend/impl/oracle/mixins/pagination.py
 """Oracle pagination (LIMIT/OFFSET) formatting mixin."""
 
-from typing import Any, List, Optional, Tuple
+from typing import Any, List, Tuple
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.bases import ToSQLProtocol
@@ -15,28 +15,6 @@ class OraclePaginationMixin:
     """
 
     __capability_kind__ = "container"
-
-    def build_limit_offset(
-        self,
-        limit: Optional[int] = None,
-        offset: Optional[int] = None,
-    ) -> Tuple[Optional[str], List[Any]]:
-        params: List[Any] = []
-        sql_parts: List[str] = []
-
-        if self.version >= (12, 0, 0):
-            if offset is not None:
-                sql_parts.append(f"OFFSET {offset} ROWS")
-            if limit is not None:
-                sql_parts.append(f"FETCH FIRST {limit} ROWS ONLY")
-            else:
-                sql_parts.append("FETCH FIRST ROWS ONLY")
-        else:
-            pass
-
-        if not sql_parts:
-            return None, []
-        return " ".join(sql_parts), params
 
     def format_limit_offset_clause(self, expr) -> Tuple[str, tuple]:
         """Format LIMIT and OFFSET clause for Oracle."""

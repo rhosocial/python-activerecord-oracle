@@ -165,7 +165,7 @@ class OracleStatusIntrospectorMixin:
             is_dynamic=is_dynamic,
         )
 
-    def _build_server_overview(
+    def _create_server_overview(
         self,
         version: str,
         session: SessionInfo,
@@ -221,7 +221,7 @@ class OracleStatusIntrospector(OracleStatusIntrospectorMixin, AbstractStatusIntr
         storage = self.get_storage_info()
         databases = self.list_databases()
         users = self.list_users()
-        return self._build_server_overview(
+        return self._create_server_overview(
             version,
             session,
             config,
@@ -460,7 +460,7 @@ class AsyncOracleStatusIntrospector(OracleStatusIntrospectorMixin, AsyncAbstract
         storage = await self.get_storage_info()
         databases = await self.list_databases()
         users = await self.list_users()
-        return self._build_server_overview(
+        return self._create_server_overview(
             version,
             session,
             config,

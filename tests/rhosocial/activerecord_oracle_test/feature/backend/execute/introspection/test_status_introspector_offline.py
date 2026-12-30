@@ -84,7 +84,7 @@ class TestPureHelpers:
         assert item.is_readonly is False
         assert item.is_dynamic is True
 
-    def test_build_server_overview_merges_configuration_and_performance(self):
+    def test_create_server_overview_merges_configuration_and_performance(self):
         introspector, _ = make_introspector()
         config = [StatusItem("db_block_size", 8192, StatusCategory.STORAGE)]
         perf = [StatusItem("physical reads", 42, StatusCategory.PERFORMANCE)]
@@ -94,7 +94,7 @@ class TestPureHelpers:
         dbs = [DatabaseBriefInfo(name="ORCL")]
         users = [UserInfo(name="SYS", is_superuser=True)]
 
-        overview = introspector._build_server_overview(
+        overview = introspector._create_server_overview(
             "Oracle Database 19c", session, config, perf, conn, storage, dbs, users
         )
 

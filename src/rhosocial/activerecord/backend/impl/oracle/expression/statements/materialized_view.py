@@ -76,7 +76,7 @@ class OracleCreateMaterializedViewStatement(BaseExpression):
         column_aliases: optional column alias list rendered in parentheses
             after the view name.
         tablespace: optional ``TABLESPACE`` clause.
-        build_mode: ``BUILD IMMEDIATE`` / ``BUILD DEFERRED`` clause.
+        creation_mode: ``BUILD IMMEDIATE`` / ``BUILD DEFERRED`` clause.
         refresh_method: ``REFRESH FAST | COMPLETE | FORCE`` clause.
         refresh_trigger: ``ON COMMIT`` / ``ON DEMAND`` clause (requires the
             ``REFRESH`` clause).
@@ -97,7 +97,7 @@ class OracleCreateMaterializedViewStatement(BaseExpression):
         if_not_exists: bool = False,
         column_aliases: Optional[List[str]] = None,
         tablespace: Optional[str] = None,
-        build_mode: Optional[MaterializedViewBuildMode] = None,
+        creation_mode: Optional[MaterializedViewBuildMode] = None,
         refresh_method: Optional[MaterializedViewRefreshMethod] = None,
         refresh_trigger: Optional[MaterializedViewRefreshTrigger] = None,
         enable_query_rewrite: bool = False,
@@ -124,7 +124,7 @@ class OracleCreateMaterializedViewStatement(BaseExpression):
         self.if_not_exists = bool(if_not_exists)
         self.column_aliases = list(column_aliases) if column_aliases else []
         self.tablespace = tablespace
-        self.build_mode = build_mode
+        self.creation_mode = creation_mode
         self.refresh_method = refresh_method
         self.refresh_trigger = refresh_trigger
         self.enable_query_rewrite = bool(enable_query_rewrite)

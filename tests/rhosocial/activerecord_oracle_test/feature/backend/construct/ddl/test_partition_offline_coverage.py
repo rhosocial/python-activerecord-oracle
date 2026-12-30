@@ -37,7 +37,7 @@ from rhosocial.activerecord.backend.impl.oracle.partition.plan import (
     _normalise_list_groups,
     _normalise_method,
     _positive_int,
-    _render_label,
+    _format_label,
     _validate_subpartition_bound,
 )
 
@@ -240,11 +240,11 @@ class TestPlanHelpers:
         assert _label_from_values(["A/B"]) == "A_B"
         assert _label_from_values([]) == "value"
 
-    def test_render_label_fields(self):
-        rendered = _render_label(
+    def test_format_label_fields(self):
+        formatted = _format_label(
             "{year}q{quarter}_{month}_{day}_{start}_{end}", date(2026, 4, 15), date(2026, 7, 15)
         )
-        assert rendered == "2026q2_4_15_2026-04-15_2026-07-15"
+        assert formatted == "2026q2_4_15_2026-04-15_2026-07-15"
 
     def test_normalise_list_groups(self):
         assert _normalise_list_groups(("A", "B")) == (("A", "B"),)

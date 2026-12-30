@@ -103,15 +103,15 @@ class OracleRoutineMixin:
 
     def format_parameters(self, expr: list) -> Tuple[str, tuple]:
         """Render formal parameters as a comma-separated declaration list."""
-        rendered = []
+        formatted = []
         for param in expr:
             parts = [self.format_identifier(param.name)]
             if param.mode is not None:
                 parts.append(param.mode.value)
             # A data type is not an identifier: upper-case it without quoting.
             parts.append(param.data_type.upper())
-            rendered.append(" ".join(parts))
-        return ", ".join(rendered), ()
+            formatted.append(" ".join(parts))
+        return ", ".join(formatted), ()
 
     def format_create_procedure_statement(
         self, expr: "OracleCreateProcedureStatement"

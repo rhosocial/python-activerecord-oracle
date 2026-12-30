@@ -1,7 +1,4 @@
 # src/rhosocial/activerecord/backend/impl/oracle/mixins/optimizer_hint.py
-from typing import Any, Dict, Optional, Tuple
-
-
 class OracleOptimizerHintMixin(object):
     """Oracle optimizer hint implementation.
 
@@ -31,27 +28,3 @@ class OracleOptimizerHintMixin(object):
 
     def supports_hint_with_arguments(self) -> bool:
         return True
-
-    def build_optimizer_hint(
-        self,
-        name: str,
-        args: Tuple[Any, ...] = (),
-        kwargs: Optional[Dict[str, Any]] = None,
-    ) -> Tuple[str, tuple]:
-        """Format a single Oracle optimizer hint ``/*+ NAME(args) */``.
-
-        Keyword arguments are emitted as ``key value`` pairs inside the
-        parentheses, following Oracle's hint argument convention.
-        """
-        parts = [str(a) for a in args]
-        if kwargs:
-            for key, value in kwargs.items():
-                parts.append(f"{key} {value}")
-        inner = " ".join(parts)
-        if inner:
-            return f"/*+ {name.upper()}({inner}) */", ()
-        return f"/*+ {name.upper()} */", ()
-
-    def build_multiple_hints(self, *hints: str) -> Tuple[str, tuple]:
-        """Format multiple pre-formatted hints into one comment block."""
-        return f"/*+ {' '.join(hints)} */", ()

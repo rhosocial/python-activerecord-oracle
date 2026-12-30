@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/backend/impl/oracle/mixins/json.py
-from typing import Any, List, Tuple
+from typing import Tuple
 
 
 class OracleJSONFunctionMixin(object):
@@ -23,14 +23,6 @@ class OracleJSONFunctionMixin(object):
     def supports_json_duality_view(self) -> bool:
         """JSON Relational Duality is supported since Oracle 23ai."""
         return self.version_at_least((23, 0, 0))
-
-    def build_json_extract(self, col_expr: str, path: str) -> Tuple[str, tuple]:
-        """Format JSON_VALUE function for scalar extraction."""
-        return f"JSON_VALUE({col_expr}, '$.{path}')", ()
-
-    def build_json_query(self, col_expr: str, path: str) -> Tuple[str, tuple]:
-        """Format JSON_QUERY function for object/array extraction."""
-        return f"JSON_QUERY({col_expr}, '$.{path}')", ()
 
     def supports_json_path(self) -> bool:
         """Whether a JSON path can be read on this server.
@@ -69,63 +61,13 @@ class OracleJSONFunctionMixin(object):
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, col_params
 
-    def build_json_exists(self, col_expr: str, path: str) -> Tuple[str, tuple]:
-        """Format JSON_EXISTS function for existence check."""
-        return f"JSON_EXISTS({col_expr}, '$.{path}')", ()
-
-    def build_json_table(self, alias: str, col_expr: str,
-                          columns: List[Tuple[str, str]]) -> Tuple[str, tuple]:
-        """Format JSON_TABLE function with an external alias.
-
-        Args:
-            alias: Table alias applied outside the JSON_TABLE call.
-            col_expr: JSON column or literal expression to query.
-            columns: List of (column_name, path) tuples. Each ``path``
-                is rendered as ``PATH '$.<path>'``.
-
-        Returns:
-            Tuple of (SQL fragment ``JSON_TABLE(...) <alias>``, empty params).
-        """
-        col_parts = []
-        for col_name, col_path in columns:
-            col_parts.append(f"{col_name} PATH '$.{col_path}'")
-        cols_sql = ", ".join(col_parts)
-        return f"JSON_TABLE({col_expr}, '$' COLUMNS ({cols_sql})) {alias}", ()
-
-    def build_json_merge_patch(self, col_expr: str, patch_json: str,
-                                params: Any) -> Tuple[str, tuple]:
-        """Format JSON_MERGE_PATCH function.
-
-        Uses the ``?`` positional placeholder; Oracle's parameter
-        renumbering is handled by ``backend.execute()``.
-
-        Args:
-            col_expr: JSON column or literal expression to patch.
-            patch_json: JSON string literal applied as the merge patch.
-            params: Existing parameter tuple to append to.
-
-        Returns:
-            Tuple of (sql_fragment, params_tuple).
-        """
-        existing: Tuple = tuple(params) if params else ()
-        return f"JSON_MERGE_PATCH({col_expr}, {self.p()})", existing + (patch_json,)
-
-    def build_json_array(self, *elements: Any) -> Tuple[str, tuple]:
-        """Format JSON_ARRAY function."""
-        return f"JSON_ARRAY({', '.join(str(e) for e in elements)})", ()
-
-    def build_json_object(self, *pairs: Tuple[str, str]) -> Tuple[str, tuple]:
-        """Format JSON_OBJECT function using Oracle KEY/VALUE syntax."""
-        parts = [f"KEY {k} VALUE {v}" for k, v in pairs]
-        return f"JSON_OBJECT({', '.join(parts)})", ()
-
 
 def _jsonpath_body(path: str) -> str:
     """Strip the leading ``$.`` from a jsonpath.
 
     Oracle's JSON_QUERY and JSON_VALUE take the path as a literal, so the
-    shared ``$.a.b`` is assembled as ``'$.'`` plus the remainder — which is how
-    the format_json_* helpers above are already written.
+    shared ``$.a.b`` is assembled as ``'$.'`` plus the remainder, which is how
+    the formatter above is already written.
     """
     text = str(path or "").strip()
     if text.startswith("$."):

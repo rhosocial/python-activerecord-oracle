@@ -32,7 +32,7 @@ A SQL string that already names its own `STATEMENT_ID` is left alone -- the call
 |-------|---------|
 | `statement_id` | the `PLAN_TABLE` tag this plan was written under |
 | `rows` | the typed rows below, flat, in the order `ID` gave them |
-| `root` | the row with no parent (`PARENT_ID` null or `0`), after `build_tree()` |
+| `root` | the row with no parent (`PARENT_ID` null or `0`), after `create_tree()` |
 
 `OracleExplainRow` models the columns the backend actually selects: `ID`, `PARENT_ID`, `DEPTH`, `POSITION`, `OPERATION`, `OPTIONS`, `OBJECT_NAME`, `OBJECT_TYPE`, `COST`, `CARDINALITY`, `BYTES`, `ACCESS_PREDICATES`, `FILTER_PREDICATES`, `PROJECTION`. Ids and depths are optional integers, text is optional, and the three estimated numbers accept an integer, a float, or Oracle's decimal-as-text spelling -- a tolerance, not a guess.
 

@@ -155,7 +155,7 @@ class OraclePartitionMaintenanceMixin(PartitionMaintenanceMixin):
             strategy = "LIST"
         else:
             strategy = "HASH"
-        part_sql, _ = self.build_partition_definition(part_def, strategy=strategy)
+        part_sql, _ = self.format_partition_definition_expression(part_def, strategy=strategy)
         return f"ALTER TABLE {table_sql} ADD {part_sql}", ()
 
     def format_drop_partition_statement(

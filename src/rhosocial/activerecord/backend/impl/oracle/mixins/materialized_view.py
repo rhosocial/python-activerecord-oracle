@@ -127,9 +127,9 @@ class OracleMaterializedViewMixin:
         if expr.tablespace:
             parts.append(f"TABLESPACE {self.format_identifier(expr.tablespace)}")
         if isinstance(expr, OracleCreateMaterializedViewStatement):
-            build_mode = expr.build_mode
-            if build_mode is not None:
-                parts.append(f"BUILD {build_mode.value}")
+            creation_mode = expr.creation_mode
+            if creation_mode is not None:
+                parts.append(f"BUILD {creation_mode.value}")
             refresh_method = expr.refresh_method
             refresh_trigger = expr.refresh_trigger
             if refresh_method is not None or refresh_trigger is not None:

@@ -143,8 +143,8 @@ class OracleConnectionConfig(
             # Default to service_name same as database name
             return f"{self.host}:{self.port}/{self.database}"
 
-    def _build_ssl_context(self) -> Optional["ssl.SSLContext"]:
-        """Build an :class:`ssl.SSLContext` from the generic SSL fields.
+    def _create_ssl_context(self) -> Optional["ssl.SSLContext"]:
+        """Create an :class:`ssl.SSLContext` from the generic SSL fields.
 
         python-oracledb has no ``ssl_ca``/``ssl_cert``/``ssl_key`` connection
         keywords: thin mode accepts TLS material either through a wallet or
@@ -199,7 +199,7 @@ class OracleConnectionConfig(
         if self.ssl_server_dn_match is not None:
             params['ssl_server_dn_match'] = self.ssl_server_dn_match
 
-        context = self._build_ssl_context()
+        context = self._create_ssl_context()
         if context is not None:
             params['ssl_context'] = context
 

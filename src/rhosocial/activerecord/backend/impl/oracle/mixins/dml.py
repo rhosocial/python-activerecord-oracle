@@ -236,7 +236,7 @@ class OracleDMLOperationMixin(object):
     def supports_insert_first(self) -> bool:
         return True
 
-    def build_insert_all_statement(
+    def format_insert_all_statement(
         self,
         into_clauses: List[dict],
         select_query: Optional[str] = None,
@@ -256,12 +256,98 @@ class OracleDMLOperationMixin(object):
         Values may be plain SQL fragment strings or ``BaseExpression``
         objects (rendered with parameter binding).
         """
-        return self._format_multi_table_insert_statement(
-            "ALL", into_clauses, select_query,
-            when_clauses=when_clauses, else_clause=else_clause,
-        )
+        if self.version < (9, 0, 0):
+            raise UnsupportedFeatureError(
+                self.name,
+                "INSERT ALL",
+                suggestion=(
+                    f"Oracle {self.version} does not support multi-table "
+                    "insert; it requires Oracle 9i or later."
+                ),
+            )
+        params: List[Any] = []
+        parts = ["INSERT ALL"]
+        for spec in into_clauses:
+            table = spec["table"]
+            columns = spec.get("columns") or ""
+            values = spec.get("values") or ""
+            if isinstance(columns, (list, tuple)):
+                columns_sql = ", ".join(self.format_identifier(c) for c in columns)
+            elif columns:
+                columns_sql = self.format_identifier(columns)
+            else:
+                columns_sql = ""
+            cols_part = f"({columns_sql})" if columns_sql else ""
+            if isinstance(values, str):
+                values_sql = values
+            elif isinstance(values, bases.BaseExpression):
+                values_sql, value_params = values.to_sql()
+                params.extend(value_params)
+            else:
+                values_sql = str(values)
+            parts.append(
+                f"INTO {self.format_identifier(table)} {cols_part} "
+                f"VALUES ({values_sql})".strip()
+            )
+        for spec in when_clauses or []:
+            condition = spec.get("condition")
+            if isinstance(condition, str):
+                cond_sql = condition
+            elif isinstance(condition, bases.BaseExpression):
+                cond_sql, condition_params = condition.to_sql()
+                params.extend(condition_params)
+            else:
+                cond_sql = str(condition)
+            table = spec["table"]
+            columns = spec.get("columns") or ""
+            values = spec.get("values") or ""
+            if isinstance(columns, (list, tuple)):
+                columns_sql = ", ".join(self.format_identifier(c) for c in columns)
+            elif columns:
+                columns_sql = self.format_identifier(columns)
+            else:
+                columns_sql = ""
+            cols_part = f"({columns_sql})" if columns_sql else ""
+            if isinstance(values, str):
+                values_sql = values
+            elif isinstance(values, bases.BaseExpression):
+                values_sql, value_params = values.to_sql()
+                params.extend(value_params)
+            else:
+                values_sql = str(values)
+            into_sql = (
+                f"INTO {self.format_identifier(table)} {cols_part} "
+                f"VALUES ({values_sql})".strip()
+            )
+            parts.append(f"WHEN {cond_sql} THEN {into_sql}")
+        if else_clause:
+            table = else_clause["table"]
+            columns = else_clause.get("columns") or ""
+            values = else_clause.get("values") or ""
+            if isinstance(columns, (list, tuple)):
+                columns_sql = ", ".join(self.format_identifier(c) for c in columns)
+            elif columns:
+                columns_sql = self.format_identifier(columns)
+            else:
+                columns_sql = ""
+            cols_part = f"({columns_sql})" if columns_sql else ""
+            if isinstance(values, str):
+                values_sql = values
+            elif isinstance(values, bases.BaseExpression):
+                values_sql, value_params = values.to_sql()
+                params.extend(value_params)
+            else:
+                values_sql = str(values)
+            into_sql = (
+                f"INTO {self.format_identifier(table)} {cols_part} "
+                f"VALUES ({values_sql})".strip()
+            )
+            parts.append(f"ELSE {into_sql}")
+        if select_query:
+            parts.append(select_query)
+        return " ".join(parts), tuple(params)
 
-    def build_insert_first_statement(
+    def format_insert_first_statement(
         self,
         into_clauses: List[dict],
         select_query: Optional[str] = None,
@@ -271,66 +357,97 @@ class OracleDMLOperationMixin(object):
     ) -> Tuple[str, tuple]:
         """Format an Oracle ``INSERT FIRST`` multi-table insert statement.
 
-        Identical to :meth:`build_insert_all_statement` but emits the
+        Identical to :meth:`format_insert_all_statement` but emits the
         ``FIRST`` keyword: only the first matching ``WHEN`` branch is
         evaluated per source row.
         """
-        return self._format_multi_table_insert_statement(
-            "FIRST", into_clauses, select_query,
-            when_clauses=when_clauses, else_clause=else_clause,
-        )
-
-    def _format_multi_table_insert_statement(
-        self,
-        keyword: str,
-        into_clauses: List[dict],
-        select_query: Optional[str],
-        *,
-        when_clauses: Optional[List[dict]] = None,
-        else_clause: Optional[dict] = None,
-    ) -> Tuple[str, tuple]:
         if self.version < (9, 0, 0):
             raise UnsupportedFeatureError(
                 self.name,
-                f"INSERT {keyword}",
+                "INSERT FIRST",
                 suggestion=(
                     f"Oracle {self.version} does not support multi-table "
                     "insert; it requires Oracle 9i or later."
                 ),
             )
         params: List[Any] = []
-        parts = [f"INSERT {keyword}"]
+        parts = ["INSERT FIRST"]
         for spec in into_clauses:
-            parts.append(self._format_insert_into_spec(spec, params)[0])
+            table = spec["table"]
+            columns = spec.get("columns") or ""
+            values = spec.get("values") or ""
+            if isinstance(columns, (list, tuple)):
+                columns_sql = ", ".join(self.format_identifier(c) for c in columns)
+            elif columns:
+                columns_sql = self.format_identifier(columns)
+            else:
+                columns_sql = ""
+            cols_part = f"({columns_sql})" if columns_sql else ""
+            if isinstance(values, str):
+                values_sql = values
+            elif isinstance(values, bases.BaseExpression):
+                values_sql, value_params = values.to_sql()
+                params.extend(value_params)
+            else:
+                values_sql = str(values)
+            parts.append(
+                f"INTO {self.format_identifier(table)} {cols_part} "
+                f"VALUES ({values_sql})".strip()
+            )
         for spec in when_clauses or []:
             condition = spec.get("condition")
-            cond_sql = self._render_insert_fragment(condition, params)
-            parts.append(f"WHEN {cond_sql} THEN {self._format_insert_into_spec(spec, params)[0]}")
+            if isinstance(condition, str):
+                cond_sql = condition
+            elif isinstance(condition, bases.BaseExpression):
+                cond_sql, condition_params = condition.to_sql()
+                params.extend(condition_params)
+            else:
+                cond_sql = str(condition)
+            table = spec["table"]
+            columns = spec.get("columns") or ""
+            values = spec.get("values") or ""
+            if isinstance(columns, (list, tuple)):
+                columns_sql = ", ".join(self.format_identifier(c) for c in columns)
+            elif columns:
+                columns_sql = self.format_identifier(columns)
+            else:
+                columns_sql = ""
+            cols_part = f"({columns_sql})" if columns_sql else ""
+            if isinstance(values, str):
+                values_sql = values
+            elif isinstance(values, bases.BaseExpression):
+                values_sql, value_params = values.to_sql()
+                params.extend(value_params)
+            else:
+                values_sql = str(values)
+            into_sql = (
+                f"INTO {self.format_identifier(table)} {cols_part} "
+                f"VALUES ({values_sql})".strip()
+            )
+            parts.append(f"WHEN {cond_sql} THEN {into_sql}")
         if else_clause:
-            parts.append(f"ELSE {self._format_insert_into_spec(else_clause, params)[0]}")
+            table = else_clause["table"]
+            columns = else_clause.get("columns") or ""
+            values = else_clause.get("values") or ""
+            if isinstance(columns, (list, tuple)):
+                columns_sql = ", ".join(self.format_identifier(c) for c in columns)
+            elif columns:
+                columns_sql = self.format_identifier(columns)
+            else:
+                columns_sql = ""
+            cols_part = f"({columns_sql})" if columns_sql else ""
+            if isinstance(values, str):
+                values_sql = values
+            elif isinstance(values, bases.BaseExpression):
+                values_sql, value_params = values.to_sql()
+                params.extend(value_params)
+            else:
+                values_sql = str(values)
+            into_sql = (
+                f"INTO {self.format_identifier(table)} {cols_part} "
+                f"VALUES ({values_sql})".strip()
+            )
+            parts.append(f"ELSE {into_sql}")
         if select_query:
             parts.append(select_query)
         return " ".join(parts), tuple(params)
-
-    def _format_insert_into_spec(self, spec: dict, params: List[Any]) -> Tuple[str, tuple]:
-        table = spec["table"]
-        columns = spec.get("columns") or ""
-        values = spec.get("values") or ""
-        if isinstance(columns, (list, tuple)):
-            columns_sql = ", ".join(self.format_identifier(c) for c in columns)
-        elif columns:
-            columns_sql = self.format_identifier(columns)
-        else:
-            columns_sql = ""
-        cols_part = f"({columns_sql})" if columns_sql else ""
-        values_sql = self._render_insert_fragment(values, params)
-        return f"INTO {self.format_identifier(table)} {cols_part} VALUES ({values_sql})".strip(), ()
-
-    def _render_insert_fragment(self, value: Any, params: List[Any]) -> str:
-        if isinstance(value, str):
-            return value
-        if isinstance(value, bases.BaseExpression):
-            sql, value_params = value.to_sql()
-            params.extend(value_params)
-            return sql
-        return str(value)

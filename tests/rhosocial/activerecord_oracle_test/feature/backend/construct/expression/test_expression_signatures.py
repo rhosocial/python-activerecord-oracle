@@ -140,23 +140,3 @@ class TestVectorOperandPlaceholder:
         assert sql == '?'
         assert params == ('some_value',)
 
-    def test_distance_expression_uses_question_mark(self, dialect):
-        """Verify build_vector_distance builds SQL with '?' placeholders."""
-        from rhosocial.activerecord.backend.impl.oracle.expression.functions.vector import OracleVectorOperandExpression
-        class FakeExpr:
-            vector1 = OracleVectorOperandExpression(dialect, 'vec_a')
-            vector2 = OracleVectorOperandExpression(dialect, 'vec_b')
-            metric = 'COSINE'
-        sql, params = dialect.build_vector_distance(FakeExpr())
-        assert '?' in sql
-        assert '%s' not in sql
-
-    def test_unsupported_distance_metric_is_refused(self, dialect):
-        """A metric without a per-metric switch is refused by name."""
-        from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-        class FakeExpr:
-            vector1 = OracleVectorOperandExpression(dialect, 'vec_a')
-            vector2 = OracleVectorOperandExpression(dialect, 'vec_b')
-            metric = 'JACCARD'
-        with pytest.raises(UnsupportedFeatureError):
-            dialect.build_vector_distance(FakeExpr())
