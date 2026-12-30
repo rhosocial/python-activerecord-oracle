@@ -29,36 +29,6 @@ def dialect():
     return OracleDialect(version=(19, 0, 0))
 
 
-def _merge(dialect, *, matched=(), not_matched=(), **tail):
-    return OracleMergeStatement(
-        dialect,
-        Table(dialect, "tgt"),
-        NamedRelationRef(dialect, Table(dialect, "src"), alias="s"),
-        ComparisonPredicate(
-            dialect, "=", Column(dialect, "id", "tgt"), Column(dialect, "id", "s")
-        ),
-        when_matched=list(matched),
-        when_not_matched=list(not_matched),
-        **tail,
-    )
-
-
-def _update(dialect, **assignments):
-    return MergeAction(
-        dialect,
-        MergeActionType.UPDATE,
-        assignments={col: Column(dialect, col, "s") for col in assignments},
-    )
-
-
-def _insert(dialect, **assignments):
-    return MergeAction(
-        dialect,
-        MergeActionType.INSERT,
-        assignments={col: Column(dialect, col, "s") for col in assignments},
-    )
-
-
 class TestOracleMergeCapabilities:
     def test_supports_merge(self, dialect):
         assert dialect.supports_merge_statement() is True
@@ -69,11 +39,32 @@ class TestOracleMergeCapabilities:
 
 class TestOracleMergeEnhancements:
     def test_basic_merge(self, dialect):
-        sql, params = _merge(
+        expression = OracleMergeStatement(
             dialect,
-            matched=[_update(dialect, name=True)],
-            not_matched=[_insert(dialect, id=True, name=True)],
-        ).to_sql()
+            Table(dialect, "tgt"),
+            NamedRelationRef(dialect, Table(dialect, "src"), alias="s"),
+            ComparisonPredicate(
+                dialect, "=", Column(dialect, "id", "tgt"), Column(dialect, "id", "s")
+            ),
+            when_matched=[
+                MergeAction(
+                    dialect,
+                    MergeActionType.UPDATE,
+                    assignments={"name": Column(dialect, "name", "s")},
+                )
+            ],
+            when_not_matched=[
+                MergeAction(
+                    dialect,
+                    MergeActionType.INSERT,
+                    assignments={
+                        "id": Column(dialect, "id", "s"),
+                        "name": Column(dialect, "name", "s"),
+                    },
+                )
+            ],
+        )
+        sql, params = expression.to_sql()
         assert sql == (
             'MERGE INTO "TGT" USING "SRC" "S" ON ("TGT"."ID" = "S"."ID") '
             'WHEN MATCHED THEN UPDATE SET "NAME" = "S"."NAME" '
@@ -82,18 +73,40 @@ class TestOracleMergeEnhancements:
         assert params == ()
 
     def test_conditional_delete_is_a_trailing_where(self, dialect):
-        action = MergeAction(
+        delete = MergeAction(
             dialect,
             MergeActionType.DELETE,
             condition=ComparisonPredicate(
                 dialect, "=", Column(dialect, "flag", "s"), Parameter(dialect, 1)
             ),
         )
-        sql, params = _merge(
+        expression = OracleMergeStatement(
             dialect,
-            matched=[_update(dialect, name=True), action],
-            not_matched=[_insert(dialect, id=True, name=True)],
-        ).to_sql()
+            Table(dialect, "tgt"),
+            NamedRelationRef(dialect, Table(dialect, "src"), alias="s"),
+            ComparisonPredicate(
+                dialect, "=", Column(dialect, "id", "tgt"), Column(dialect, "id", "s")
+            ),
+            when_matched=[
+                MergeAction(
+                    dialect,
+                    MergeActionType.UPDATE,
+                    assignments={"name": Column(dialect, "name", "s")},
+                ),
+                delete,
+            ],
+            when_not_matched=[
+                MergeAction(
+                    dialect,
+                    MergeActionType.INSERT,
+                    assignments={
+                        "id": Column(dialect, "id", "s"),
+                        "name": Column(dialect, "name", "s"),
+                    },
+                )
+            ],
+        )
+        sql, params = expression.to_sql()
         assert sql == (
             'MERGE INTO "TGT" USING "SRC" "S" ON ("TGT"."ID" = "S"."ID") '
             'WHEN MATCHED THEN UPDATE SET "NAME" = "S"."NAME" '
@@ -103,32 +116,77 @@ class TestOracleMergeEnhancements:
         assert params == (1,)
 
     def test_log_errors_into(self, dialect):
-        sql, params = _merge(
+        expression = OracleMergeStatement(
             dialect,
-            matched=[_update(dialect, name=True)],
-            not_matched=[_insert(dialect, id=True, name=True)],
+            Table(dialect, "tgt"),
+            NamedRelationRef(dialect, Table(dialect, "src"), alias="s"),
+            ComparisonPredicate(
+                dialect, "=", Column(dialect, "id", "tgt"), Column(dialect, "id", "s")
+            ),
+            when_matched=[
+                MergeAction(
+                    dialect,
+                    MergeActionType.UPDATE,
+                    assignments={"name": Column(dialect, "name", "s")},
+                )
+            ],
+            when_not_matched=[
+                MergeAction(
+                    dialect,
+                    MergeActionType.INSERT,
+                    assignments={
+                        "id": Column(dialect, "id", "s"),
+                        "name": Column(dialect, "name", "s"),
+                    },
+                )
+            ],
             error_log_into=Table(dialect, "err$_tgt"),
-        ).to_sql()
+        )
+        sql, params = expression.to_sql()
         assert sql.endswith('LOG ERRORS INTO "ERR$_TGT"')
         assert params == ()
 
     def test_log_errors_with_reject_limit(self, dialect):
-        sql, params = _merge(
+        expression = OracleMergeStatement(
             dialect,
-            matched=[_update(dialect, name=True)],
+            Table(dialect, "tgt"),
+            NamedRelationRef(dialect, Table(dialect, "src"), alias="s"),
+            ComparisonPredicate(
+                dialect, "=", Column(dialect, "id", "tgt"), Column(dialect, "id", "s")
+            ),
+            when_matched=[
+                MergeAction(
+                    dialect,
+                    MergeActionType.UPDATE,
+                    assignments={"name": Column(dialect, "name", "s")},
+                )
+            ],
             error_log_into=Table(dialect, "err$_tgt"),
             reject_limit=25,
-        ).to_sql()
+        )
+        sql, params = expression.to_sql()
         assert sql.endswith('LOG ERRORS INTO "ERR$_TGT" REJECT LIMIT 25')
         assert params == ()
 
     def test_log_errors_with_unlimited(self, dialect):
-        sql, params = _merge(
+        expression = OracleMergeStatement(
             dialect,
-            matched=[_update(dialect, name=True)],
+            Table(dialect, "tgt"),
+            NamedRelationRef(dialect, Table(dialect, "src"), alias="s"),
+            ComparisonPredicate(
+                dialect, "=", Column(dialect, "id", "tgt"), Column(dialect, "id", "s")
+            ),
+            when_matched=[
+                MergeAction(
+                    dialect,
+                    MergeActionType.UPDATE,
+                    assignments={"name": Column(dialect, "name", "s")},
+                )
+            ],
             error_log_into=Table(dialect, "err$_tgt"),
             reject_limit=OracleMergeStatement.UNLIMITED,
-        ).to_sql()
+        )
+        sql, params = expression.to_sql()
         assert sql.endswith('LOG ERRORS INTO "ERR$_TGT" REJECT LIMIT UNLIMITED')
         assert params == ()
 
@@ -136,21 +194,45 @@ class TestOracleMergeEnhancements:
 class TestOracleMergeVersionBoundary:
     def test_error_logging_below_10g_raises(self):
         d9 = OracleDialect(version=(9, 2, 0))
+        expression = OracleMergeStatement(
+            d9,
+            Table(d9, "tgt"),
+            NamedRelationRef(d9, Table(d9, "src"), alias="s"),
+            ComparisonPredicate(
+                d9, "=", Column(d9, "id", "tgt"), Column(d9, "id", "s")
+            ),
+            when_matched=[
+                MergeAction(
+                    d9,
+                    MergeActionType.UPDATE,
+                    assignments={"name": Column(d9, "name", "s")},
+                )
+            ],
+            error_log_into=Table(d9, "err$_tgt"),
+        )
         with pytest.raises(UnsupportedFeatureError, match="LOG ERRORS INTO"):
-            _merge(
-                d9,
-                matched=[_update(d9, name=True)],
-                error_log_into=Table(d9, "err$_tgt"),
-            ).to_sql()
+            expression.to_sql()
 
     def test_at_10g_works(self):
         d10 = OracleDialect(version=(10, 0, 0))
-        sql, _ = _merge(
+        expression = OracleMergeStatement(
             d10,
-            matched=[_update(d10, name=True)],
+            Table(d10, "tgt"),
+            NamedRelationRef(d10, Table(d10, "src"), alias="s"),
+            ComparisonPredicate(
+                d10, "=", Column(d10, "id", "tgt"), Column(d10, "id", "s")
+            ),
+            when_matched=[
+                MergeAction(
+                    d10,
+                    MergeActionType.UPDATE,
+                    assignments={"name": Column(d10, "name", "s")},
+                )
+            ],
             error_log_into=Table(d10, "err$_tgt"),
             reject_limit=25,
-        ).to_sql()
+        )
+        sql, _ = expression.to_sql()
         assert 'LOG ERRORS INTO "ERR$_TGT" REJECT LIMIT 25' in sql
 
 
