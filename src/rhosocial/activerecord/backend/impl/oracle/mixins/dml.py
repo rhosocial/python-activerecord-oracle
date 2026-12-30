@@ -22,6 +22,14 @@ class OracleDMLOperationMixin(object):
     def supports_merge_statement(self) -> bool:
         return True
 
+    def supports_merge_do_nothing(self) -> bool:
+        """False: Oracle's MERGE has no DO NOTHING; every branch acts."""
+        return False
+
+    def supports_merge_when_not_matched_by_source(self) -> bool:
+        """False: Oracle's MERGE has no WHEN NOT MATCHED BY SOURCE branch."""
+        return False
+
     def supports_insert_all(self) -> bool:
         return True
 
@@ -45,82 +53,134 @@ class OracleDMLOperationMixin(object):
             self.name,
             "ON CONFLICT clause in INSERT",
             "Oracle has no ON CONFLICT clause; upsert is expressed via the MERGE "
-            "statement (see build_merge_statement).",
+            "statement (see MergeStatement).",
         )
+
+    def format_merge_statement(self, expr) -> Tuple[str, tuple]:
+        """Format MERGE using Oracle's grammar.
+
+        Oracle differs from the SQL:2008 shape the core formatter spells:
+
+        * a branch's condition is a trailing ``WHERE`` (after ``UPDATE SET``,
+          ``DELETE`` or the INSERT's ``VALUES``), not ``AND`` in the WHEN line;
+        * ``WHEN MATCHED`` takes UPDATE and DELETE (both may appear once);
+        * ``WHEN NOT MATCHED`` takes INSERT only;
+        * there is no ``WHEN NOT MATCHED BY SOURCE`` branch and no
+          ``DO NOTHING`` action.
+
+        Raises:
+            TypeError: ``expr.target_table`` is not a Table.
+            UnsupportedFeatureError: MERGE is unavailable, a BY SOURCE branch
+                was asked for, or an action is illegal in its branch.
+        """
+        from rhosocial.activerecord.backend.expression.objects import Table
+        from rhosocial.activerecord.backend.expression.statements import MergeActionType
+
+        if not isinstance(expr.target_table, Table):
+            raise TypeError(
+                f"MergeStatement.target_table must be a Table, "
+                f"got {type(expr.target_table).__name__}"
+            )
+        self.validate_merge_statement_gate(expr)
+        if expr.when_not_matched_by_source:
+            self.validate_merge_when_not_matched_by_source(expr)
+        if not expr.when_matched and not expr.when_not_matched:
+            raise ValueError(
+                "Oracle MERGE requires at least one WHEN MATCHED or "
+                "WHEN NOT MATCHED clause."
+            )
+
+        all_params: list = []
+        target_sql, target_params = expr.target_table.to_sql()
+        all_params.extend(target_params)
+        source_sql, source_params = expr.source.to_sql()
+        all_params.extend(source_params)
+        on_sql, on_params = expr.on_condition.to_sql()
+        all_params.extend(on_params)
+
+        parts = [f"MERGE INTO {target_sql}", f"USING {source_sql}", f"ON ({on_sql})"]
+
+        for action in expr.when_matched:
+            self.validate_merge_action(action, "WHEN MATCHED")
+            if action.action_type is MergeActionType.UPDATE:
+                if not action.assignments:
+                    raise ValueError("An UPDATE action requires at least one assignment.")
+                assignments = []
+                for col, value_expr in action.assignments.items():
+                    value_sql, value_params = value_expr.to_sql()
+                    assignments.append(
+                        f"{self.format_identifier(col)} = {value_sql}"
+                    )
+                    all_params.extend(value_params)
+                branch = f"WHEN MATCHED THEN UPDATE SET {', '.join(assignments)}"
+            else:
+                branch = "WHEN MATCHED THEN DELETE"
+            if action.condition is not None:
+                cond_sql, cond_params = action.condition.to_sql()
+                branch += f" WHERE {cond_sql}"
+                all_params.extend(cond_params)
+            parts.append(branch)
+
+        for action in expr.when_not_matched:
+            self.validate_merge_action(action, "WHEN NOT MATCHED")
+            insert_cols, insert_vals = [], []
+            for col, value_expr in action.assignments.items():
+                insert_cols.append(self.format_identifier(col))
+                value_sql, value_params = value_expr.to_sql()
+                insert_vals.append(value_sql)
+                all_params.extend(value_params)
+            if not insert_cols:
+                raise UnsupportedFeatureError(
+                    self.name,
+                    "MERGE ... WHEN NOT MATCHED THEN INSERT DEFAULT VALUES",
+                    "Oracle requires an explicit INSERT column list in the "
+                    "WHEN NOT MATCHED branch.",
+                )
+            branch = (
+                f"WHEN NOT MATCHED THEN INSERT ({', '.join(insert_cols)}) "
+                f"VALUES ({', '.join(insert_vals)})"
+            )
+            if action.condition is not None:
+                cond_sql, cond_params = action.condition.to_sql()
+                branch += f" WHERE {cond_sql}"
+                all_params.extend(cond_params)
+            parts.append(branch)
+
+        error_log_into = getattr(expr, "error_log_into", None)
+        reject_limit = getattr(expr, "reject_limit", None)
+        if error_log_into is not None:
+            from rhosocial.activerecord.backend.impl.oracle.expression.statements.merge import (
+                OracleMergeStatement,
+            )
+            from rhosocial.activerecord.backend.expression.objects import Table
+
+            if not isinstance(error_log_into, Table):
+                raise TypeError(
+                    "OracleMergeStatement.error_log_into must be a Table, "
+                    f"got {type(error_log_into).__name__}"
+                )
+            if self.version < (10, 0, 0):
+                raise UnsupportedFeatureError(
+                    self.name,
+                    "MERGE ... LOG ERRORS INTO",
+                    suggestion=(
+                        f"Oracle {self.version} does not support DML error "
+                        "logging; it requires Oracle 10g or later."
+                    ),
+                )
+            error_sql, error_params = error_log_into.to_sql()
+            all_params.extend(error_params)
+            tail = f"LOG ERRORS INTO {error_sql}"
+            if reject_limit == OracleMergeStatement.UNLIMITED:
+                tail += " REJECT LIMIT UNLIMITED"
+            elif reject_limit is not None:
+                tail += f" REJECT LIMIT {int(reject_limit)}"
+            parts.append(tail)
+
+        return " ".join(parts), tuple(all_params)
 
     def supports_insert_first(self) -> bool:
         return True
-
-    def build_merge_statement(self, target_table: str, source_query: str,
-                               match_condition: str, update_setters: str,
-                               insert_columns: str, insert_values: str,
-                               *,
-                               delete_where: Optional[str] = None,
-                               log_errors_into: Optional[str] = None,
-                               reject_limit: Optional[int] = None) -> Tuple[str, tuple]:
-        """Format an Oracle-standard MERGE statement.
-
-        Composes caller-supplied SQL fragments into the canonical pattern:
-
-            MERGE INTO target_table t
-            USING (source_query) s
-            ON (match_condition)
-            WHEN MATCHED THEN UPDATE SET ...
-                DELETE WHERE (cond)          -- 10g conditional delete
-            WHEN NOT MATCHED THEN INSERT (...) VALUES (...)
-            LOG ERRORS INTO err$_t REJECT LIMIT 25   -- 10g DML error logging
-
-        Args:
-            target_table: formatted target table reference.
-            source_query: formatted source (sub)query.
-            match_condition: formatted ON match condition.
-            update_setters: formatted ``SET col = value`` fragment.
-            insert_columns: formatted column list for the INSERT branch.
-            insert_values: formatted value list for the INSERT branch.
-            delete_where: optional ``DELETE WHERE (cond)`` fragment attached
-                to the ``WHEN MATCHED`` branch (Oracle 10g+).
-            log_errors_into: optional error-logging table name; emits
-                ``LOG ERRORS INTO <table>`` (Oracle 10g+).
-            reject_limit: optional ``REJECT LIMIT n`` for the error-logging
-                clause.
-        """
-        if delete_where is not None and self.version < (10, 0, 0):
-            raise UnsupportedFeatureError(
-                self.name,
-                "MERGE ... DELETE WHERE",
-                suggestion=(
-                    f"Oracle {self.version} does not support the "
-                    "conditional DELETE branch of MERGE; it requires "
-                    "Oracle 10g or later."
-                ),
-            )
-        if log_errors_into is not None and self.version < (10, 0, 0):
-            raise UnsupportedFeatureError(
-                self.name,
-                "MERGE ... LOG ERRORS INTO",
-                suggestion=(
-                    f"Oracle {self.version} does not support DML error "
-                    "logging; it requires Oracle 10g or later."
-                ),
-            )
-        parts = [f"MERGE INTO {target_table} t"]
-        parts.append(f"USING ({source_query}) s")
-        parts.append(f"ON ({match_condition})")
-        if update_setters:
-            matched_parts = [f"WHEN MATCHED THEN UPDATE SET {update_setters}"]
-            if delete_where:
-                matched_parts.append(f"DELETE WHERE ({delete_where})")
-            parts.append(" ".join(matched_parts))
-        if insert_columns and insert_values:
-            parts.append(
-                f"WHEN NOT MATCHED THEN INSERT ({insert_columns}) VALUES ({insert_values})"
-            )
-        if log_errors_into:
-            log_sql = f"LOG ERRORS INTO {log_errors_into}"
-            if reject_limit is not None:
-                log_sql += f" REJECT LIMIT {int(reject_limit)}"
-            parts.append(log_sql)
-        return " ".join(parts), ()
 
     def build_insert_all_statement(
         self,
