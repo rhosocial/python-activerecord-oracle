@@ -200,14 +200,17 @@ class OracleDMLOperationMixin(object):
                 all_params.extend(cond_params)
             parts.append(branch)
 
-        error_log_into = getattr(expr, "error_log_into", None)
-        reject_limit = getattr(expr, "reject_limit", None)
-        if error_log_into is not None:
-            from rhosocial.activerecord.backend.impl.oracle.expression.statements.merge import (
-                OracleMergeStatement,
-            )
-            from rhosocial.activerecord.backend.expression.objects import Table
+        from rhosocial.activerecord.backend.impl.oracle.expression.statements.merge import (
+            OracleMergeStatement,
+        )
+        from rhosocial.activerecord.backend.expression.objects import Table
 
+        error_log_into = None
+        reject_limit = None
+        if isinstance(expr, OracleMergeStatement):
+            error_log_into = expr.error_log_into
+            reject_limit = expr.reject_limit
+        if error_log_into is not None:
             if not isinstance(error_log_into, Table):
                 raise TypeError(
                     "OracleMergeStatement.error_log_into must be a Table, "
