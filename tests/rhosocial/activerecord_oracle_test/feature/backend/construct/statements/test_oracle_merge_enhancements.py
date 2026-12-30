@@ -99,7 +99,7 @@ class TestOracleMergeEnhancements:
         assert sql == (
             'MERGE INTO "TGT" USING "SRC" "S" ON ("TGT"."ID" = "S"."ID") '
             'WHEN MATCHED THEN UPDATE SET "NAME" = "S"."NAME" '
-            'WHEN MATCHED THEN DELETE WHERE "S"."FLAG" = ? '
+            'DELETE WHERE "S"."FLAG" = ? '
             'WHEN NOT MATCHED THEN INSERT ("ID", "NAME") VALUES ("S"."ID", "S"."NAME")'
         )
         assert params == (1,)
