@@ -21,9 +21,7 @@ from rhosocial.activerecord.backend.expression import (
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
 from rhosocial.activerecord.backend.impl.oracle.dialect import OracleDialect
-from rhosocial.activerecord.backend.impl.oracle.expression.statements.merge import (
-    OracleMergeStatement,
-)
+from rhosocial.activerecord.backend.impl.oracle.expression import OracleMergeStatement
 
 
 @pytest.fixture

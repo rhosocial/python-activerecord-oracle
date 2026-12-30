@@ -45,6 +45,7 @@ from .query_parts import (
 )
 from .statements import (
     OracleForUpdateExpression, OracleForUpdateClause, OracleLockTableStatement,
+    OracleMergeStatement,
     for_update, for_update_nowait, for_update_wait, for_update_skip_locked,
     OracleSequenceValueMode, OracleSequenceValueExpression,
     OracleCreateSequenceStatement, OracleDropSequenceStatement,
@@ -111,6 +112,7 @@ __all__ = [
     'monitor_hint', 'no_monitor_hint',
     # Locking expressions
     'OracleForUpdateExpression', 'OracleForUpdateClause', 'OracleLockTableStatement',
+    'OracleMergeStatement',
     'for_update', 'for_update_nowait', 'for_update_wait', 'for_update_skip_locked',
     # Sequence expressions
     'OracleSequenceValueMode', 'OracleSequenceValueExpression',
