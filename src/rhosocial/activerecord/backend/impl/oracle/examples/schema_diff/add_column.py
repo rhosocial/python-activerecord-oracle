@@ -7,7 +7,7 @@ column as added.
 
 Supported versions: Oracle 12c+
 """
-from rhosocial.activerecord.base.derivation import TableDeriver  # noqa: E402
+from rhosocial.activerecord.backend.suggestion import column_parts
 
 # ============================================================
 # SECTION: Setup (necessary for execution, reference only)
@@ -46,10 +46,10 @@ if __name__ == "__main__":
     # Baseline table: ID, NAME, EMAIL
     expr = CreateTableStatement(
         dialect=dialect, table=Table(dialect, "USERS"), columns=[
-            ColumnDefinition(dialect, "ID"[0], TableDeriver.integer_auto_increment_parts(dialect, IntegerType(dialect))[0],
+            ColumnDefinition(dialect, "ID"[0], column_parts(dialect, IntegerType(dialect))[0],
                 constraints=[
                     ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect)),
-                ], attributes=TableDeriver.integer_auto_increment_parts(dialect, IntegerType(dialect))[1]),
+                ], attributes=column_parts(dialect, IntegerType(dialect))[1]),
             ColumnDefinition(dialect, "NAME", VarCharType(length=100, dialect=dialect)),
             ColumnDefinition(dialect, "EMAIL", VarCharType(length=255, dialect=dialect)),
         ]
