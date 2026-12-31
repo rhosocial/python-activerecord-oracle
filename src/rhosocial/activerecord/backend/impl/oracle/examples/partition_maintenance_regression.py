@@ -347,7 +347,7 @@ def _run(backend, dialect, steps: Iterable[Step], apply: bool) -> Summary:
 def _step_sql(step) -> str:
     """One step's SQL, or the reason it has none."""
     if step.statement is None:
-        return "<no statement: the derivation layer materialises it>"
+        return "<no statement: the caller materialises it>"
     sql, params = step.statement.to_sql()
     return f"{sql} {tuple(params)}" if params else sql
 
@@ -497,7 +497,7 @@ def _run_table_lifecycle(backend, dialect, apply: bool) -> None:
     _print_table_answer("suggest_drop_table (dependent facts)", dropped, sequences=True)
 
     # The plans above are printed, not executed: a TABLE step has no statement
-    # (the derivation layer creates it), and the dependent objects are
+    # (the caller creates it), and the dependent objects are
     # illustrative. This plain request is the executable one.
     plain = dialect.suggest_drop_table(
         DropTableRequest(table=Table(dialect, STAGING_TABLE), requested=(PartitionProperty.TABLE,))

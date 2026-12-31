@@ -200,7 +200,7 @@ statement:
 | Role | Oracle meaning |
 |------|----------------|
 | `GENERATED_KEY_OBJECT` | a sequence a generated key needs *before* the table (`CREATE SEQUENCE` when the answer names it; otherwise a placeholder the caller names) |
-| `TABLE` | the table declaration; the step carries no statement because the derivation layer builds the CREATE/DROP TABLE statement |
+| `TABLE` | the table declaration; the step carries no statement because the caller builds the CREATE/DROP TABLE statement |
 | `INDEX` / `COMMENT` | standalone statements, only where the layout is split |
 | `CONSTRAINT` | foreign keys, deferred to the last step because both tables must exist |
 | `DEPENDENT_CONSTRAINT` | an inbound foreign key in another table, dropped *before* this table |
