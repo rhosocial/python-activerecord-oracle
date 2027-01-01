@@ -79,6 +79,7 @@ from rhosocial.activerecord.backend.dialect.mixins import (
     RpadMixin,
     TrimMixin,
 )
+from .mixins.dql import OracleDQLMixin
 from .mixins import (
     OracleAnalyzeMixin,
     OracleCollationMixin,
@@ -399,6 +400,7 @@ class OracleDialect(
     PredicateMixin,
     ExpressionMixin,
     DateTimeMixin,
+    OracleDQLMixin,
     DQLMixin,
     DMLMixin,
     PartitionMixin,
