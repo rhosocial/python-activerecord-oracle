@@ -252,6 +252,13 @@ class OracleFeaturesMixin(OracleFunctionSuggestionMixin):
         """Oracle supports explicit NULLS FIRST / NULLS LAST ordering."""
         return True
 
+    def default_nulls_order(self, direction):
+        """Oracle defaults to NULLS LAST for ASC and NULLS FIRST for DESC."""
+        from rhosocial.activerecord.backend.expression.query_parts.query_parts import NullsOrder, SortDirection
+
+        direction = SortDirection(direction) if isinstance(direction, str) else direction
+        return NullsOrder.FIRST if direction == SortDirection.DESC else NullsOrder.LAST
+
     def supports_fetch_with_ties(self) -> bool:
         """Oracle supports FETCH FIRST ... WITH TIES since 12c."""
         return self.version_at_least((12, 0, 0))
